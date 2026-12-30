@@ -270,6 +270,19 @@ only sent when no push got through.
 
 iPhones allow push only from the home-screen app, on iOS 16.4 or later.
 
+## Adding the app again on an iPhone
+
+An iPhone reads the icon once, when the app is added, so a new icon there means
+adding the app again. `src/lib/staySignedIn.ts` keeps that from signing anyone
+out. It needs one set-up:
+
+1. `npx supabase login`
+2. `node scripts/turn-on-sign-in-codes.mjs`. It runs 0028 and deploys
+   `continue-sign-in`.
+
+Until then the new copy asks people to sign in, as before. Below iOS 17.2 it
+always does.
+
 ## Sponsors
 
 "Where to meet" (`src/features/sponsors/WhereToMeet.tsx`) suggests local
@@ -550,7 +563,9 @@ chrome, so there is no back button but this one.
 
 ## Home-screen install
 
-Onboarding runs **install → intro → username**. The "add to home screen"
+Onboarding runs **icon → install → intro → username**. The icon is asked first,
+on phones only, because an iPhone keeps the one the app was added with; picking
+another loads the page again, so the phone reads the right one. The "add to home screen"
 instructions (`src/components/InstallInstructions.tsx`) come first so that
 everything after them happens in the app the student is actually going to keep
 using. The step is skipped for anyone already running from an icon, who starts
@@ -558,11 +573,11 @@ at the intro instead.
 
 The reason install leads rather than merely preceding the username: on iPhone a
 home-screen app gets its own storage container, separate from Safari's, so a
-student who installs and switches over arrives **signed out** and finishes
-onboarding in the installed app. When the intro ran first, that meant watching
+student who installs and switches over arrives **signed out**, unless sign-in
+codes are on (above), and finishes onboarding in the installed app. When the intro ran first, that meant watching
 the whole nine-second sequence in Safari and then watching it again in the app.
 Leading with install means they see it once, in the right place. The step says
-the sign-in is coming in as many words rather than letting it read as a bug.
+which of the two to expect.
 Android shares storage with Chrome, so it does not happen there.
 
 The iPhone steps depend on which Safari is reading them. Apple moved Share off
@@ -580,7 +595,7 @@ the PNG icons, and HTTPS. iPhones have no such event, and take the icon from
 ## App icon
 
 Three drawings: One free slot is the default, Peek and u free? are picked in
-Settings. The list is `src/domain/appIcons.ts`. Each drawing is one SVG in
+sign-up or Settings. The list is `src/domain/appIcons.ts`. Each drawing is one SVG in
 `public/` and nothing else, so a change is: edit the SVG, run `npm run icons`
 (it redraws every PNG with `node:zlib`, no image library), commit both.
 

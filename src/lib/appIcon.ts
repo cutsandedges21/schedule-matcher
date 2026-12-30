@@ -16,6 +16,8 @@ import { isStandalone } from './installPrompt';
 const KEY = 'sm:icon';
 
 let current: AppIcon = DEFAULT_APP_ICON;
+/** The one this page opened with. An iPhone may have read the links by then, and not look again. */
+let opened: AppIcon = DEFAULT_APP_ICON;
 const listeners = new Set<() => void>();
 
 function saved(): AppIcon | null {
@@ -65,12 +67,16 @@ export function startAppIcon() {
   const picked = page ?? saved() ?? launched;
 
   if (picked) remember(picked);
-  show(picked ?? DEFAULT_APP_ICON);
+  opened = picked ?? DEFAULT_APP_ICON;
+  show(opened);
 
   // A phone that ignores the manifest's start page would open the installed app
   // on the page that explains how to install it.
   if (launched || (page && isStandalone())) window.history.replaceState(null, '', '/');
 }
+
+/** Whether the page has to load again for a phone to add the icon now picked. */
+export const iconNeedsReload = (): boolean => current !== opened;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);

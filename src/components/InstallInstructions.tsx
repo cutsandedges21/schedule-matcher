@@ -126,15 +126,20 @@ const ANDROID_STEPS: Step[] = [
  * where Chrome's menu says "Open" instead of "Install" while there is one. An
  * iPhone takes a second copy happily, so there it goes once the new one is in.
  */
-function stepsFor(platform: InstallPlatform, replacing: boolean): Step[] {
+function stepsFor(platform: InstallPlatform, replacing: boolean, staysIn: boolean): Step[] {
   if (platform === 'android') {
     const first: Step = { body: <>Delete the old one.</>, detail: 'Chrome won’t add a second one.' };
     return replacing ? [first, ...ANDROID_STEPS] : ANDROID_STEPS;
   }
-  const last: Step = {
-    body: <>Delete the old one.</>,
-    detail: 'You’ll sign in once more, and turn notifications back on if you use them.',
-  };
+  const last: Step = staysIn
+    ? {
+        body: <>Open the new one, then delete the old one.</>,
+        detail: 'You should still be signed in. Turn notifications back on if you use them.',
+      }
+    : {
+        body: <>Delete the old one.</>,
+        detail: 'You’ll sign in once more, and turn notifications back on if you use them.',
+      };
   const steps = iphoneSteps(safariVersion(navigator.userAgent));
   return replacing ? [...steps, last] : steps;
 }
@@ -151,7 +156,7 @@ const TABS: { value: InstallPlatform; label: string }[] = [
  * a student on a borrowed phone, or one whose browser reports something
  * unexpected, can still find their own instructions.
  */
-export default function InstallInstructions({ replacing = false }: { replacing?: boolean }) {
+export default function InstallInstructions({ replacing = false, staysIn = false }: { replacing?: boolean; staysIn?: boolean }) {
   const [platform, setPlatform] = useState<InstallPlatform>(() =>
     defaultInstallPlatform(navigator.userAgent)
   );
@@ -210,7 +215,7 @@ export default function InstallInstructions({ replacing = false }: { replacing?:
       )}
 
       <ol className="mt-6 space-y-5">
-        {stepsFor(platform, replacing).map((step, index) => (
+        {stepsFor(platform, replacing, staysIn).map((step, index) => (
           <li key={index} className="flex gap-3">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-night">
               {index + 1}

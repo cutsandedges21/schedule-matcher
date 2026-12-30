@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { startAppIcon } from './lib/appIcon';
+import { catchSignInCode } from './lib/staySignedIn';
 import { configError } from './lib/supabase';
 import { startTheme } from './lib/theme';
 // Side effect only: catches Chrome's `beforeinstallprompt` before it is lost,
@@ -33,6 +34,7 @@ function ConfigError({ message }: { message: string }) {
 }
 
 startTheme();
+catchSignInCode();
 startAppIcon();
 
 createRoot(document.getElementById('root')!).render(

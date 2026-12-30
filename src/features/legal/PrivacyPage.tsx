@@ -368,6 +368,11 @@ function PrivacyEn() {
           remains on your device and is not transmitted to the Operator.
         </Clause>
         <Clause n="12.2">
+          While you add the Service to the home screen of a device, the Service may place one cookie
+          containing a single-use code that lets the added application open already signed in to your
+          account. The code expires after 30 minutes, is removed when used, and serves no other purpose.
+        </Clause>
+        <Clause n="12.3">
           The Service does not employ cookies or equivalent technologies for targeted advertising,
           profiling or cross-site tracking purposes.
         </Clause>

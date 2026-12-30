@@ -2,6 +2,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 import { consumeRedirect, rememberRedirect } from './redirect';
+import { asksWho } from '@/lib/staySignedIn';
+import StillInPage from './StillInPage';
 import Spinner from '@/components/Spinner';
 import ErrorPage from '@/components/ErrorPage';
 import { buttonClassName } from '@/components/Button';
@@ -44,6 +46,10 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
         }
       />
     );
+  }
+
+  if (asksWho()) {
+    return <StillInPage session={session} profile={profile} onDone={() => checkAgain((n) => n + 1)} />;
   }
 
   if (!profile && location.pathname !== '/onboarding') {

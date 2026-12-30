@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { disablePush } from '@/lib/push';
 import { logAppOpen } from '@/lib/analytics';
 import { rememberFor } from '@/lib/remembered';
+import { arriveSignedIn } from '@/lib/staySignedIn';
 import { rememberGroup } from '@/features/compare/lastGroup';
 import { PROFILE_COLUMNS, rowToProfile, type ProfileRow } from '@/domain/mappers';
 import type { Profile } from '@/domain/types';
@@ -82,8 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    supabase.auth
-      .getSession()
+    arriveSignedIn()
+      .then(() => supabase.auth.getSession())
       .then(async ({ data }) => {
         if (cancelled) return;
         rememberFor(data.session?.user.id ?? null);

@@ -2,7 +2,10 @@ import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { usernameSchema } from '@/domain/schema';
+import { detectInstallPlatform } from '@/domain/platform';
+import { iconNeedsReload } from '@/lib/appIcon';
 import { isStandalone } from '@/lib/installPrompt';
+import { newCopyStaysIn, useSignInCode } from '@/lib/staySignedIn';
 import { useAuth } from './AuthProvider';
 import { consumeRedirect } from './redirect';
 import Button from '@/components/Button';
@@ -10,6 +13,7 @@ import InstallInstructions from '@/components/InstallInstructions';
 import { PageHeader } from '@/components/Layout';
 import CollegeButtons from '@/features/school/CollegeButtons';
 import AboutIntro from './AboutIntro';
+import IconStep from './IconStep';
 import IntroQuestions from './IntroQuestions';
 
 /**
@@ -32,6 +36,18 @@ async function profileExists(userId: string): Promise<boolean> {
   return data !== null;
 }
 
+/** Survives the reload between picking an icon and adding the app. */
+const PICKED_KEY = 'sm:icon-picked';
+
+type Step = 'icon' | 'install' | 'intro' | 'questions' | 'username';
+
+function firstStep(): Step {
+  if (isStandalone()) return 'intro';
+  // On a computer the icon can change at any time, so there it is not asked.
+  if (!detectInstallPlatform(navigator.userAgent)) return 'install';
+  return sessionStorage.getItem(PICKED_KEY) ? 'install' : 'icon';
+}
+
 export default function OnboardingPage() {
   const { session, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -41,7 +57,8 @@ export default function OnboardingPage() {
   const [schoolError, setSchoolError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   /**
-   * install → intro → questions → username. Install leads, so that everything
+   * icon → install → intro → questions → username. The icon comes before the
+   * app is added because a phone keeps the one it was added with. Install leads, so that everything
    * after it happens in the app the student is actually going to keep using.
    *
    * On iPhone a home-screen app gets its own storage container, separate from
@@ -56,9 +73,10 @@ export default function OnboardingPage() {
    * to install, and that includes someone who installed midway through a
    * previous attempt and has come back through the installed app.
    */
-  const [step, setStep] = useState<'install' | 'intro' | 'questions' | 'username'>(
-    isStandalone() ? 'intro' : 'install'
-  );
+  const [step, setStep] = useState<Step>(firstStep);
+
+  // Only Apple's browsers know this word, and only there is the new copy signed out.
+  useSignInCode(step === 'install' && 'standalone' in navigator, true);
 
   /**
    * Where to go when onboarding finishes — captured the moment the profile is
@@ -125,6 +143,13 @@ export default function OnboardingPage() {
     await afterProfileSaved();
   }
 
+  function afterIcon() {
+    sessionStorage.setItem(PICKED_KEY, '1');
+    if (!iconNeedsReload()) setStep('install');
+  }
+
+  if (step === 'icon') return <IconStep onPicked={afterIcon} />;
+
   if (step === 'install') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
@@ -151,7 +176,8 @@ export default function OnboardingPage() {
             instead. Saying so turns a "wait, it lost me" moment into an
             expected one. Android shares storage with Chrome, hence "might". */}
         <p className="mt-6 text-sm text-muted">
-          Then open Schedule Matcher from your home screen and finish there. You might have to sign in once more.
+          Then open Schedule Matcher from your home screen and finish there.{' '}
+          {newCopyStaysIn() ? 'You should already be signed in.' : 'You might have to sign in once more.'}
         </p>
 
         <Button onClick={() => setStep('intro')} className="mt-4 w-full">

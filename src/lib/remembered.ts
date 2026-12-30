@@ -90,6 +90,7 @@ const CHANGES: Record<string, readonly Topic[]> = {
   client_errors: NOTHING,
   sync_my_reminders: NOTHING,
   save_push_subscription: NOTHING,
+  create_sign_in_code: NOTHING,
   delete_push_subscription: NOTHING,
   report_space: NOTHING,
 

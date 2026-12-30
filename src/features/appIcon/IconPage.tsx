@@ -5,6 +5,7 @@ import { appIconById, appIconPath, type AppIconId } from '@/domain/appIcons';
 import { detectInstallPlatform } from '@/domain/platform';
 import { copyToClipboard } from '@/lib/clipboard';
 import { isStandalone } from '@/lib/installPrompt';
+import { newCopyStaysIn, useSignInCode, withCode } from '@/lib/staySignedIn';
 import BackButton from '@/components/BackButton';
 import Button, { buttonClassName } from '@/components/Button';
 import InstallInstructions from '@/components/InstallInstructions';
@@ -27,7 +28,7 @@ export default function IconPage() {
         title="Put it on your home screen"
         subtitle="Your phone picks the icon when you add the app, so add it again."
       />
-      {isStandalone() ? <LeaveTheApp id={icon.id} /> : <InstallInstructions replacing />}
+      {isStandalone() ? <LeaveTheApp id={icon.id} /> : <InstallInstructions replacing staysIn={newCopyStaysIn()} />}
     </main>
   );
 }
@@ -37,13 +38,15 @@ function LeaveTheApp({ id }: { id: AppIconId }) {
   const [copied, setCopied] = useState(false);
   const url = window.location.origin + appIconPath(id);
   const iphone = detectInstallPlatform(navigator.userAgent) !== 'android';
+  // Only in the button's address. The one to copy or read out could end up with anyone.
+  const code = useSignInCode(iphone);
 
   return (
     <>
       {/* Undocumented, but the one way out of a home-screen app that iOS 17 and
           later honour. The address underneath is for when it stops working. */}
       {iphone && (
-        <a href={`x-safari-${url}`} className={buttonClassName('primary')}>
+        <a href={`x-safari-${withCode(url, code)}`} className={buttonClassName('primary')}>
           Open Safari
         </a>
       )}

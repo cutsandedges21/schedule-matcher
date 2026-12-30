@@ -49,8 +49,8 @@ export default function EventDetailPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const { busy, run } = useBusyAction();
-  const event = useAsyncData(() => getEvent(eventId), [eventId], 'Could not load this event.');
-  const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load related tasks.');
+  const event = useAsyncData(() => getEvent(eventId), [eventId], 'Could not load this event.', `events:one:${eventId}`);
+  const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load related tasks.', `tasks:${space.id}`);
 
   const data = event.data;
   const now = Date.now();

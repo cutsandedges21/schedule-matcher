@@ -12,6 +12,10 @@ const DAYS_AHEAD = 350;
 /** Nobody waits longer than this for a calendar. A late answer still counts. */
 const PATIENCE_MS = 2000;
 
+export function classCalendarDates(today: DateKey): { from: DateKey; to: DateKey } {
+  return { from: addDays(today, -DAYS_BACK), to: addDays(today, DAYS_AHEAD) };
+}
+
 /**
  * Who has classes on which dates, for the student and their friends. Until it
  * has loaded, or if it cannot be, every day is an ordinary one.
@@ -19,10 +23,14 @@ const PATIENCE_MS = 2000;
 export function useClassCalendar(today: DateKey): { calendar: ClassCalendar; loading: boolean } {
   const { profile } = useAuth();
   const viewerSchool = profile?.school ?? null;
-  const from = addDays(today, -DAYS_BACK);
-  const to = addDays(today, DAYS_AHEAD);
+  const { from, to } = classCalendarDates(today);
 
-  const { data, loading } = useAsyncData(() => loadClassCalendar(viewerSchool, from, to), [viewerSchool, from, to], '');
+  const { data, loading } = useAsyncData(
+    () => loadClassCalendar(viewerSchool, from, to),
+    [viewerSchool, from, to],
+    '',
+    `calendar:everyone:${viewerSchool}:${from}`
+  );
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), PATIENCE_MS);

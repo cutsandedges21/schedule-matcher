@@ -25,7 +25,7 @@ const VIEWS: { value: Extract<TaskView, 'mine' | 'overdue' | 'completed'>; label
 export default function MyTasksPage() {
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
-  const tasks = useAsyncData(() => listMyTasks(userId), [userId], 'Could not load your tasks.');
+  const tasks = useAsyncData(() => listMyTasks(userId), [userId], 'Could not load your tasks.', 'tasks:mine');
   const actions = useTaskActions(tasks, userId);
   const [view, setView] = useState<(typeof VIEWS)[number]['value']>('mine');
   const [expanded, setExpanded] = useState<string | null>(null);

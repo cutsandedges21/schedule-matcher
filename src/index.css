@@ -223,3 +223,19 @@
     }
   }
 }
+
+/* The last screen, on its way out (lib/leave). Over the new one, under the bars. */
+.screen-leaving {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+.screen-leaving * {
+  /* Putting something back in the page starts its animations over. */
+  animation: none !important;
+}
+.screen-leaving [data-waiting] {
+  visibility: hidden;
+}

@@ -60,10 +60,14 @@ export default function ComparePage() {
   const [params, setParams] = useSearchParams();
   const { friends: allFriends, loading, error } = useFriends(viewerId);
 
+  // Straight from the tab, pick up the group you left. Known before the first
+  // drawing, so the page does not open on the list and then change its mind.
+  const [last, setLast] = useState(() => (username || params.has('with') ? '' : recallGroup().join(',')));
+
   const requested = useMemo(() => {
-    const raw = username ?? params.get('with') ?? '';
+    const raw = username ?? params.get('with') ?? last;
     return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
-  }, [username, params]);
+  }, [username, params, last]);
 
   // The official account is everyone's friend and has no classes, so it only
   // shows up when a link asks for it by name.
@@ -72,14 +76,13 @@ export default function ComparePage() {
     [allFriends, requested]
   );
 
-  // Straight from the tab, pick up the group you left.
+  // Then the address says so too, and from there on it is the one to go by:
+  // clearing the last face must not bring the group back.
   useEffect(() => {
-    if (username || params.has('with')) return;
-    const last = recallGroup();
-    if (last.length > 0) setParams({ with: last.join(',') }, { replace: true });
-    // Only on arrival: clearing the last face must not bring the group back.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!last) return;
+    if (params.has('with')) setLast('');
+    else setParams({ with: last }, { replace: true });
+  }, [last, params, setParams]);
 
   const ids = useMemo(() => (viewerId ? [viewerId, ...friends.map((f) => f.id)] : []), [viewerId, friends]);
   const schedules = useGroupSchedules(ids);

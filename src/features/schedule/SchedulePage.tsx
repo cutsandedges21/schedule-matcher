@@ -49,6 +49,18 @@ export default function SchedulePage() {
 
   const dirty = editing && hasUnsavedChanges(draft, baseline);
 
+  // The page opens with the classes it last showed. If newer ones turn up just
+  // after Edit was tapped, edit those instead.
+  const [seen, setSeen] = useState(classes);
+  if (seen !== classes) {
+    setSeen(classes);
+    if (editing && !dirty && !saving) {
+      const latest = classes.map(meetingToExtracted);
+      setDraft(latest);
+      setBaseline(latest);
+    }
+  }
+
   /**
    * Native "leave site?" prompt while there are unsaved edits.
    *

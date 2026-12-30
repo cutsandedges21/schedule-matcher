@@ -2,6 +2,7 @@
 // src/features/compare/__tests__/ComparePage.test.tsx
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { buildCalendar, friendDays } from '@/domain/classDays';
 import { LISTED, TERMS } from '@/domain/__tests__/collegeDates';
@@ -94,5 +95,34 @@ describe('the week of a group', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Day' })).getAllByRole('button')[0]);
     expect(screen.getByText('Passed')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Plan something/ })).toBeNull();
+  });
+});
+
+describe('coming back to the group you left', () => {
+  const FACE = { name: /noah/i };
+
+  it('opens on it, without showing the list of friends first', () => {
+    localStorage.setItem('sm:compare-with', 'noah');
+    vi.setSystemTime(new Date('2027-02-02T10:30:00-05:00'));
+    let first = '';
+    function FirstDrawing({ children }: { children: ReactNode }) {
+      useLayoutEffect(() => { first = document.body.textContent ?? ''; }, []);
+      return children;
+    }
+    render(
+      <MemoryRouter initialEntries={['/compare']}>
+        <FirstDrawing><ComparePage /></FirstDrawing>
+      </MemoryRouter>
+    );
+    expect(first).toContain('Both free Tuesday');
+    expect(first).not.toContain('Tap a friend to see');
+  });
+
+  it('lets go of it when the last face is cleared', () => {
+    localStorage.setItem('sm:compare-with', 'noah');
+    open('/compare', '2027-02-02');
+    fireEvent.click(screen.getAllByRole('button', FACE)[0]);
+    expect(screen.getByText(/^Tap a friend to see/)).toBeTruthy();
+    expect(localStorage.getItem('sm:compare-with')).toBeNull();
   });
 });

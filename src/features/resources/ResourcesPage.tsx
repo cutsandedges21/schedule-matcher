@@ -43,7 +43,7 @@ export default function ResourcesPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { busy, run } = useBusyAction();
-  const list = useAsyncData(() => listResources(space.id), [space.id], 'Could not load the saved links.');
+  const list = useAsyncData(() => listResources(space.id), [space.id], 'Could not load the saved links.', `links:${space.id}`);
   const [form, setForm] = useState<ResourceInput | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof ResourceInput, string>>>({});

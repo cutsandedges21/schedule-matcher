@@ -1,16 +1,9 @@
 // src/features/friends/FriendSchedulePage.tsx
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { areFriends, removeFriend } from './useFriends';
-import {
-  PROFILE_COLUMNS,
-  rowToMeeting,
-  rowToProfile,
-  type ClassRow,
-  type ProfileRow,
-} from '@/domain/mappers';
+import { friendScheduleKey, loadFriendSchedule } from './friendSchedule';
+import { removeFriend } from './useFriends';
 import { friendDays, myDays, weekFor } from '@/domain/classDays';
 import { browserTimeZone, todayIn } from '@/domain/zonedTime';
 import { shortName } from '@/features/compare/people';
@@ -24,84 +17,33 @@ import Avatar from '@/components/Avatar';
 import Button, { buttonClassName } from '@/components/Button';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
+import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { useNow } from '@/lib/useNow';
 import BackButton from '@/components/BackButton';
-import type { ClassMeeting, Profile } from '@/domain/types';
-
-type Status = 'loading' | 'not-found' | 'not-friends' | 'error' | 'ready';
 
 export default function FriendSchedulePage() {
-  const { username } = useParams<{ username: string }>();
+  const { username = '' } = useParams<{ username: string }>();
   const { session } = useAuth();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const toast = useToast();
   const { busy, run } = useBusyAction();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [classes, setClasses] = useState<ClassMeeting[]>([]);
-  const [status, setStatus] = useState<Status>('loading');
   /** Whose usual week was asked for during a break. By id, so the next friend starts at their own. */
   const [usualFor, setUsualFor] = useState<string | null>(null);
   const today = todayIn(browserTimeZone(), useNow());
   const { calendar, loading: calendarLoading } = useClassCalendar(today);
 
-  useEffect(() => {
-    let cancelled = false;
+  const viewerId = session!.user.id;
+  const { data: found, loading } = useAsyncData(
+    () => loadFriendSchedule(viewerId, username),
+    [viewerId, username],
+    undefined,
+    friendScheduleKey(username)
+  );
 
-    async function run() {
-      setStatus('loading');
-
-      const { data: profileRow, error: profileError } = await supabase
-        .from('profiles')
-        .select(PROFILE_COLUMNS)
-        .eq('username', username!)
-        .maybeSingle();
-
-      if (cancelled) return;
-      if (profileError) { setStatus('error'); return; }
-      if (!profileRow) { setStatus('not-found'); return; }
-
-      const found = rowToProfile(profileRow as ProfileRow);
-
-      // `profiles` is world-readable but `classes` is friends-only under RLS —
-      // a stranger's profile loads fine while their classes query silently
-      // returns []. Check friendship explicitly so we can tell "not friends"
-      // apart from "friend genuinely has no schedule yet".
-      if (found.id !== session!.user.id) {
-        try {
-          const friends = await areFriends(session!.user.id, found.id);
-          if (cancelled) return;
-          if (!friends) { setProfile(found); setStatus('not-friends'); return; }
-        } catch {
-          if (!cancelled) setStatus('error');
-          return;
-        }
-      }
-
-      const { data: classRows, error: classError } = await supabase
-        .from('classes')
-        .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
-        .eq('user_id', found.id)
-        .order('sort_order');
-
-      if (cancelled) return;
-      if (classError) { setStatus('error'); return; }
-
-      setProfile(found);
-      setClasses(((classRows ?? []) as ClassRow[]).map(rowToMeeting));
-      setStatus('ready');
-    }
-
-    void run();
-    return () => { cancelled = true; };
-  }, [username, session]);
-
-  if (status === 'loading' || (status === 'ready' && classes.length > 0 && calendarLoading)) return <Spinner label="Loading schedule" />;
-  if (status === 'not-found') {
-    return <EmptyState title="Not found" body="No student with that username." />;
-  }
-  if (status === 'error') {
+  if (loading || (found?.status === 'ready' && found.classes.length > 0 && calendarLoading)) return <Spinner label="Loading schedule" />;
+  if (!found) {
     return (
       <EmptyState
         title="Something went wrong"
@@ -109,18 +51,21 @@ export default function FriendSchedulePage() {
       />
     );
   }
-  if (status === 'not-friends') {
+  if (found.status === 'not-found') {
+    return <EmptyState title="Not found" body="No student with that username." />;
+  }
+  if (found.status === 'not-friends') {
     return (
       <EmptyState
-        title={profile ? `@${profile.username}` : 'Not friends'}
+        title={`@${found.profile.username}`}
         body="You need to be friends to see this schedule."
         action={<Link to="/friends" className={buttonClassName('secondary')}>Find friends</Link>}
       />
     );
   }
 
-  const who = profile!;
-  const mine = who.id === session!.user.id;
+  const { profile: who, classes } = found;
+  const mine = who.id === viewerId;
   const { week, onBreak } = weekFor(classes, mine ? myDays(calendar) : friendDays(calendar, who.school), today, calendar);
   const usual = usualFor === who.id;
 
@@ -134,7 +79,7 @@ export default function FriendSchedulePage() {
     if (!ok) return;
     void run(async () => {
       try {
-        await removeFriend(session!.user.id, who.id);
+        await removeFriend(viewerId, who.id);
         toast(`Removed @${who.username}.`, 'info');
         navigate('/friends', { replace: true });
       } catch (caught) {

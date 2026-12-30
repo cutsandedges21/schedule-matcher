@@ -1,5 +1,6 @@
 // src/features/spaces/SpaceOverviewPage.tsx
 import { Link } from 'react-router-dom';
+import Spinner from '@/components/Spinner';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { canInSpace, SHARE_LEVELS } from '@/domain/spaces';
@@ -34,13 +35,14 @@ export default function SpaceOverviewPage() {
   const events = useAsyncData(
     () => listSpaceEvents(space.id, new Date(now).toISOString(), new Date(now + 30 * DAY).toISOString()),
     [space.id],
-    'Could not load upcoming events.'
+    'Could not load upcoming events.',
+    `events:${space.id}:next`
   );
-  const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load polls.');
-  const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.');
-  const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load tasks.');
-  const links = useAsyncData(() => listResources(space.id), [space.id], 'Could not load links.');
-  const activity = useAsyncData(() => listActivity([space.id], 5), [space.id], 'Could not load recent activity.');
+  const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load polls.', `polls:${space.id}`);
+  const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.', 'polls:voted');
+  const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load tasks.', `tasks:${space.id}`);
+  const links = useAsyncData(() => listResources(space.id), [space.id], 'Could not load links.', `links:${space.id}`);
+  const activity = useAsyncData(() => listActivity([space.id], 5), [space.id], 'Could not load recent activity.', `activity:${space.id}`);
   const canInvite = canInSpace({ role: me.role, membersCanInvite: space.membersCanInvite }, 'invite');
 
   const upcoming = occurrencesInRange(events.data ?? [], now, now + 30 * DAY).filter((o) => o.event.status === 'confirmed');
@@ -50,6 +52,9 @@ export default function SpaceOverviewPage() {
   const open = filterTasks(tasks.data ?? [], 'all', me.userId, now).length;
   const late = filterTasks(tasks.data ?? [], 'overdue', me.userId, now).length;
   const share = SHARE_LEVELS.find((level) => level.id === me.shareLevel);
+
+  // All of it at once, rather than each part pushing the next one down as it arrives.
+  if ([events, polls, voted, tasks, links, activity].some((part) => part.loading && !part.data)) return <Spinner inline label="Loading" />;
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">

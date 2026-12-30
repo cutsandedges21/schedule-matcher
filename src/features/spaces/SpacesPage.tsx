@@ -37,7 +37,7 @@ export default function SpacesPage() {
   // In the address, so that back from a space returns to the list it came from.
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('show') === 'public' ? 'public' : 'yours';
-  const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.');
+  const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.', 'spaces:mine');
 
   if (spaces.loading && !spaces.data) return <Spinner label="Loading your spaces" />;
 
@@ -71,7 +71,7 @@ function YourSpaces({ spaces }: { spaces: AsyncData<MySpace[]> }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { refresh: refreshBadge } = useNotifications();
-  const invitations = useAsyncData(listMyInvitations, [], 'Could not load your invitations.');
+  const invitations = useAsyncData(listMyInvitations, [], 'Could not load your invitations.', 'spaces:invitations');
   const [busyInvitation, setBusyInvitation] = useState<string | null>(null);
   const { run } = useBusyAction();
   const [invitationError, setInvitationError] = useState<string | null>(null);

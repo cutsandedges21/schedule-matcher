@@ -38,11 +38,12 @@ export default function SpaceTasksPage() {
   const { space, members, me } = useSpace();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load the tasks.');
+  const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load the tasks.', `tasks:${space.id}`);
   const events = useAsyncData(
     () => listSpaceEvents(space.id, new Date().toISOString(), new Date(Date.now() + 120 * 86_400_000).toISOString()),
     [space.id],
-    'Could not load events.'
+    'Could not load events.',
+    `events:${space.id}:ahead`
   );
   const actions = useTaskActions(tasks, me.userId);
   const [view, setView] = useState<TaskView>('all');

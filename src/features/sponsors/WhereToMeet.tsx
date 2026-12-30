@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { logSponsorClick, logSponsorView } from '@/lib/analytics';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { campusFor, pickSponsors, type Sponsor } from '@/domain/sponsors';
+import { campusFor, pickSponsors, type Campus, type Sponsor } from '@/domain/sponsors';
 import { buttonClassName } from '@/components/Button';
 import Icon from '@/components/Icon';
 import { Badge, Section } from '@/components/Layout';
@@ -30,7 +30,12 @@ export default function WhereToMeet({
   const campus = campusFor([profile?.school, ...group]);
   // Drawn with the load rather than on render, so the cards hold still for as
   // long as the screen is open and somebody else gets a turn on the next one.
-  const { data: sponsors = [] } = useAsyncData(async () => pickSponsors(await listSponsors(campus)), [campus]);
+  const { data: all, loading } = useAsyncData(() => listSponsors(campus), [campus], undefined, `sponsors:${campus}`);
+  const [drawn, setDrawn] = useState<{ campus: Campus; sponsors: Sponsor[] } | null>(() =>
+    all ? { campus, sponsors: pickSponsors(all) } : null
+  );
+  if (all && !loading && drawn?.campus !== campus) setDrawn({ campus, sponsors: pickSponsors(all) });
+  const sponsors = drawn?.sponsors ?? [];
   const userId = session?.user.id;
 
   if (!show || !userId || sponsors.length === 0) return null;

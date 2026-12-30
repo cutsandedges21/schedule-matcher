@@ -40,8 +40,8 @@ export default function PollDetailPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const { busy, run } = useBusyAction();
-  const poll = useAsyncData(() => getPoll(pollId), [pollId], 'Could not load this poll.');
-  const results = useAsyncData(() => getPollResults(pollId), [pollId], 'Could not load the results.');
+  const poll = useAsyncData(() => getPoll(pollId), [pollId], 'Could not load this poll.', `polls:one:${pollId}`);
+  const results = useAsyncData(() => getPollResults(pollId), [pollId], 'Could not load the results.', `polls:results:${pollId}`);
   const [selection, setSelection] = useState<string[]>([]);
   const [voteError, setVoteError] = useState<string | null>(null);
 

@@ -20,6 +20,11 @@ import { useNow } from '@/lib/useNow';
  */
 const DAYS_ASKED = 350;
 
+export function schoolWeekDates(today: DateKey): { from: DateKey; to: DateKey } {
+  const from = addDays(startOfWeek(today), -7);
+  return { from, to: addDays(from, DAYS_ASKED) };
+}
+
 export interface MySchoolWeek {
   today: DateKey;
   week: SchoolWeek;
@@ -45,10 +50,13 @@ export function useSchoolWeek(classes: readonly ClassMeeting[]): MySchoolWeek {
   // From the week before, so a break is still a break on its last days. Not
   // from `monday`: that can move once the classes arrive, and asking again
   // would show them for a moment in the middle of a break.
-  const from = addDays(startOfWeek(today), -7);
-  const to = addDays(from, DAYS_ASKED);
-
-  const days = useAsyncData(() => listMyClassDays(from, to), [from, profile?.school], '');
+  const { from, to } = schoolWeekDates(today);
+  const days = useAsyncData(
+    () => listMyClassDays(from, to),
+    [from, profile?.school],
+    '',
+    `calendar:${profile?.school}:${from}:${to}`
+  );
   const exceptions = days.data ?? [];
   const week = buildWeek(monday, exceptions);
 

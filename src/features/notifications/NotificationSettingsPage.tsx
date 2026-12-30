@@ -32,12 +32,13 @@ const CATEGORIES: { key: keyof NotificationPreferences; label: string; descripti
 export default function NotificationSettingsPage() {
   const { session } = useAuth();
   const toast = useToast();
-  const prefs = useAsyncData(getNotificationPreferences, [], 'Could not load your notification settings.');
+  const prefs = useAsyncData(getNotificationPreferences, [], 'Could not load your notification settings.', 'notices:settings');
 
   const email = useAsyncData(
     () => (EMAIL_ON ? getEmailPreference() : Promise.resolve(null)),
     [],
-    'Could not load your email setting.'
+    'Could not load your email setting.',
+    'notices:email'
   );
 
   async function toggleEmail() {

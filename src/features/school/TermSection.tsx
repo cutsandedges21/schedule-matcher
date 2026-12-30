@@ -1,5 +1,5 @@
 // src/features/school/TermSection.tsx
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsyncData } from '@/lib/useAsyncData';
@@ -7,13 +7,22 @@ import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
 import { schoolById } from '@/domain/schools';
 import { currentOrNextTerm, formatRun, groupClassDays, type TermSettings } from '@/domain/schoolCalendar';
-import { addDays, browserTimeZone, formatDateKey, isDateKey, todayIn } from '@/domain/zonedTime';
+import { addDays, browserTimeZone, formatDateKey, isDateKey, todayIn, type DateKey } from '@/domain/zonedTime';
 import Button from '@/components/Button';
 import { CheckboxField, TextField } from '@/components/Field';
 import { Card, Notice, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
 import { getTermSettings, listMyClassDays, listSchoolTerms, saveTermSettings } from './api';
+
+export async function loadTerm(userId: string, schoolId: string | null, today: DateKey) {
+  const [settings, terms, days] = await Promise.all([
+    getTermSettings(userId),
+    schoolId ? listSchoolTerms(schoolId) : Promise.resolve([]),
+    listMyClassDays(today, addDays(today, 180)),
+  ]);
+  return { settings, term: currentOrNextTerm(terms, today), runs: groupClassDays(days) };
+}
 
 /**
  * When classes are actually on. Picking a college fills in the term and its
@@ -29,29 +38,14 @@ export default function TermSection() {
   const today = todayIn(browserTimeZone(), Date.now());
 
   const data = useAsyncData(
-    async () => {
-      const [settings, terms, days] = await Promise.all([
-        getTermSettings(userId),
-        schoolId ? listSchoolTerms(schoolId) : Promise.resolve([]),
-        listMyClassDays(today, addDays(today, 180)),
-      ]);
-      return { settings, term: currentOrNextTerm(terms, today), runs: groupClassDays(days) };
-    },
+    () => loadTerm(userId, schoolId, today),
     [userId, schoolId, today],
-    'Could not load your term dates.'
+    'Could not load your term dates.',
+    `calendar:term:${schoolId}:${today}`
   );
 
-  const [firstDay, setFirstDay] = useState('');
-  const [lastDay, setLastDay] = useState('');
-  const [backOn, setBackOn] = useState('');
-
-  useEffect(() => {
-    if (!data.data) return;
-    const { settings, term } = data.data;
-    setFirstDay(settings.firstDay ?? term?.firstDay ?? '');
-    setLastDay(settings.lastDay ?? term?.lastDay ?? '');
-    setBackOn(settings.backOn ?? '');
-  }, [data.data]);
+  /** Only what has been typed and not saved. The rest is whatever the server says. */
+  const [typed, setTyped] = useState<{ firstDay?: string; lastDay?: string; backOn?: string }>({});
 
   if (data.loading && !data.data) return <Spinner inline label="Loading your term" />;
   if (!data.data) return <Notice tone="warning">{data.error}</Notice>;
@@ -61,6 +55,9 @@ export default function TermSection() {
   const onBreak = settings.backOn !== null && settings.backOn > today;
   const savedFirst = settings.firstDay ?? term?.firstDay ?? '';
   const savedLast = settings.lastDay ?? term?.lastDay ?? '';
+  const firstDay = typed.firstDay ?? savedFirst;
+  const lastDay = typed.lastDay ?? savedLast;
+  const backOn = typed.backOn ?? settings.backOn ?? '';
   const changed = firstDay !== savedFirst || lastDay !== savedLast;
 
   function save(next: TermSettings, message: string) {
@@ -68,6 +65,7 @@ export default function TermSection() {
       try {
         await saveTermSettings(userId, next);
         await data.reload();
+        setTyped({});
         toast(message);
       } catch (caught) {
         toast(messageOf(caught, 'Could not save your term dates.'), 'error');
@@ -106,7 +104,7 @@ export default function TermSection() {
             value={backOn}
             onChange={(e) => {
               const value = e.target.value;
-              setBackOn(value);
+              setTyped((now) => ({ ...now, backOn: value }));
               if (isDateKey(value) && value > today) save({ ...settings, backOn: value }, `On break until ${formatDateKey(value)}.`);
             }}
           />
@@ -131,8 +129,8 @@ export default function TermSection() {
             </p>
           )}
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <TextField label="First day" type="date" value={firstDay} onChange={(e) => setFirstDay(e.target.value)} />
-            <TextField label="Last day" type="date" value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
+            <TextField label="First day" type="date" value={firstDay} onChange={(e) => setTyped((now) => ({ ...now, firstDay: e.target.value }))} />
+            <TextField label="Last day" type="date" value={lastDay} onChange={(e) => setTyped((now) => ({ ...now, lastDay: e.target.value }))} />
           </div>
           {changed && (
             <Button className="mt-3 w-full" disabled={busy} onClick={saveDates}>

@@ -1,5 +1,6 @@
 // src/features/events/api.ts
 import { supabase } from '@/lib/supabase';
+import { askedNow, remember } from '@/lib/remembered';
 import { throwIfError } from '@/lib/supabaseErrors';
 import { EVENT_COLUMNS, rowToEvent, type EventRow } from '@/domain/planMappers';
 import type { AttendeeResponse, SpaceEvent } from '@/domain/events';
@@ -18,8 +19,15 @@ function rangeFilter(fromIso: string, toIso: string) {
   };
 }
 
+/** Opening one from a list has it on screen straight away. */
+function rememberEach(events: SpaceEvent[], asked: number): SpaceEvent[] {
+  for (const event of events) remember(`events:one:${event.id}`, event, asked);
+  return events;
+}
+
 export async function listSpaceEvents(spaceId: string, fromIso: string, toIso: string): Promise<SpaceEvent[]> {
   const filter = rangeFilter(fromIso, toIso);
+  const asked = askedNow();
   const { data, error } = await supabase
     .from('space_events')
     .select(EVENT_COLUMNS)
@@ -28,12 +36,13 @@ export async function listSpaceEvents(spaceId: string, fromIso: string, toIso: s
     .or(filter.overlap)
     .order('starts_at');
   throwIfError(error, 'Could not load the calendar.');
-  return ((data ?? []) as unknown as EventRow[]).map(rowToEvent);
+  return rememberEach(((data ?? []) as unknown as EventRow[]).map(rowToEvent), asked);
 }
 
 /** Every space the student is in — RLS does the filtering. */
 export async function listMyEvents(fromIso: string, toIso: string): Promise<SpaceEvent[]> {
   const filter = rangeFilter(fromIso, toIso);
+  const asked = askedNow();
   const { data, error } = await supabase
     .from('space_events')
     .select(`${EVENT_COLUMNS}, space:spaces(name)`)
@@ -41,7 +50,7 @@ export async function listMyEvents(fromIso: string, toIso: string): Promise<Spac
     .or(filter.overlap)
     .order('starts_at');
   throwIfError(error, 'Could not load your calendar.');
-  return ((data ?? []) as unknown as EventRow[]).map(rowToEvent);
+  return rememberEach(((data ?? []) as unknown as EventRow[]).map(rowToEvent), asked);
 }
 
 export async function getEvent(eventId: string): Promise<SpaceEvent | null> {

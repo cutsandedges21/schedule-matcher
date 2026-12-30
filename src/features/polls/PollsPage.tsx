@@ -12,8 +12,8 @@ import { listPolls, myVotedPollIds } from './api';
 
 export default function PollsPage() {
   const { space } = useSpace();
-  const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load the polls.');
-  const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.');
+  const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load the polls.', `polls:${space.id}`);
+  const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.', 'polls:voted');
   const now = Date.now();
 
   if (polls.loading && !polls.data) return <Spinner inline label="Loading polls" />;

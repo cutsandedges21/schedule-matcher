@@ -55,8 +55,8 @@ export default function InvitePanel({
 }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const links = useAsyncData(() => listSpaceInvites(space.id), [space.id], 'Could not load invite links.');
-  const pending = useAsyncData(() => listPendingInvitees(space.id), [space.id], 'Could not load invitations.');
+  const links = useAsyncData(() => listSpaceInvites(space.id), [space.id], 'Could not load invite links.', `spaces:links:${space.id}`);
+  const pending = useAsyncData(() => listPendingInvitees(space.id), [space.id], 'Could not load invitations.', `spaces:invited:${space.id}`);
 
   const [username, setUsername] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);

@@ -32,7 +32,7 @@ export default function NotificationsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { refresh } = useNotifications();
-  const list = useAsyncData(listNotifications, [], 'Could not load your notifications.');
+  const list = useAsyncData(listNotifications, [], 'Could not load your notifications.', 'notices:list');
   const items = list.data ?? [];
   const unreadIds = items.filter((n) => !n.readAt).map((n) => n.id);
 

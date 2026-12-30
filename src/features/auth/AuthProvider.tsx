@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { disablePush } from '@/lib/push';
 import { logAppOpen } from '@/lib/analytics';
+import { rememberFor } from '@/lib/remembered';
 import { rememberGroup } from '@/features/compare/lastGroup';
 import { PROFILE_COLUMNS, rowToProfile, type ProfileRow } from '@/domain/mappers';
 import type { Profile } from '@/domain/types';
@@ -85,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(async ({ data }) => {
         if (cancelled) return;
+        rememberFor(data.session?.user.id ?? null);
         setSession(data.session);
         if (data.session) await loadProfile(data.session.user.id);
       })
@@ -98,6 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
     const { data: sub } = supabase.auth.onAuthStateChange(async (_event, next) => {
+      // Before the screens hear of it, so nobody is shown the last student's things.
+      rememberFor(next?.user.id ?? null);
       setSession(next);
       if (next) {
         await loadProfile(next.user.id);

@@ -58,17 +58,18 @@ export default function HomePage() {
   const schedule = useSchedule(userId);
   const friends = useFriends(userId);
   // Quietly absent on failure: today then reads as an ordinary weekday.
-  const classDay = useAsyncData(() => listMyClassDays(today.date, today.date), [today.date, profile?.school], '');
-  const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.');
-  const invitations = useAsyncData(listMyInvitations, [], 'Could not load your invitations.');
+  const classDay = useAsyncData(() => listMyClassDays(today.date, today.date), [today.date, profile?.school], '', `calendar:${profile?.school}:${today.date}`);
+  const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.', 'spaces:mine');
+  const invitations = useAsyncData(listMyInvitations, [], 'Could not load your invitations.', 'spaces:invitations');
   const events = useAsyncData(
     () => listMyEvents(new Date(now).toISOString(), new Date(now + 14 * DAY).toISOString()),
     [],
-    'Could not load your plans.'
+    'Could not load your plans.',
+    'events:next'
   );
-  const tasks = useAsyncData(() => listMyTasks(userId), [userId], 'Could not load your tasks.');
-  const polls = useAsyncData(listOpenPolls, [], 'Could not load polls.');
-  const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.');
+  const tasks = useAsyncData(() => listMyTasks(userId), [userId], 'Could not load your tasks.', 'tasks:mine');
+  const polls = useAsyncData(listOpenPolls, [], 'Could not load polls.', 'polls:open');
+  const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.', 'polls:voted');
 
   // Confirmed plans I have not turned down, next 7 days.
   const plans = occurrencesInRange(events.data ?? [], now, now + 7 * DAY).filter((o) => {

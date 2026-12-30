@@ -1,32 +1,31 @@
 // src/features/schedule/useSchedule.ts
-import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { rowToMeeting, type ClassRow } from '@/domain/mappers';
 import { colorForClass } from '@/domain/color';
 import type { ClassMeeting, ExtractedClass } from '@/domain/types';
+import { useAsyncData } from '@/lib/useAsyncData';
+
+const NO_CLASSES: ClassMeeting[] = [];
+
+export async function loadSchedule(userId: string): Promise<ClassMeeting[]> {
+  const { data, error } = await supabase
+    .from('classes')
+    .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
+    .eq('user_id', userId)
+    .order('sort_order');
+  if (error) throw new Error('Could not load this schedule.');
+  return ((data ?? []) as ClassRow[]).map(rowToMeeting);
+}
 
 export function useSchedule(userId: string | undefined) {
-  const [classes, setClasses] = useState<ClassMeeting[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!userId) return;
-    setLoading(true);
-    const { data, error: queryError } = await supabase
-      .from('classes')
-      .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
-      .eq('user_id', userId)
-      .order('sort_order');
-
-    if (queryError) setError('Could not load this schedule.');
-    else setClasses((data as ClassRow[]).map(rowToMeeting));
-    setLoading(false);
-  }, [userId]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  return { classes, loading, error, reload: load };
+  const { data, loading, error, reload } = useAsyncData(
+    // Nobody signed in yet: keep waiting rather than say there are no classes.
+    () => (userId ? loadSchedule(userId) : new Promise<never>(() => {})),
+    [userId],
+    'Could not load this schedule.',
+    userId ? `classes:${userId}` : undefined
+  );
+  return { classes: data ?? NO_CLASSES, loading, error, reload };
 }
 
 /**

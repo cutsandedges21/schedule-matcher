@@ -1,8 +1,36 @@
 // src/features/compare/useGroupSchedules.ts
-import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import type { RememberedKey } from '@/lib/remembered';
+import { useAsyncData } from '@/lib/useAsyncData';
 import { rowToMeeting, type ClassRow } from '@/domain/mappers';
 import type { ClassMeeting } from '@/domain/types';
+
+export type SchedulesByUser = Record<string, ClassMeeting[]>;
+
+const NOBODY: SchedulesByUser = {};
+const COULD_NOT_LOAD = 'Could not load these schedules. Check your connection and try again.';
+
+export async function loadGroupSchedules(ids: readonly string[]): Promise<SchedulesByUser> {
+  if (ids.length === 0) return NOBODY;
+  const { data, error } = await supabase
+    .from('classes')
+    .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
+    .in('user_id', ids)
+    .order('sort_order');
+  if (error) throw new Error(COULD_NOT_LOAD);
+
+  const grouped: SchedulesByUser = {};
+  for (const id of ids) grouped[id] = [];
+  for (const row of (data ?? []) as ClassRow[]) {
+    (grouped[row.user_id] ??= []).push(rowToMeeting(row));
+  }
+  return grouped;
+}
+
+/** The same people in any order are the same group. */
+export function groupKey(ids: readonly string[]): RememberedKey {
+  return `classes:group:${[...ids].sort().join(',')}`;
+}
 
 /**
  * Every selected member's schedule in one round trip, keyed by user id.
@@ -13,55 +41,9 @@ import type { ClassMeeting } from '@/domain/types';
  * missing from the result map genuinely has no classes saved.
  */
 export function useGroupSchedules(userIds: string[]) {
-  const [byUser, setByUser] = useState<Record<string, ClassMeeting[]>>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Depend on a stable string, not the array identity: a caller that rebuilds
   // the id array every render would otherwise re-fetch on every render.
-  const key = [...userIds].sort().join(',');
-
-  useEffect(() => {
-    let cancelled = false;
-    const ids = key ? key.split(',') : [];
-
-    async function run() {
-      setLoading(true);
-      setError(null);
-
-      if (ids.length === 0) {
-        setByUser({});
-        setLoading(false);
-        return;
-      }
-
-      const { data, error: queryError } = await supabase
-        .from('classes')
-        .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
-        .in('user_id', ids)
-        .order('sort_order');
-
-      if (cancelled) return;
-
-      if (queryError) {
-        setError('Could not load these schedules. Check your connection and try again.');
-        setLoading(false);
-        return;
-      }
-
-      const grouped: Record<string, ClassMeeting[]> = {};
-      for (const id of ids) grouped[id] = [];
-      for (const row of (data ?? []) as ClassRow[]) {
-        (grouped[row.user_id] ??= []).push(rowToMeeting(row));
-      }
-
-      setByUser(grouped);
-      setLoading(false);
-    }
-
-    void run();
-    return () => { cancelled = true; };
-  }, [key]);
-
-  return { byUser, loading, error };
+  const key = groupKey(userIds);
+  const { data, loading, error } = useAsyncData(() => loadGroupSchedules(userIds), [key], COULD_NOT_LOAD, key);
+  return { byUser: data ?? NOBODY, loading, error };
 }

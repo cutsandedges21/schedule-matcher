@@ -1,5 +1,5 @@
 // src/features/spaces/SpaceLayout.tsx
-import { Suspense, useCallback } from 'react';
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsyncData } from '@/lib/useAsyncData';
@@ -30,9 +30,9 @@ export function useSpace(): SpaceContextValue {
   return useOutletContext<SpaceContextValue>();
 }
 
-interface Loaded {
-  space: Space | null;
-  members: SpaceMember[];
+export async function loadSpace(spaceId: string): Promise<{ space: Space | null; members: SpaceMember[] }> {
+  const [space, members] = await Promise.all([getSpace(spaceId), listSpaceMembers(spaceId)]);
+  return { space, members };
 }
 
 export default function SpaceLayout() {
@@ -40,12 +40,12 @@ export default function SpaceLayout() {
   const { session } = useAuth();
   const { pathname } = useLocation();
 
-  const loader = useCallback(async (): Promise<Loaded> => {
-    const [space, members] = await Promise.all([getSpace(spaceId), listSpaceMembers(spaceId)]);
-    return { space, members };
-  }, [spaceId]);
-
-  const { data, loading, error, reload } = useAsyncData(loader, [loader], 'Could not load this space.');
+  const { data, loading, error, reload } = useAsyncData(
+    () => loadSpace(spaceId),
+    [spaceId],
+    'Could not load this space.',
+    `spaces:one:${spaceId}`
+  );
 
   if (loading && !data) return <Spinner label="Opening the space" />;
 

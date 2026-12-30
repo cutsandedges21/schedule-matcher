@@ -91,6 +91,7 @@ export default function EventFormPage() {
   const { space, members, me } = useSpace();
   const { eventId } = useParams<{ eventId: string }>();
   const [params] = useSearchParams();
+  // Not remembered: the form is filled in once, so it has to start from what is saved now.
   const existing = useAsyncData(() => (eventId ? getEvent(eventId) : Promise.resolve(null)), [eventId], 'Could not load this event.');
 
   if (eventId && existing.loading) return <Spinner inline label="Loading the event" />;

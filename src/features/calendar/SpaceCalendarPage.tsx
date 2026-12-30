@@ -28,9 +28,10 @@ export default function SpaceCalendarPage() {
   const events = useAsyncData(
     () => listSpaceEvents(space.id, new Date(from).toISOString(), new Date(to).toISOString()),
     [space.id, month],
-    'Could not load the calendar.'
+    'Could not load the calendar.',
+    `events:${space.id}:${month}`
   );
-  const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load proposed times.');
+  const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load proposed times.', `polls:${space.id}`);
 
   const all = [
     ...eventItems(events.data ?? [], from, to, me.userId),

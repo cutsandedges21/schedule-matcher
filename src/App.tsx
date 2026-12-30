@@ -1,10 +1,13 @@
-import { lazy, Suspense, useLayoutEffect, type ReactNode } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Suspense, useLayoutEffect, type ReactNode } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { lazyPage } from '@/lib/lazyPage';
 import { showColourPage } from '@/lib/theme';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import RequireAuth from '@/features/auth/RequireAuth';
 import AppShell from '@/components/AppShell';
+import FetchAhead from '@/components/FetchAhead';
 import ScrollToTop from '@/components/ScrollToTop';
+import SmoothRouter from '@/components/SmoothRouter';
 import Spinner from '@/components/Spinner';
 import { ToastProvider } from '@/components/Toast';
 import { ConfirmProvider } from '@/components/ConfirmDialog';
@@ -19,39 +22,39 @@ import NotFoundPage from '@/features/error/NotFoundPage';
 // main bundle.
 import WifiPage from '@/features/marketing/WifiPage';
 
-const OnboardingPage = lazy(() => import('@/features/auth/OnboardingPage'));
-const SettingsPage = lazy(() => import('@/features/auth/SettingsPage'));
-const CustomizationPage = lazy(() => import('@/features/auth/CustomizationPage'));
-const UploadPage = lazy(() => import('@/features/upload/UploadPage'));
-const FriendsPage = lazy(() => import('@/features/friends/FriendsPage'));
-const FriendSchedulePage = lazy(() => import('@/features/friends/FriendSchedulePage'));
-const InvitePage = lazy(() => import('@/features/friends/InvitePage'));
-const ComparePage = lazy(() => import('@/features/compare/ComparePage'));
-const PlanPage = lazy(() => import('@/features/compare/PlanPage'));
-const IconPage = lazy(() => import('@/features/appIcon/IconPage'));
-const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage'));
-const TermsPage = lazy(() => import('@/features/legal/TermsPage'));
-const SpacesPage = lazy(() => import('@/features/spaces/SpacesPage'));
-const CreateSpacePage = lazy(() => import('@/features/spaces/CreateSpacePage'));
-const JoinSpacePage = lazy(() => import('@/features/spaces/JoinSpacePage'));
-const SpaceLayout = lazy(() => import('@/features/spaces/SpaceLayout'));
-const SpaceOverviewPage = lazy(() => import('@/features/spaces/SpaceOverviewPage'));
-const SpaceMembersPage = lazy(() => import('@/features/spaces/SpaceMembersPage'));
-const SpaceSettingsPage = lazy(() => import('@/features/spaces/SpaceSettingsPage'));
-const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
-const NotificationSettingsPage = lazy(() => import('@/features/notifications/NotificationSettingsPage'));
-const AvailabilitySettingsPage = lazy(() => import('@/features/availability/AvailabilitySettingsPage'));
-const FindTimePage = lazy(() => import('@/features/availability/FindTimePage'));
-const SpaceCalendarPage = lazy(() => import('@/features/calendar/SpaceCalendarPage'));
-const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'));
-const EventFormPage = lazy(() => import('@/features/events/EventFormPage'));
-const EventDetailPage = lazy(() => import('@/features/events/EventDetailPage'));
-const SpaceTasksPage = lazy(() => import('@/features/tasks/SpaceTasksPage'));
-const MyTasksPage = lazy(() => import('@/features/tasks/MyTasksPage'));
-const PollsPage = lazy(() => import('@/features/polls/PollsPage'));
-const NewPollPage = lazy(() => import('@/features/polls/NewPollPage'));
-const PollDetailPage = lazy(() => import('@/features/polls/PollDetailPage'));
-const ResourcesPage = lazy(() => import('@/features/resources/ResourcesPage'));
+const OnboardingPage = lazyPage(() => import('@/features/auth/OnboardingPage'));
+const SettingsPage = lazyPage(() => import('@/features/auth/SettingsPage'));
+const CustomizationPage = lazyPage(() => import('@/features/auth/CustomizationPage'));
+const UploadPage = lazyPage(() => import('@/features/upload/UploadPage'));
+const FriendsPage = lazyPage(() => import('@/features/friends/FriendsPage'));
+const FriendSchedulePage = lazyPage(() => import('@/features/friends/FriendSchedulePage'));
+const InvitePage = lazyPage(() => import('@/features/friends/InvitePage'));
+const ComparePage = lazyPage(() => import('@/features/compare/ComparePage'));
+const PlanPage = lazyPage(() => import('@/features/compare/PlanPage'));
+const IconPage = lazyPage(() => import('@/features/appIcon/IconPage'));
+const PrivacyPage = lazyPage(() => import('@/features/legal/PrivacyPage'));
+const TermsPage = lazyPage(() => import('@/features/legal/TermsPage'));
+const SpacesPage = lazyPage(() => import('@/features/spaces/SpacesPage'));
+const CreateSpacePage = lazyPage(() => import('@/features/spaces/CreateSpacePage'));
+const JoinSpacePage = lazyPage(() => import('@/features/spaces/JoinSpacePage'));
+const SpaceLayout = lazyPage(() => import('@/features/spaces/SpaceLayout'));
+const SpaceOverviewPage = lazyPage(() => import('@/features/spaces/SpaceOverviewPage'));
+const SpaceMembersPage = lazyPage(() => import('@/features/spaces/SpaceMembersPage'));
+const SpaceSettingsPage = lazyPage(() => import('@/features/spaces/SpaceSettingsPage'));
+const NotificationsPage = lazyPage(() => import('@/features/notifications/NotificationsPage'));
+const NotificationSettingsPage = lazyPage(() => import('@/features/notifications/NotificationSettingsPage'));
+const AvailabilitySettingsPage = lazyPage(() => import('@/features/availability/AvailabilitySettingsPage'));
+const FindTimePage = lazyPage(() => import('@/features/availability/FindTimePage'));
+const SpaceCalendarPage = lazyPage(() => import('@/features/calendar/SpaceCalendarPage'));
+const CalendarPage = lazyPage(() => import('@/features/calendar/CalendarPage'));
+const EventFormPage = lazyPage(() => import('@/features/events/EventFormPage'));
+const EventDetailPage = lazyPage(() => import('@/features/events/EventDetailPage'));
+const SpaceTasksPage = lazyPage(() => import('@/features/tasks/SpaceTasksPage'));
+const MyTasksPage = lazyPage(() => import('@/features/tasks/MyTasksPage'));
+const PollsPage = lazyPage(() => import('@/features/polls/PollsPage'));
+const NewPollPage = lazyPage(() => import('@/features/polls/NewPollPage'));
+const PollDetailPage = lazyPage(() => import('@/features/polls/PollDetailPage'));
+const ResourcesPage = lazyPage(() => import('@/features/resources/ResourcesPage'));
 
 const shell = (element: ReactNode) => (
   <RequireAuth><AppShell>{element}</AppShell></RequireAuth>
@@ -61,6 +64,7 @@ const shell = (element: ReactNode) => (
 function AppRoutes() {
   return (
     <AuthProvider>
+      <FetchAhead />
       <NotificationsProvider>
         <ToastProvider>
           <ConfirmProvider>
@@ -130,7 +134,7 @@ export default function App() {
   // /icon, which an iPhone opens in a browser that has never signed in.
   // `/*` covers every other route.
   return (
-    <BrowserRouter>
+    <SmoothRouter>
       <ScrollToTop />
       <PageColour />
       <Suspense fallback={<Spinner />}>
@@ -142,6 +146,6 @@ export default function App() {
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
       </Suspense>
-    </BrowserRouter>
+    </SmoothRouter>
   );
 }

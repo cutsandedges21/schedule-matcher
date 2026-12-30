@@ -102,6 +102,8 @@ export default {
           from: { transform: 'scaleX(0)' },
           to: { transform: 'scaleX(1)' },
         },
+        // A spinner, only once the wait is long enough to need one.
+        late: { from: { opacity: '0' }, to: { opacity: '1' } },
         // The two capsules on Home, once in a while.
         blink: {
           '0%, 94%, 100%': { transform: 'scaleY(1)' },
@@ -111,6 +113,7 @@ export default {
       animation: {
         'progress-slide': 'progress-slide 1.3s ease-in-out infinite',
         'line-up': 'line-up 700ms cubic-bezier(0.2, 0.9, 0.3, 1) 350ms both',
+        late: 'late 200ms ease-out 500ms both',
         blink: 'blink 5.5s ease-in-out infinite',
       },
     },

@@ -32,7 +32,7 @@ export default function PublicSpaces() {
   const toast = useToast();
   const report = useReportSpace();
   const { busy, run } = useBusyAction();
-  const spaces = useAsyncData(listPublicSpaces, [], 'Could not load the public spaces.');
+  const spaces = useAsyncData(listPublicSpaces, [], 'Could not load the public spaces.', 'spaces:public');
   const [school, setSchool] = useState(ALL);
 
   function join(space: PublicSpace) {

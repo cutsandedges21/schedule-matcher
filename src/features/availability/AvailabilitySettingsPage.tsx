@@ -1,5 +1,5 @@
 // src/features/availability/AvailabilitySettingsPage.tsx
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
@@ -38,10 +38,11 @@ export default function AvailabilitySettingsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { busy, run } = useBusyAction();
-  const data = useAsyncData(() => getMyAvailability(userId), [userId], 'Could not load your availability.');
+  const data = useAsyncData(() => getMyAvailability(userId), [userId], 'Could not load your availability.', 'availability:mine');
 
-  const [zone, setZone] = useState(browserTimeZone());
-  const [prefs, setPrefs] = useState<AvailabilityPreferences | null>(null);
+  // Only what has been picked and not saved, so the saved values can still arrive.
+  const [pickedZone, setPickedZone] = useState<string | null>(null);
+  const [edited, setEdited] = useState<AvailabilityPreferences | null>(null);
   const [kind, setKind] = useState<'busy' | 'free'>('busy');
   const [date, setDate] = useState(() => todayIn(browserTimeZone(), Date.now()));
   const [start, setStart] = useState(13 * 60);
@@ -49,23 +50,19 @@ export default function AvailabilitySettingsPage() {
   const [label, setLabel] = useState('');
   const [blockError, setBlockError] = useState<string | null>(null);
 
-  // Seed the form once the saved values arrive.
-  useEffect(() => {
-    if (!data.data) return;
-    if (data.data.timezone) setZone(data.data.timezone);
-    setPrefs((current) => current ?? data.data!.preferences);
-  }, [data.data]);
-
   if (data.loading && !data.data) return <Spinner label="Loading your availability" />;
 
   const saved = data.data;
   const displayZone = saved?.timezone ?? browserTimeZone();
+  const zone = pickedZone ?? displayZone;
+  const prefs = edited ?? saved?.preferences ?? null;
 
   function saveZone() {
     void run(async () => {
       try {
         await saveTimezone(userId, zone);
         await data.reload();
+        setPickedZone(null);
         toast('Time zone saved.');
       } catch (caught) {
         toast(messageOf(caught, 'Could not save your time zone.'), 'error');
@@ -83,6 +80,7 @@ export default function AvailabilitySettingsPage() {
       try {
         await savePreferences(userId, prefs);
         await data.reload();
+        setEdited(null);
         toast('Preferences saved.');
       } catch (caught) {
         toast(messageOf(caught, 'Could not save your preferences.'), 'error');
@@ -208,7 +206,7 @@ export default function AvailabilitySettingsPage() {
                 value={toTimeInput(prefs.earliestMinute)}
                 onChange={(e) => {
                   const minute = parseTimeInput(e.target.value);
-                  if (minute !== null) setPrefs({ ...prefs, earliestMinute: minute });
+                  if (minute !== null) setEdited({ ...prefs, earliestMinute: minute });
                 }}
               />
               <TextField
@@ -217,7 +215,7 @@ export default function AvailabilitySettingsPage() {
                 value={toTimeInput(prefs.latestMinute % 1440)}
                 onChange={(e) => {
                   const minute = parseTimeInput(e.target.value);
-                  if (minute !== null) setPrefs({ ...prefs, latestMinute: minute === 0 ? 1440 : minute });
+                  if (minute !== null) setEdited({ ...prefs, latestMinute: minute === 0 ? 1440 : minute });
                 }}
               />
             </div>
@@ -225,7 +223,7 @@ export default function AvailabilitySettingsPage() {
               className="-my-1"
               label="Keep weekends free"
               checked={prefs.avoidWeekends}
-              onChange={(e) => setPrefs({ ...prefs, avoidWeekends: e.target.checked })}
+              onChange={(e) => setEdited({ ...prefs, avoidWeekends: e.target.checked })}
             />
             {/* Saving is also what lets a student with no classes count as free,
                 so an unsaved default has to say that it does nothing yet. */}
@@ -241,7 +239,7 @@ export default function AvailabilitySettingsPage() {
 
       <Section title="Time zone">
         <Card className="flex flex-col gap-3">
-          <TimeZoneSelect value={zone} onChange={setZone} label="Your classes are in" />
+          <TimeZoneSelect value={zone} onChange={setPickedZone} label="Your classes are in" />
           {!saved?.timezone && <p className="text-sm text-butter">Not saved yet. Spaces assume Montreal until you save.</p>}
           {zone !== saved?.timezone && (
             <Button variant="secondary" disabled={busy} onClick={saveZone}>

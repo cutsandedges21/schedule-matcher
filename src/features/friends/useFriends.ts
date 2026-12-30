@@ -1,8 +1,8 @@
 // src/features/friends/useFriends.ts
-import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_COLUMNS, rowToProfile, type ProfileRow } from '@/domain/mappers';
 import type { Profile } from '@/domain/types';
+import { useAsyncData } from '@/lib/useAsyncData';
 
 export interface FriendRequest {
   id: string;
@@ -25,52 +25,44 @@ const SELECT = `
   addressee:profiles!friendships_addressee_id_fkey(${PROFILE_COLUMNS})
 `;
 
+export interface Friends {
+  friends: Profile[];
+  requests: FriendRequest[];
+}
+
+const NOBODY: Friends = { friends: [], requests: [] };
+const COULD_NOT_LOAD = 'Could not load your friends. Check your connection and try again.';
+
+export async function loadFriends(userId: string): Promise<Friends> {
+  const { data, error } = await supabase.from('friendships').select(SELECT);
+
+  // A failed query is indistinguishable from "no friendships exist" unless
+  // we check the error explicitly — otherwise a real outage renders a
+  // serene, and false, "No friends yet".
+  if (error) throw new Error(COULD_NOT_LOAD);
+
+  const rows = (data ?? []) as unknown as FriendshipRow[];
+  const other = (r: FriendshipRow) => rowToProfile(r.requester_id === userId ? r.addressee : r.requester);
+  return {
+    friends: rows.filter((r) => r.status === 'accepted').map(other),
+    requests: rows
+      .filter((r) => r.status === 'pending')
+      .map((r) => ({
+        id: r.id,
+        profile: other(r),
+        direction: r.requester_id === userId ? ('outgoing' as const) : ('incoming' as const),
+      })),
+  };
+}
+
 export function useFriends(userId: string | undefined) {
-  const [friends, setFriends] = useState<Profile[]>([]);
-  const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!userId) return;
-    setLoading(true);
-    setError(null);
-
-    const { data, error: queryError } = await supabase.from('friendships').select(SELECT);
-
-    // A failed query is indistinguishable from "no friendships exist" unless
-    // we check the error explicitly — otherwise a real outage renders a
-    // serene, and false, "No friends yet".
-    if (queryError) {
-      setError('Could not load your friends. Check your connection and try again.');
-      setLoading(false);
-      return;
-    }
-
-    const rows = (data ?? []) as unknown as FriendshipRow[];
-
-    setFriends(
-      rows
-        .filter((r) => r.status === 'accepted')
-        .map((r) => rowToProfile(r.requester_id === userId ? r.addressee : r.requester))
-    );
-
-    setRequests(
-      rows
-        .filter((r) => r.status === 'pending')
-        .map((r) => ({
-          id: r.id,
-          profile: rowToProfile(r.requester_id === userId ? r.addressee : r.requester),
-          direction: r.requester_id === userId ? ('outgoing' as const) : ('incoming' as const),
-        }))
-    );
-
-    setLoading(false);
-  }, [userId]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  return { friends, requests, loading, error, reload: load };
+  const { data, loading, error, reload } = useAsyncData(
+    () => (userId ? loadFriends(userId) : new Promise<never>(() => {})),
+    [userId],
+    COULD_NOT_LOAD,
+    'friends:mine'
+  );
+  return { ...(data ?? NOBODY), loading, error, reload };
 }
 
 /**

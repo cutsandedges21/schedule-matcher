@@ -22,7 +22,7 @@ import MonthGrid, { MonthArrows } from './MonthGrid';
  * what is coming; tapping a day narrows it to that day, classes included.
  */
 export default function CalendarPage() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const userId = session?.user.id ?? '';
   const zone = browserTimeZone();
   const now = useNow();
@@ -36,11 +36,17 @@ export default function CalendarPage() {
   const events = useAsyncData(
     () => listMyEvents(new Date(from).toISOString(), new Date(to).toISOString()),
     [month],
-    'Could not load your calendar.'
+    'Could not load your calendar.',
+    `events:mine:${month}`
   );
   const schedule = useSchedule(userId);
   // Quietly absent on failure: every weekday then reads as an ordinary one.
-  const classDays = useAsyncData(() => listMyClassDays(days[0], days[days.length - 1]), [month], '');
+  const classDays = useAsyncData(
+    () => listMyClassDays(days[0], days[days.length - 1]),
+    [month],
+    '',
+    `calendar:${profile?.school}:${month}`
+  );
   const exceptions = new Map((classDays.data ?? []).map((d) => [d.date, d]));
 
   const plans = eventItems(events.data ?? [], from, to, userId, { showSpace: true });

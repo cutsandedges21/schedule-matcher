@@ -1,5 +1,6 @@
 // src/features/friends/FriendsPage.tsx
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { useFriends } from './useFriends';
 import FriendSearch from './FriendSearch';
 import PendingRequests from './PendingRequests';
@@ -10,6 +11,7 @@ import InviteLinkButton from './InviteLinkButton';
 
 export default function FriendsPage() {
   const { session, profile } = useAuth();
+  const { refresh: refreshBadge } = useNotifications();
   const { friends, requests, loading, error, reload } = useFriends(session?.user.id);
 
   if (loading) return <Spinner label="Loading friends" />;
@@ -25,7 +27,14 @@ export default function FriendsPage() {
 
       {error && <Notice tone="error">{error}</Notice>}
 
-      <PendingRequests requests={requests} onChanged={reload} />
+      <PendingRequests
+        requests={requests}
+        onChanged={() => {
+          void reload();
+          // Answering a request also reads the notice about it.
+          void refreshBadge();
+        }}
+      />
 
       <div className="flex flex-col gap-2">
         <InviteLinkButton username={profile?.username ?? ''}>Send your invite link</InviteLinkButton>

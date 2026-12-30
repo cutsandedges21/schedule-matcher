@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { findProfileByUsername, acceptInvite } from './useFriends';
 import Spinner from '@/components/Spinner';
 import { CLASS_COLORS, colorForClass } from '@/domain/color';
@@ -13,6 +14,7 @@ import type { Profile } from '@/domain/types';
 export default function InvitePage() {
   const { username } = useParams<{ username: string }>();
   const { session, profile } = useAuth();
+  const { refresh: refreshBadge } = useNotifications();
   const [target, setTarget] = useState<Profile | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'accepted' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export default function InvitePage() {
   async function handleAccept() {
     try {
       await acceptInvite(username!);
+      void refreshBadge();
       setStatus('accepted');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not use that invite link.');

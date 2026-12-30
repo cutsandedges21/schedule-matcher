@@ -9,11 +9,14 @@ interface NotificationsValue {
   unread: number;
   /** Re-count now — after reading, dismissing, or any action that may notify. */
   refresh: () => Promise<void>;
+  /** The list is open: the number goes at once, before the server has heard. */
+  seen: () => void;
 }
 
 const NotificationsContext = createContext<NotificationsValue>({
   unread: 0,
   refresh: async () => {},
+  seen: () => {},
 });
 
 export function useNotifications(): NotificationsValue {
@@ -44,15 +47,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
   const lastSync = useRef(0);
+  /** So that a count asked for earlier cannot bring an old number back. */
+  const asked = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!ready) return;
+    const mine = ++asked.current;
     try {
-      setUnread(await countUnread());
+      const count = await countUnread();
+      if (asked.current === mine) setUnread(count);
     } catch {
       /* keep the last known count — see the component comment */
     }
   }, [ready]);
+
+  const seen = useCallback(() => {
+    asked.current += 1;
+    setUnread(0);
+  }, []);
 
   useEffect(() => {
     if (!ready) {
@@ -101,6 +113,6 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, [ready, navigate]);
 
   return (
-    <NotificationsContext.Provider value={{ unread, refresh }}>{children}</NotificationsContext.Provider>
+    <NotificationsContext.Provider value={{ unread, refresh, seen }}>{children}</NotificationsContext.Provider>
   );
 }

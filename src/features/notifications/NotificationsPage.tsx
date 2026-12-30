@@ -1,17 +1,17 @@
 // src/features/notifications/NotificationsPage.tsx
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { relativeTime } from '@/domain/relativeTime';
 import type { AppNotification, NotificationKind } from '@/domain/spaceMappers';
-import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Icon, { type IconName } from '@/components/Icon';
 import Spinner from '@/components/Spinner';
 import { Notice, PageHeader } from '@/components/Layout';
 import { useToast } from '@/components/Toast';
 import { useNotifications } from './NotificationsProvider';
-import { dismissNotification, listNotifications, markAllRead, markRead } from './api';
+import { dismissNotification, listNotifications, markReadUpTo } from './api';
 
 /** Full literal classes, never interpolated: see src/domain/color.ts. */
 const LOOKS: Record<NotificationKind | 'friend_request' | 'friend_accepted', { icon: IconName; fill: string }> = {
@@ -28,37 +28,36 @@ const LOOKS: Record<NotificationKind | 'friend_request' | 'friend_accepted', { i
   friend_accepted: { icon: 'friends', fill: 'bg-pink' },
 };
 
+/**
+ * Opening this is reading it: the number on the bell goes, and what was new keeps
+ * its colour until the next visit.
+ */
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { refresh } = useNotifications();
+  const { unread, refresh, seen } = useNotifications();
   const list = useAsyncData(listNotifications, [], 'Could not load your notifications.', 'notices:list');
   const items = list.data ?? [];
-  const unreadIds = items.filter((n) => !n.readAt).map((n) => n.id);
+  /** Unread when this was opened, or arrived since. */
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const newest = items.find((n) => !n.readAt && !fresh.has(n.id));
 
-  async function open(notification: AppNotification) {
-    if (!notification.readAt) {
-      list.setData((current) =>
-        (current ?? []).map((n) => (n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n))
-      );
-      // Navigation should not wait on this; a failure only leaves it unread.
-      void markRead([notification.id]).then(refresh, () => {});
-    }
-    if (notification.link) navigate(notification.link);
-  }
+  useEffect(seen, [seen]);
 
-  async function readAll() {
-    const previous = list.data;
-    const now = new Date().toISOString();
-    list.setData((current) => (current ?? []).map((n) => (n.readAt ? n : { ...n, readAt: now })));
-    try {
-      await markAllRead();
-      await refresh();
-    } catch (caught) {
-      list.setData(previous ?? []);
-      toast(messageOf(caught, 'Could not mark everything as read.'), 'error');
-    }
-  }
+  useEffect(() => {
+    if (!newest) return;
+    setFresh((current) => new Set([...current, ...items.filter((n) => !n.readAt).map((n) => n.id)]));
+    // After a failure the bell says so again, and the next visit tries again.
+    void markReadUpTo(newest.createdAt)
+      .then(() => list.reload(), () => {})
+      .then(refresh);
+  }, [newest?.id]);
+
+  // One that arrives while this is open.
+  const { reload } = list;
+  useEffect(() => {
+    if (unread > 0) void reload();
+  }, [unread, reload]);
 
   async function dismiss(notification: AppNotification) {
     const previous = list.data;
@@ -99,25 +98,25 @@ export default function NotificationsPage() {
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((notification) => {
-            const unread = !notification.readAt;
+            const isNew = !notification.readAt || fresh.has(notification.id);
             const { icon, fill } = LOOKS[notification.kind] ?? LOOKS.space_update;
             return (
               <li key={notification.id} className="flex items-stretch rounded-xl bg-surface">
                 <button
                   type="button"
-                  onClick={() => void open(notification)}
+                  onClick={() => notification.link && navigate(notification.link)}
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3 text-left active:bg-raised"
                 >
-                  {/* Colour is on for unread and off for read. */}
+                  {/* Colour is on for new and off for read. */}
                   <span
                     aria-hidden
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${unread ? `${fill} text-night` : 'bg-raised text-muted'}`}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isNew ? `${fill} text-night` : 'bg-raised text-muted'}`}
                   >
                     <Icon name={icon} className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-base font-medium leading-snug ${unread ? '' : 'text-muted'}`}>
-                      {unread && <span className="sr-only">Unread: </span>}
+                    <span className={`block text-base font-medium leading-snug ${isNew ? '' : 'text-muted'}`}>
+                      {isNew && <span className="sr-only">New: </span>}
                       {notification.title}
                     </span>
                     {notification.body && <span className="block text-sm text-muted">{notification.body}</span>}
@@ -136,12 +135,6 @@ export default function NotificationsPage() {
             );
           })}
         </ul>
-      )}
-
-      {unreadIds.length > 0 && (
-        <Button size="sm" variant="ghost" className="self-center" onClick={() => void readAll()}>
-          Mark all read
-        </Button>
       )}
     </main>
   );

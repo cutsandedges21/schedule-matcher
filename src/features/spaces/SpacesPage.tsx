@@ -92,6 +92,7 @@ function YourSpaces({ spaces }: { spaces: AsyncData<MySpace[]> }) {
         }
         await deleteInvitation(invitation.id);
         toast('Invitation declined.', 'info');
+        void refreshBadge();
         await invitations.reload();
       } catch (caught) {
         setInvitationError(messageOf(caught, 'Could not answer that invitation.'));

@@ -36,22 +36,16 @@ export async function countUnread(): Promise<number> {
   return count ?? 0;
 }
 
-export async function markRead(ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
+/**
+ * Everything up to the newest one on screen, so one that arrives meanwhile still
+ * counts. RLS limits this to the caller's own rows; there is no user id to pass.
+ */
+export async function markReadUpTo(newest: string): Promise<void> {
   const { error } = await supabase
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
-    .in('id', ids)
-    .is('read_at', null);
-  throwIfError(error, 'Could not mark that as read.');
-}
-
-/** RLS limits this to the caller's own rows; there is no user id to pass. */
-export async function markAllRead(): Promise<void> {
-  const { error } = await supabase
-    .from('notifications')
-    .update({ read_at: new Date().toISOString() })
-    .is('read_at', null);
+    .is('read_at', null)
+    .lte('created_at', newest);
   throwIfError(error, 'Could not mark everything as read.');
 }
 

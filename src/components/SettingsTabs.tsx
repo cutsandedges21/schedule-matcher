@@ -23,8 +23,10 @@ const WORD = 'sr-only lg:not-sr-only';
  * The phone's bar and the desktop header each bring this in, so everything that
  * differs between the two is an `lg:` here. In the header it is as wide as the
  * main tabs it replaces, which keeps both ends of that pill where they were.
+ * The background comes from the header: themes.css finds cards by the plain
+ * class, so an `lg:bg-surface` would get no light words in Full.
  */
-export default function SettingsTabs() {
+export default function SettingsTabs({ className }: { className?: string }) {
   const list = useRef<HTMLUListElement>(null);
 
   // Whatever takes over the bar from now on arrives (settingsTabs.css). The main
@@ -36,7 +38,7 @@ export default function SettingsTabs() {
   return (
     <ul
       ref={list}
-      className="flex text-[15px] font-semibold lg:w-[581px] lg:gap-1 lg:rounded-full lg:bg-surface lg:p-1"
+      className={cn('flex text-[15px] font-semibold lg:w-[581px] lg:gap-1 lg:rounded-full lg:p-1', className)}
     >
       {/* The quarter it has among the main tabs, so the word does not move when
           the bar changes. The next button may start in the empty end of it. */}

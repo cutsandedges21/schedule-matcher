@@ -15,7 +15,7 @@ export interface AppIcon {
   touch: string;
   /** What every other phone reads. */
   manifest: string;
-  /** How far to crop in for the logo, where the empty rim only makes it small. */
+  /** How far to crop in for the logo. Much more and the round corners cut the drawing. */
   zoom: number;
 }
 
@@ -25,7 +25,7 @@ export const DEFAULT_APP_ICON: AppIcon = {
   svg: '/icon.svg',
   touch: '/apple-touch-icon.png',
   manifest: '/manifest.webmanifest',
-  zoom: 1.22,
+  zoom: 1.08,
 };
 
 export const APP_ICONS: readonly AppIcon[] = [

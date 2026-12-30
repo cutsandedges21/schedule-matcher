@@ -318,7 +318,7 @@
 
 /* Full: a black card, or a row turning black under a finger. */
 :where([data-backdrop='full'])
-  :is(.bg-surface, .bg-raised, .bg-high, .bg-free-dim, .bg-coral-dim, .bg-butter-dim, :where(.active\:bg-raised:active)) {
+  :is(.bg-surface, .bg-raised, .bg-high, .bg-free-dim, .bg-coral-dim, .bg-butter-dim, :where(.active\:bg-raised:active, .active\:bg-surface:active)) {
   color: rgb(var(--ink));
   --ink: 255 255 255;
   --body: 214 214 220;

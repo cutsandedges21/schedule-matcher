@@ -1,5 +1,5 @@
 // src/features/theme/__tests__/themes.test.ts
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@/domain/hue';
 import { BACKDROPS, type ColourPage } from '@/lib/theme';
@@ -108,4 +108,11 @@ describe.each(LOOKS.map((look) => [nameOf(look), look] as const))('%s', (_, look
     expect(ratio(card, 'box', 'surface')).toBeGreaterThanOrEqual(3);
     expect(ratio(page, 'focus', 'ground')).toBeGreaterThanOrEqual(3);
   });
+});
+
+/** `lg:bg-surface` is another class than `bg-surface`, so none of the card rules would reach it. */
+it('gives a card its background at every screen size', () => {
+  const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx') && !f.includes('__tests__'));
+  const sized = files.filter((f) => /(?:sm|md|lg|xl|(?:min|max)-\[[^\]]+\]):bg-(?:surface|raised|high|ink|night)\b/.test(readFileSync(`src/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')));
+  expect(sized).toEqual([]);
 });

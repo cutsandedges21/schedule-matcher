@@ -62,7 +62,7 @@ export default function DesktopNav() {
         </Link>
         <nav aria-label="Main" className="flex items-center gap-3">
           {usesSettingsNav(pathname) ? (
-            <SettingsTabs />
+            <SettingsTabs className="bg-surface" />
           ) : (
             <ul className="relative flex rounded-full bg-surface p-1">
               {pill && (

@@ -40,3 +40,16 @@ export function safariVersion(userAgent: string): number | null {
   const match = /iPhone.*Version\/(\d+)[\d.]* Mobile\/\w+ Safari\/[\d.]+$/.exec(userAgent);
   return match ? Number(match[1]) : null;
 }
+
+/**
+ * Whether Safari 26 or later has Share tucked away. It does in "Compact", the
+ * layout every iPhone starts on: one small bar at the bottom. "Bottom" and "Top"
+ * have a second row, with Share always in it.
+ *
+ * No page can read that setting, but the layouts shrink by different amounts on a
+ * scroll: 40px for Compact on an iPhone 17 Pro, 100px and up for the others.
+ * Anything unclear counts as Compact, since that is what most people have.
+ */
+export function hidesShare(barTravel: number): boolean {
+  return barTravel < 70;
+}

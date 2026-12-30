@@ -1,11 +1,12 @@
 // src/components/InstallInstructions.tsx
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { defaultInstallPlatform, safariVersion, type InstallPlatform } from '@/domain/platform';
+import { defaultInstallPlatform, hidesShare, safariVersion, type InstallPlatform } from '@/domain/platform';
 import {
   hasInstallPrompt,
   showInstallPrompt,
   subscribeToInstallPrompt,
 } from '@/lib/installPrompt';
+import { safariBarTravel } from '@/lib/safariBar';
 import Button from './Button';
 
 /** The iOS Share glyph — a box with an arrow leaving the top. */
@@ -58,15 +59,16 @@ function LinesGlyph() {
 
 interface Step {
   body: ReactNode;
-  detail?: string;
+  detail?: ReactNode;
 }
 
 /**
- * Safari has moved Share twice: out of the bar and into a menu on the right of
- * the address in 26, then into the one on the left in 27. It also hid "Add to
- * Home Screen" behind "View More". Null is any other browser, or a computer.
+ * Safari 26 took Share out of the bar, unless the student picked a layout that
+ * keeps it. Holding the address brings it up in 26 and 27 alike; the menu beside
+ * the address has it too, but moved from the right in 26 to the left in 27. "Add
+ * to Home Screen" went behind "View More". Null is any other browser, or a computer.
  */
-function iphoneSteps(safari: number | null): Step[] {
+function iphoneSteps(safari: number | null, shareIsHidden: boolean): Step[] {
   const add: Step = { body: <>Tap “Add” in the top right.</> };
 
   if (safari !== null && safari < 26) {
@@ -84,25 +86,34 @@ function iphoneSteps(safari: number | null): Step[] {
     ];
   }
 
-  return [
-    safari === null
+  const share: Step =
+    safari !== null && shareIsHidden
       ? {
+          body: (
+            <>
+              Hold the address at the bottom of the screen, then tap Share <ShareGlyph />.
+            </>
+          ),
+          detail: (
+            <>
+              Or tap {safari === 26 ? <DotsGlyph sideways /> : <LinesGlyph />} beside the address, then Share.
+            </>
+          ),
+        }
+      : {
           body: (
             <>
               Tap Share <ShareGlyph />.
             </>
           ),
-          detail: 'In Safari it can be inside the menu beside the address.',
-        }
-      : {
-          body: (
-            <>
-              Tap {safari === 26 ? <DotsGlyph sideways /> : <LinesGlyph />} on the{' '}
-              {safari === 26 ? 'right' : 'left'} of the address, then Share <ShareGlyph />.
-            </>
-          ),
-          detail: 'Share is already showing? Tap that.',
-        },
+          detail:
+            safari === null
+              ? 'In Safari, hold the address to find it.'
+              : 'Can’t see it? Hold the address, then tap Share.',
+        };
+
+  return [
+    share,
     { body: <>Tap “View More”, then “Add to Home Screen”.</>, detail: 'No “View More”? Scroll down.' },
     add,
   ];
@@ -126,7 +137,7 @@ const ANDROID_STEPS: Step[] = [
  * where Chrome's menu says "Open" instead of "Install" while there is one. An
  * iPhone takes a second copy happily, so there it goes once the new one is in.
  */
-function stepsFor(platform: InstallPlatform, replacing: boolean, staysIn: boolean): Step[] {
+function stepsFor(platform: InstallPlatform, replacing: boolean, staysIn: boolean, shareIsHidden: boolean): Step[] {
   if (platform === 'android') {
     const first: Step = { body: <>Delete the old one.</>, detail: 'Chrome won’t add a second one.' };
     return replacing ? [first, ...ANDROID_STEPS] : ANDROID_STEPS;
@@ -140,7 +151,7 @@ function stepsFor(platform: InstallPlatform, replacing: boolean, staysIn: boolea
         body: <>Delete the old one.</>,
         detail: 'You’ll sign in once more, and turn notifications back on if you use them.',
       };
-  const steps = iphoneSteps(safariVersion(navigator.userAgent));
+  const steps = iphoneSteps(safariVersion(navigator.userAgent), shareIsHidden);
   return replacing ? [...steps, last] : steps;
 }
 
@@ -161,6 +172,7 @@ export default function InstallInstructions({ replacing = false, staysIn = false
     defaultInstallPlatform(navigator.userAgent)
   );
   const [prompted, setPrompted] = useState(false);
+  const [shareIsHidden] = useState(() => hidesShare(safariBarTravel()));
 
   const canPromptNatively = useSyncExternalStore(
     subscribeToInstallPrompt,
@@ -215,7 +227,7 @@ export default function InstallInstructions({ replacing = false, staysIn = false
       )}
 
       <ol className="mt-6 space-y-5">
-        {stepsFor(platform, replacing, staysIn).map((step, index) => (
+        {stepsFor(platform, replacing, staysIn, shareIsHidden).map((step, index) => (
           <li key={index} className="flex gap-3">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-night">
               {index + 1}

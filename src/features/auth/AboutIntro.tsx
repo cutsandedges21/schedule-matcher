@@ -36,7 +36,7 @@ function BeatImages({ beat }: { beat: Beat }) {
         alt={first.alt}
         width={first.width}
         height={first.height}
-        className="max-h-[52vh] w-full max-w-xs rounded-xl object-contain"
+        className="max-h-[52vh] w-auto max-w-full rounded-2xl object-contain"
       />
     );
   }
@@ -95,16 +95,16 @@ export default function AboutIntro({ onDone }: { onDone: () => void }) {
   const beat = ABOUT_BEATS[position.index];
 
   return (
-    <main className="flex min-h-dvh flex-col p-6">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col p-6">
       {/* Progress. aria-hidden: it is feedback, not a control, and the beat
           text below is already the accessible content. */}
-      <div aria-hidden className="fixed inset-x-0 top-0 flex gap-1 px-1 pt-1">
+      <div aria-hidden className="fixed inset-x-0 top-0 flex gap-1.5 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
         {ABOUT_BEATS.map((_, index) => (
-          <div key={index} className="h-0.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-            {index < position.index && <div className="h-full bg-accent" />}
+          <div key={index} className="h-1 flex-1 overflow-hidden rounded-full bg-raised">
+            {index < position.index && <div className="h-full bg-ink" />}
             {index === position.index && (
               <div
-                className="intro-segment-fill h-full bg-accent"
+                className="intro-segment-fill h-full bg-ink"
                 style={{ '--intro-duration': `${BEAT_DURATION}ms` } as CSSProperties}
               />
             )}
@@ -118,8 +118,8 @@ export default function AboutIntro({ onDone }: { onDone: () => void }) {
         key={position.index}
         className={
           position.phase === 'exit'
-            ? 'intro-beat-exit flex flex-1 flex-col items-center justify-center gap-8'
-            : 'intro-beat-enter flex flex-1 flex-col items-center justify-center gap-8'
+            ? 'intro-beat-exit flex flex-1 flex-col items-start justify-center gap-8'
+            : 'intro-beat-enter flex flex-1 flex-col items-start justify-center gap-8'
         }
         style={
           {
@@ -128,7 +128,7 @@ export default function AboutIntro({ onDone }: { onDone: () => void }) {
         }
       >
         <BeatImages beat={beat} />
-        <p className="max-w-xs text-center text-2xl font-bold leading-snug">{beat.text}</p>
+        <p className="text-title font-medium">{beat.text}</p>
       </div>
     </main>
   );

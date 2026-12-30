@@ -17,8 +17,8 @@ import {
 const roles: SpaceRole[] = ['owner', 'admin', 'member'];
 
 describe('canInSpace', () => {
-  it('reserves deleting, role changes and ownership transfer for the owner', () => {
-    for (const action of ['delete_space', 'change_roles', 'transfer_ownership'] as const) {
+  it('reserves deleting, going public, role changes and ownership transfer for the owner', () => {
+    for (const action of ['delete_space', 'change_visibility', 'change_roles', 'transfer_ownership'] as const) {
       expect(roles.filter((role) => canInSpace({ role, membersCanInvite: true }, action))).toEqual(['owner']);
     }
   });

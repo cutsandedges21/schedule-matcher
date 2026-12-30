@@ -10,11 +10,11 @@ export default function Spinner({ label, inline = false }: { label?: string; inl
       className={`flex flex-col items-center justify-center gap-3 ${inline ? 'py-12' : 'min-h-dvh'}`}
     >
       <div
-        className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900"
+        className="h-8 w-8 animate-spin rounded-full border-[3px] border-raised border-t-ink"
         role="status"
         aria-label={label ?? 'Loading'}
       />
-      {label && <p className="text-sm text-slate-500">{label}</p>}
+      {label && <p className="text-base text-muted">{label}</p>}
     </div>
   );
 }

@@ -23,7 +23,7 @@ interface Props {
  */
 export default function DaySelector({ days, selected, onSelect }: Props) {
   return (
-    <div className="sticky top-0 z-10 flex gap-1.5 bg-slate-50/95 px-4 py-3 backdrop-blur lg:hidden">
+    <div className="sticky top-0 z-10 flex gap-2 bg-ground/90 px-4 py-3 backdrop-blur lg:hidden">
       {days.map((day) => (
         <button
           key={day}
@@ -33,10 +33,8 @@ export default function DaySelector({ days, selected, onSelect }: Props) {
           // ambiguous read aloud. Give assistive tech the full day name.
           aria-label={WEEKDAY_LABELS[day]}
           onClick={() => onSelect(day)}
-          className={`min-h-touch min-w-0 flex-1 basis-0 rounded-full text-sm font-semibold ${
-            day === selected
-              ? 'bg-accent text-accent-fg'
-              : 'border border-slate-200 bg-white text-slate-600'
+          className={`h-[52px] min-w-0 flex-1 basis-0 rounded-full text-lg font-medium transition-colors ${
+            day === selected ? 'bg-ink text-night' : 'bg-surface text-muted'
           }`}
         >
           {WEEKDAY_INITIALS[day]}

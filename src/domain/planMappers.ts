@@ -268,6 +268,8 @@ export interface AvailabilityMemberJson {
     event_id: string | null;
     title: string | null;
   }[];
+  /** Missing until migration 0020 is applied; every date is then ordinary. */
+  class_days?: { date: string; weekday: number | null }[];
 }
 
 function preferencesFrom(json: AvailabilityMemberJson['preferences']): AvailabilityPreferences {
@@ -323,6 +325,7 @@ export function availabilityToMembers(
         label: e.title,
       })),
       preferences: preferencesFrom(row.preferences),
+      classDays: new Map((row.class_days ?? []).map((d) => [d.date, d.weekday])),
     };
   });
 }

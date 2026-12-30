@@ -3,6 +3,7 @@ import { useState } from 'react';
 import ScheduleGrid from './ScheduleGrid';
 import ClassSheet from './ClassSheet';
 import Button from '@/components/Button';
+import { Notice } from '@/components/Layout';
 import { extractedToPreviewMeetings, previewIndexOf } from '@/domain/mappers';
 import { NEW_CLASS_DURATION_MINUTES } from '@/domain/gridTime';
 import type { ExtractedClass } from '@/domain/types';
@@ -69,20 +70,20 @@ export default function MobileEditor({
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <h1 className="truncate text-base font-bold">Edit schedule</h1>
+        <h1 className="truncate text-lg font-medium">Edit schedule</h1>
         <Button size="sm" disabled={!valid || saving} onClick={() => onSave(value)}>
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </header>
 
       {error && (
-        <div className="mx-3 mt-2 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
+        <Notice tone="error" className="mx-4 mt-2">
           {error}
-        </div>
+        </Notice>
       )}
 
       {/* Load-bearing, not decoration: nobody discovers long-press unprompted. */}
-      <p className="px-4 pt-2 text-center text-xs text-slate-500">
+      <p className="px-4 pt-2 text-center text-sm text-muted">
         Tap a class to edit it. Press and hold an empty slot to add one.
       </p>
 

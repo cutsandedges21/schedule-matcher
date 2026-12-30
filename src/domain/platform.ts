@@ -29,3 +29,14 @@ export function detectInstallPlatform(userAgent: string): InstallPlatform | null
 export function defaultInstallPlatform(userAgent: string): InstallPlatform {
   return detectInstallPlatform(userAgent) ?? 'ios';
 }
+
+/**
+ * Which Safari an iPhone is running, or null for anything else. The number that
+ * counts is `Version/`: since iOS 26 the "iPhone OS" part is frozen at 18.
+ * Other iPhone browsers put their own name somewhere after it, so only the exact
+ * shape Safari sends is a match.
+ */
+export function safariVersion(userAgent: string): number | null {
+  const match = /iPhone.*Version\/(\d+)[\d.]* Mobile\/\w+ Safari\/[\d.]+$/.exec(userAgent);
+  return match ? Number(match[1]) : null;
+}

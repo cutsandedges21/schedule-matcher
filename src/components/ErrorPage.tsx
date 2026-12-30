@@ -22,17 +22,17 @@ export default function ErrorPage({ title, body, extraAction }: Props) {
   const showBack = canGoBack(window.history.state);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-      <p className="max-w-xs text-sm leading-relaxed text-slate-700">{body}</p>
-      <div className="flex gap-3">
+    <main className="flex min-h-dvh flex-col justify-center gap-3 p-6 sm:items-center sm:text-center">
+      <h1 className="text-title font-medium">{title}</h1>
+      <p className="max-w-sm text-base text-muted">{body}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
         {showBack && (
           <button
             type="button"
             onClick={() => window.history.back()}
             className={buttonClassName('secondary')}
           >
-            ← Back
+            Back
           </button>
         )}
         {extraAction}

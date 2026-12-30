@@ -1,9 +1,11 @@
 // src/lib/analytics.ts
+import { DEFAULT_TIME_ZONE, todayIn } from '@/domain/zonedTime';
 import { supabase } from './supabase';
 
 /**
  * Phase 0 instrumentation — see supabase/migrations/0009_app_events.sql and
- * §6 of docs/superpowers/specs/2026-08-17-monetization-design.md.
+ * §6 of docs/superpowers/specs/2026-08-17-monetization-design.md. At the
+ * bottom, the views and clicks we report to sponsors (0022).
  *
  * Two rules govern everything in this file.
  *
@@ -15,7 +17,7 @@ import { supabase } from './supabase';
  * table exists.
  *
  * **Never chain `.select()`.** `app_events` has an insert policy and no select
- * policy on purpose. supabase-js sends `Prefer: return=minimal` only when you
+ * policy on purpose, and so does `sponsor_events`. supabase-js sends `Prefer: return=minimal` only when you
  * do not ask for the row back; asking turns every write into a 401 and loses
  * the entire dataset silently. There is no test that would catch this, which is
  * why it is written on both sides.
@@ -23,14 +25,10 @@ import { supabase } from './supabase';
 
 type EventKind = 'open' | 'compare_pair' | 'compare_group';
 
-async function record(userId: string, kind: EventKind, friendCount?: number): Promise<void> {
+async function insert(table: string, row: Record<string, string | number | null>): Promise<void> {
   try {
     // No .select(). See the header.
-    const { error } = await supabase.from('app_events').insert({
-      user_id: userId,
-      kind,
-      friend_count: friendCount ?? null,
-    });
+    const { error } = await supabase.from(table).insert(row);
 
     // supabase-js *resolves* with `{ error }` rather than throwing, so a
     // rejected insert — a missing table, a failed RLS check — never reaches the
@@ -40,15 +38,18 @@ async function record(userId: string, kind: EventKind, friendCount?: number): Pr
     // editor, and the empty table is the expected state early on, which is
     // exactly when a real fault is easiest to miss.
     if (error && import.meta.env.DEV) {
-      console.warn(`[analytics] ${kind} was not recorded:`, error.message);
+      console.warn(`[analytics] ${table} was not recorded:`, error.message);
     }
   } catch (caught) {
     // Network-level failure: offline, blocked by an extension, DNS. Same rule.
     if (import.meta.env.DEV) {
-      console.warn(`[analytics] ${kind} failed to send:`, caught);
+      console.warn(`[analytics] ${table} failed to send:`, caught);
     }
   }
 }
+
+const record = (userId: string, kind: EventKind, friendCount?: number) =>
+  insert('app_events', { user_id: userId, kind, friend_count: friendCount ?? null });
 
 /**
  * `localStorage` throws rather than returning null in Safari private browsing
@@ -106,7 +107,7 @@ export function logComparePair(userId: string): void {
  * themselves.
  *
  * Callers are responsible for only firing this once the selection has settled
- * and the grid has rendered — GroupComparePage debounces it. Logging every
+ * and the grid has rendered — ComparePage debounces it. Logging every
  * intermediate state would record 1, then 2, then 3 as a student builds a
  * group of three, and inflate exactly the small sizes the two-friend cap
  * question turns on.
@@ -114,4 +115,28 @@ export function logComparePair(userId: string): void {
 export function logCompareGroup(userId: string, friendCount: number): void {
   if (friendCount < 1) return;
   void record(userId, 'compare_group', friendCount);
+}
+
+const VIEWS_KEY_PREFIX = 'sm:sponsorViews:';
+
+/**
+ * One view per sponsor per student per day. The database has the same rule (a
+ * unique index), so remembering it here only saves the requests: a second phone
+ * on the same day, or storage that is blocked, sends one that is turned down.
+ * Both go by the date in Montreal.
+ */
+export function logSponsorView(userId: string, sponsorId: string): void {
+  const key = `${VIEWS_KEY_PREFIX}${userId}`;
+  const today = todayIn(DEFAULT_TIME_ZONE, Date.now());
+  const [day, ...ids] = (readStore(key) ?? '').split(' ');
+  const counted = day === today ? ids : [];
+
+  if (counted.includes(sponsorId)) return;
+  writeStore(key, [today, ...counted, sponsorId].join(' '));
+  void insert('sponsor_events', { sponsor_id: sponsorId, user_id: userId, event_type: 'view' });
+}
+
+/** Every tap on a sponsor's button. */
+export function logSponsorClick(userId: string, sponsorId: string): void {
+  void insert('sponsor_events', { sponsor_id: sponsorId, user_id: userId, event_type: 'click' });
 }

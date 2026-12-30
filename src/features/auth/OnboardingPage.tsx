@@ -7,6 +7,8 @@ import { useAuth } from './AuthProvider';
 import { consumeRedirect } from './redirect';
 import Button from '@/components/Button';
 import InstallInstructions from '@/components/InstallInstructions';
+import { PageHeader } from '@/components/Layout';
+import { PICKABLE_SCHOOLS } from '@/domain/schools';
 import AboutIntro from './AboutIntro';
 import IntroQuestions from './IntroQuestions';
 
@@ -34,6 +36,7 @@ export default function OnboardingPage() {
   const { session, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
+  const [school, setSchool] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   /**
@@ -101,6 +104,7 @@ export default function OnboardingPage() {
       username: parsed.data,
       display_name: session!.user.user_metadata.full_name ?? null,
       avatar_url: session!.user.user_metadata.avatar_url ?? null,
+      school,
     });
     setSaving(false);
 
@@ -124,42 +128,21 @@ export default function OnboardingPage() {
 
   if (step === 'install') {
     return (
-      <main className="flex min-h-dvh flex-col p-6">
-        <h1 className="mt-8 text-2xl font-bold">Add it to your home screen</h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-700">
-          Schedule Matcher is built to live on your home screen, not in a browser tab. It takes
-          about ten seconds and it is worth doing now, before you go any further.
-        </p>
-
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
         {/*
-          Concrete consequences rather than adjectives. "Convenient" persuades
-          nobody; "you will stop opening it" is the thing that is actually true
-          of a bookmark buried in a tab list, and every student has watched it
-          happen to an app they meant to use.
+          A concrete consequence rather than an adjective. "Convenient" persuades
+          nobody; what is true of a bookmark buried in a tab list, and every
+          student has watched happen, is that you stop opening it.
 
-          Both claims are honest. What is deliberately *not* claimed is that
-          installing keeps you signed in — on iPhone the opposite is true, and
-          the panel below says so.
+          What is deliberately *not* claimed is that installing keeps you signed
+          in — on iPhone the opposite is true, and the panel below says so.
         */}
-        <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed text-slate-700">
-          <li className="flex gap-2">
-            <span aria-hidden className="text-slate-400">
-              &bull;
-            </span>
-            <span>
-              One tap to see when everyone is free. A tab you have to hunt for is a tab you stop
-              opening.
-            </span>
-          </li>
-          <li className="flex gap-2">
-            <span aria-hidden className="text-slate-400">
-              &bull;
-            </span>
-            <span>It opens full screen, so a whole week actually fits on the display.</span>
-          </li>
-        </ul>
+        <PageHeader
+          title="Add it to your home screen"
+          subtitle="Ten seconds. A tab you have to hunt for is a tab you stop opening."
+        />
 
-        <div className="mt-6 flex-1">
+        <div className="mt-7 flex-1">
           <InstallInstructions />
         </div>
 
@@ -168,9 +151,8 @@ export default function OnboardingPage() {
             arrives signed out and does the rest — intro and username — there
             instead. Saying so turns a "wait, it lost me" moment into an
             expected one. Android shares storage with Chrome, hence "might". */}
-        <p className="mt-6 rounded-xl bg-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-600">
-          Once it is added, open Schedule Matcher from your home screen and finish setting up
-          there. You might have to sign in once more.
+        <p className="mt-6 text-sm text-muted">
+          Then open Schedule Matcher from your home screen and finish there. You might have to sign in once more.
         </p>
 
         <Button onClick={() => setStep('intro')} className="mt-4 w-full">
@@ -183,16 +165,11 @@ export default function OnboardingPage() {
           only Safari and Chrome can install at all, so a student in an in-app
           browser (Instagram, Snapchat) physically cannot complete this step.
           Removing the way out would strand exactly those people on the screen
-          before they have an account. Naming the cost is the honest way to
-          apply pressure; a dead end is not.
+          before they have an account.
         */}
-        <button
-          type="button"
-          onClick={() => setStep('intro')}
-          className="mt-3 min-h-touch text-xs font-medium text-slate-400 underline underline-offset-4"
-        >
-          Skip &mdash; I&rsquo;ll use it in the browser
-        </button>
+        <Button variant="ghost" onClick={() => setStep('intro')} className="mt-1 w-full">
+          Skip, use it in the browser
+        </Button>
       </main>
     );
   }
@@ -206,16 +183,13 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col p-6">
-      <h1 className="mt-8 text-2xl font-bold">Pick a username</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        This is how friends find you. Lowercase letters, numbers and underscores.
-      </p>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
+      <PageHeader title="Pick a username" subtitle="It’s how friends find you." />
 
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-1 flex-col">
+      <form onSubmit={handleSubmit} className="mt-7 flex flex-1 flex-col">
         <label htmlFor="username" className="sr-only">Username</label>
-        <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3">
-          <span className="text-slate-400">@</span>
+        <div className="flex items-center rounded-xl border-2 border-transparent bg-raised px-4 text-xl transition-colors focus-within:border-ink">
+          <span className="text-faint">@</span>
           <input
             id="username"
             value={username}
@@ -224,14 +198,47 @@ export default function OnboardingPage() {
             autoCorrect="off"
             spellCheck={false}
             placeholder="moss_b21"
-            className="min-h-touch w-full bg-transparent px-2 outline-none"
+            aria-describedby="username-help"
+            className="h-[60px] w-full bg-transparent px-1.5 outline-none"
+            style={{ fontSize: '1.25rem' }}
           />
         </div>
-        {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
+        {error ? (
+          <p id="username-help" className="mt-2 text-base text-coral">{error}</p>
+        ) : (
+          <p id="username-help" className="mt-2 text-sm text-muted">Lowercase letters, numbers and underscores.</p>
+        )}
 
-        <Button type="submit" disabled={saving} className="mt-auto w-full">
-          {saving ? 'Saving…' : 'Finish'}
-        </Button>
+        <fieldset className="mt-8">
+          <legend className="text-heading font-medium">Your college</legend>
+          <p className="mt-1 text-sm text-muted">
+            Adds your term dates and days off. Friends can see it. Skip it if you go somewhere else.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {PICKABLE_SCHOOLS.map((option) => {
+              const picked = school === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => setSchool(picked ? null : option.id)}
+                  className={`flex min-h-[60px] items-center justify-center rounded-full text-lg font-medium transition-colors ${
+                    picked ? 'bg-ink text-night' : 'bg-surface text-ink'
+                  }`}
+                >
+                  {option.name.replace(' College', '')}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="mt-auto pt-8">
+          <Button type="submit" disabled={saving} className="w-full">
+            {saving ? 'Saving…' : 'Finish'}
+          </Button>
+        </div>
       </form>
     </main>
   );

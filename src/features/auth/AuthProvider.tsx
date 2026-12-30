@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { disablePush } from '@/lib/push';
 import { logAppOpen } from '@/lib/analytics';
+import { rememberGroup } from '@/features/compare/lastGroup';
 import { PROFILE_COLUMNS, rowToProfile, type ProfileRow } from '@/domain/mappers';
 import type { Profile } from '@/domain/types';
 
@@ -132,6 +134,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile((current) => (current ? { ...current, ...patch } : current));
     },
     signOut: async () => {
+      // While the session still exists, so the server will accept it. Capped
+      // and swallowed: signing out must work offline.
+      await withTimeout(disablePush(), 3000).catch(() => {});
+      // Friends' usernames, so not something to leave on a shared computer.
+      rememberGroup([]);
       await supabase.auth.signOut();
     },
   };

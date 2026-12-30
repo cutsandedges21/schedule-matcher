@@ -15,10 +15,14 @@ import {
   type PollKind,
   type ResultsVisibility,
 } from '@/domain/polls';
+import { formatDuration } from '@/domain/time';
 import { addDays, formatRangeIn, parseTimeInput, todayIn, toTimeInput, zonedToEpoch } from '@/domain/zonedTime';
 import Button from '@/components/Button';
+import Chips from '@/components/Chips';
 import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/Field';
-import { Card, Notice, PageHeader } from '@/components/Layout';
+import Icon from '@/components/Icon';
+import { Notice, PageHeader } from '@/components/Layout';
+import MoreOptions from '@/components/MoreOptions';
 import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
@@ -34,8 +38,6 @@ const VISIBILITY_OPTIONS = (Object.keys(VISIBILITY_LABELS) as ResultsVisibility[
   value,
   label: VISIBILITY_LABELS[value],
 }));
-
-const DURATIONS = ['30', '45', '60', '90', '120', '180'].map((m) => ({ value: m, label: `${m} minutes` }));
 
 interface Seed {
   kind: PollKind;
@@ -152,26 +154,25 @@ function PollForm({ seed }: { seed: Seed }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={submit} className="mx-auto flex w-full max-w-2xl flex-col gap-5" noValidate>
       <PageHeader title="New poll" />
       <SegmentedControl label="Kind of poll" options={KINDS} value={kind} onChange={(k) => { setKind(k); setAllowMultiple(k === 'schedule'); }} />
 
       <TextField
         label="Question"
-        placeholder={kind === 'schedule' ? 'When should we meet?' : 'Where should we eat after the exam?'}
+        placeholder={kind === 'schedule' ? 'When should we meet?' : 'Where do we eat after the exam?'}
         value={question}
         maxLength={QUESTION_MAX}
         onChange={(e) => setQuestion(e.target.value)}
         error={errors.question}
       />
-      <TextAreaField label="Details (optional)" value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} error={errors.description} />
 
       {kind === 'general' ? (
-        <Card className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-slate-700">Options</p>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted">Options</p>
           {labels.map((label, i) => (
-            <div key={i} className="flex items-end gap-2">
-              <div className="flex-1">
+            <div key={i} className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
                 <TextField
                   label={`Option ${i + 1}`}
                   hideLabel
@@ -181,39 +182,36 @@ function PollForm({ seed }: { seed: Seed }) {
                   onChange={(e) => setLabels(labels.map((l, j) => (j === i ? e.target.value : l)))}
                 />
               </div>
-              {labels.length > 2 && (
-                <Button variant="ghost" aria-label={`Remove option ${i + 1}`} onClick={() => setLabels(labels.filter((_, j) => j !== i))}>
-                  ×
-                </Button>
-              )}
+              {labels.length > 2 && <RemoveButton label={`Remove option ${i + 1}`} onClick={() => setLabels(labels.filter((_, j) => j !== i))} />}
             </div>
           ))}
           {labels.length < MAX_OPTIONS && (
             <Button variant="secondary" size="sm" className="self-start" onClick={() => setLabels([...labels, ''])}>
-              + Add option
+              Add an option
             </Button>
           )}
-          {errors.options && <p className="text-sm text-rose-600">{errors.options}</p>}
-        </Card>
+          {errors.options && <p className="text-sm text-coral">{errors.options}</p>}
+        </div>
       ) : (
-        <Card className="flex flex-col gap-3">
-          <SelectField label="Meeting length" value={duration} onChange={(e) => setDuration(e.target.value)} options={DURATIONS} />
+        <div className="flex flex-col gap-4">
+          <div>
+            <p className="mb-2 text-sm text-muted">How long?</p>
+            <Chips label="How long" value={duration} onChange={setDuration} options={durationOptions(duration)} />
+          </div>
           {timeOptions.length > 0 && (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-2">
               {timeOptions.map((o) => (
-                <li key={o.start} className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-sm">
-                  <span>{o.label}</span>
-                  <Button size="sm" variant="ghost" aria-label={`Remove ${o.label}`} onClick={() => setSlots(slots.filter((s) => s !== o.start))}>
-                    ×
-                  </Button>
+                <li key={o.start} className="flex min-h-[56px] items-center justify-between gap-2 rounded-xl border-2 border-dashed border-butter pl-4 pr-1 text-base">
+                  <span className="min-w-0 truncate">{o.label}</span>
+                  <RemoveButton label={`Remove ${o.label}`} onClick={() => setSlots(slots.filter((s) => s !== o.start))} />
                 </li>
               ))}
             </ul>
           )}
-          <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-            <TextField label="Date" type="date" value={slotDate} onChange={(e) => setSlotDate(e.target.value)} />
+          <div className="grid grid-cols-2 gap-2">
+            <TextField label="Day" type="date" value={slotDate} onChange={(e) => setSlotDate(e.target.value)} />
             <TextField
-              label="Start"
+              label="Starts"
               type="time"
               value={toTimeInput(slotMinute)}
               onChange={(e) => {
@@ -221,15 +219,15 @@ function PollForm({ seed }: { seed: Seed }) {
                 if (minute !== null) setSlotMinute(minute);
               }}
             />
-            <Button variant="secondary" onClick={addSlot}>
-              Add
-            </Button>
           </div>
-          {errors.options && <p className="text-sm text-rose-600">{errors.options}</p>}
-        </Card>
+          <Button variant="secondary" size="sm" className="self-start" onClick={addSlot}>
+            Add this time
+          </Button>
+          {errors.options && <p className="text-sm text-coral">{errors.options}</p>}
+        </div>
       )}
 
-      <Card className="flex flex-col gap-1">
+      <MoreOptions summary={allowMultiple ? 'Pick more than one' : 'Pick one'} open={Boolean(errors.description || errors.deadline)}>
         <CheckboxField label="People can pick more than one" checked={allowMultiple} onChange={(e) => setAllowMultiple(e.target.checked)} />
         <CheckboxField
           label="Anonymous"
@@ -238,10 +236,11 @@ function PollForm({ seed }: { seed: Seed }) {
           onChange={(e) => setAnonymous(e.target.checked)}
         />
         <SelectField label="Results" value={visibility} onChange={(e) => setVisibility(e.target.value as ResultsVisibility)} options={VISIBILITY_OPTIONS} />
+        <TextAreaField label="Details" value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} error={errors.description} />
         <CheckboxField label="Close it automatically" checked={hasDeadline} onChange={(e) => setHasDeadline(e.target.checked)} />
         {hasDeadline && (
           <div className="grid grid-cols-2 gap-2">
-            <TextField label="Deadline" type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} error={errors.deadline} />
+            <TextField label="Closes" type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} error={errors.deadline} />
             <TextField
               label="At"
               type="time"
@@ -253,11 +252,11 @@ function PollForm({ seed }: { seed: Seed }) {
             />
           </div>
         )}
-      </Card>
+      </MoreOptions>
 
       {serverError && <Notice tone="error">{serverError}</Notice>}
       <div className="flex gap-2">
-        <Button variant="secondary" className="flex-1" onClick={() => navigate(-1)} disabled={busy}>
+        <Button variant="ghost" onClick={() => navigate(-1)} disabled={busy}>
           Cancel
         </Button>
         <Button type="submit" className="flex-1" disabled={busy}>
@@ -266,4 +265,23 @@ function PollForm({ seed }: { seed: Seed }) {
       </div>
     </form>
   );
+}
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-raised"
+    >
+      <Icon name="x" className="h-5 w-5" />
+    </button>
+  );
+}
+
+/** The usual lengths, plus whatever Find a time or a runoff handed over. */
+function durationOptions(current: string): { value: string; label: string }[] {
+  const minutes = [...new Set([30, 60, 90, 120, 180, Number(current)])].sort((a, b) => a - b);
+  return minutes.map((m) => ({ value: String(m), label: formatDuration(m) }));
 }

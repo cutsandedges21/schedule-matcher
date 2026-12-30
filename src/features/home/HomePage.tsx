@@ -1,264 +1,285 @@
 // src/features/home/HomePage.tsx
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useFriends } from '@/features/friends/useFriends';
 import { useSchedule } from '@/features/schedule/useSchedule';
 import { useAsyncData } from '@/lib/useAsyncData';
+import { useNow } from '@/lib/useNow';
+import { CLASS_COLORS } from '@/domain/color';
+import { classItems, dayStatus, type DayItem } from '@/domain/today';
+import { formatMinutes } from '@/domain/time';
 import { browserTimeZone, epochToZoned, formatDateKey, formatRangeIn } from '@/domain/zonedTime';
-import { spaceKindLabel } from '@/domain/spaces';
-import { occurrencesInRange, responseOf } from '@/domain/events';
+import { occurrencesInRange, responseOf, type Occurrence } from '@/domain/events';
 import { isOverdue } from '@/domain/tasks';
 import { relativeDue } from '@/domain/relativeTime';
 import { buttonClassName } from '@/components/Button';
-import Icon from '@/components/Icon';
-import { Badge, Card, InlineEmpty, Notice, Section } from '@/components/Layout';
+import DateChip from '@/components/DateChip';
+import { Badge, Notice, Section, rowClassName, type BadgeTone } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
-import { listActivity, listMyInvitations, listMySpaces } from '@/features/spaces/api';
-import ActivityList from '@/features/spaces/ActivityList';
+import Tile from '@/components/Tile';
+import TwoLines from '@/components/TwoLines';
+import { listMyInvitations, listMySpaces } from '@/features/spaces/api';
 import { listMyEvents } from '@/features/events/api';
 import { listMyTasks } from '@/features/tasks/api';
 import { listOpenPolls, myVotedPollIds } from '@/features/polls/api';
-import TodayClasses from './TodayClasses';
+import SchoolPrompt from '@/features/school/SchoolPrompt';
+import { listMyClassDays } from '@/features/school/api';
+import PushCard from '@/features/notifications/PushCard';
+import PolicyNotice from '@/features/legal/PolicyNotice';
+import NowCard, { AddScheduleCard } from './NowCard';
 
 const DAY = 86_400_000;
 /** "Due soon" on Home: today and the next two days. */
 const SOON_MS = 3 * DAY;
 
+interface Ask {
+  key: string;
+  to: string;
+  title: string;
+  detail: string;
+  /** What tapping it is for. */
+  action: string;
+  tone: BadgeTone;
+}
+
 /**
- * Answers three questions in order: what do I need to do, what is happening
- * soon, and what does my group need from me. Each section loads on its own,
- * so one slow or failing piece never blanks the rest — today's classes come
- * from the original schedule tables and always work.
+ * One question first: am I free right now? Then who else is, then what needs an
+ * answer. Every other section is left out when it is empty, so a quiet day is a
+ * short page. Each part loads on its own, so one slow or failing piece never
+ * blanks the rest.
  */
 export default function HomePage() {
   const { session, profile } = useAuth();
   const userId = session?.user.id ?? '';
-  const now = Date.now();
+  const now = useNow();
   const zone = browserTimeZone();
   const today = epochToZoned(now, zone);
 
   const schedule = useSchedule(userId);
+  const friends = useFriends(userId);
+  // Quietly absent on failure: today then reads as an ordinary weekday.
+  const classDay = useAsyncData(() => listMyClassDays(today.date, today.date), [today.date, profile?.school], '');
   const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.');
   const invitations = useAsyncData(listMyInvitations, [], 'Could not load your invitations.');
   const events = useAsyncData(
     () => listMyEvents(new Date(now).toISOString(), new Date(now + 14 * DAY).toISOString()),
     [],
-    'Could not load upcoming events.'
+    'Could not load your plans.'
   );
   const tasks = useAsyncData(() => listMyTasks(userId), [userId], 'Could not load your tasks.');
   const polls = useAsyncData(listOpenPolls, [], 'Could not load polls.');
   const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.');
-  const spaceIds = (spaces.data ?? []).map((s) => s.id);
-  const activity = useAsyncData(() => listActivity(spaceIds, 8), [spaceIds.join(',')], 'Could not load activity.');
 
-  const spaceNames = new Map((spaces.data ?? []).map((s) => [s.id, s.name]));
-  const pinnedFirst = [...(spaces.data ?? [])].sort(
-    (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)
-  );
-  const pending = invitations.data ?? [];
+  // Confirmed plans I have not turned down, next 7 days.
+  const plans = occurrencesInRange(events.data ?? [], now, now + 7 * DAY).filter((o) => {
+    const response = responseOf(o.event, userId);
+    return o.event.status === 'confirmed' && response !== null && response !== 'declined';
+  });
 
-  // What I need to do.
-  const dueTasks = (tasks.data ?? [])
-    .filter((t) => t.status !== 'done' && t.dueAt !== null && (isOverdue(t, now) || t.dueAt <= now + SOON_MS))
-    .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0))
-    .slice(0, 5);
-  const pollsToAnswer = voted.data ? (polls.data ?? []).filter((p) => !voted.data!.has(p.id)).slice(0, 5) : [];
+  const exception = classDay.data?.[0] ?? null;
+  const items = [
+    ...classItems(schedule.classes, today.weekday, exception),
+    ...plans.filter((o) => responseOf(o.event, userId) === 'going').flatMap((o) => planItem(o, today.date, zone)),
+  ].sort((a, b) => a.startMinute - b.startMinute);
 
-  // What is happening soon: events I have not declined, next 7 days.
-  const occurrences = occurrencesInRange(events.data ?? [], now, now + 7 * DAY).filter(
-    (o) => o.event.status === 'confirmed' && responseOf(o.event, userId) !== 'declined' && responseOf(o.event, userId) !== null
-  );
-  const toReply = occurrences.filter((o) => responseOf(o.event, userId) === 'pending');
+  const laterPlans = plans.filter((o) => !items.some((i) => i.key === planKey(o)));
 
-  const needsYou = dueTasks.length + pollsToAnswer.length + toReply.length;
+  const asks: Ask[] = [
+    ...friends.requests
+      .filter((r) => r.direction === 'incoming')
+      .map((r) => ({
+        key: `f-${r.id}`,
+        to: '/friends',
+        title: `@${r.profile.username}`,
+        detail: 'Wants to be friends',
+        action: 'Accept',
+        tone: 'purple' as const,
+      })),
+    ...(invitations.data ?? []).map((i) => ({
+      key: `i-${i.id}`,
+      to: '/spaces',
+      title: i.spaceName,
+      detail: i.invitedByUsername ? `@${i.invitedByUsername} invited you` : 'You are invited',
+      action: 'Join',
+      tone: 'purple' as const,
+    })),
+    ...plans
+      .filter((o) => responseOf(o.event, userId) === 'pending')
+      .map(({ event, start, end }) => ({
+        key: `e-${event.id}-${start}`,
+        to: `/spaces/${event.spaceId}/events/${event.id}`,
+        title: event.title,
+        detail: formatRangeIn(start, end, zone),
+        action: 'Reply',
+        tone: 'blue' as const,
+      })),
+    ...(voted.data ? (polls.data ?? []).filter((p) => !voted.data!.has(p.id)) : []).map((poll) => ({
+      key: `p-${poll.id}`,
+      to: `/spaces/${poll.spaceId}/polls/${poll.id}`,
+      title: poll.question,
+      detail: poll.spaceName ?? 'Poll',
+      action: 'Vote',
+      tone: 'blue' as const,
+    })),
+    ...(tasks.data ?? [])
+      .filter((t) => t.status !== 'done' && t.dueAt !== null && (isOverdue(t, now) || t.dueAt <= now + SOON_MS))
+      .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0))
+      .map((task) => {
+        const late = isOverdue(task, now);
+        return {
+          key: `t-${task.id}`,
+          to: `/spaces/${task.spaceId}/tasks?task=${task.id}`,
+          title: task.title,
+          detail: task.spaceName ?? 'Task',
+          action: late ? 'Late' : `Due ${relativeDue(task.dueAt as number, now)}`,
+          tone: late ? ('red' as const) : ('yellow' as const),
+        };
+      }),
+  ];
+
+  const openTasks = (tasks.data ?? []).filter((t) => t.status !== 'done').length;
+  const hasSchedule = schedule.classes.length > 0;
+  // Everyone is friends with the official (pinned) account from day one.
+  const noFriends = !friends.loading && !friends.error && friends.friends.every((f) => f.pinned);
 
   return (
-    <main className="flex flex-col gap-6 px-4 pb-6 pt-4">
-      <header>
-        <p className="text-sm font-medium text-slate-500">{formatDateKey(today.date, 'long')}</p>
-        <h1 className="text-2xl font-bold">Hi{profile ? `, @${profile.username}` : ''}</h1>
-      </header>
+    <main className="flex flex-col gap-6 px-4 pt-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <div className="flex flex-col gap-3">
+        {schedule.loading ? (
+          <div className="rounded-3xl bg-surface">
+            <Spinner inline />
+          </div>
+        ) : schedule.error ? (
+          <Notice tone="warning">{schedule.error}</Notice>
+        ) : hasSchedule ? (
+          <NowCard
+            status={dayStatus(items, today.minute)}
+            dayOff={exception?.weekday === null ? exception.reason : null}
+            date={formatDateKey(today.date)}
+            hour={Math.floor(today.minute / 60)}
+          />
+        ) : (
+          <AddScheduleCard />
+        )}
 
-      {pending.length > 0 && (
-        <Link to="/spaces" className="block">
-          <Notice tone="warning" className="flex items-center justify-between gap-3">
-            <span>
-              <strong>
-                {pending.length} space {pending.length === 1 ? 'invitation' : 'invitations'}
-              </strong>{' '}
-              waiting for your answer.
-            </span>
-            <Icon name="chevron-right" className="h-5 w-5 shrink-0" />
-          </Notice>
-        </Link>
-      )}
+        {noFriends ? (
+          <Link to="/friends" className={buttonClassName(hasSchedule ? 'primary' : 'secondary', 'w-full')}>
+            Add your friends
+          </Link>
+        ) : (
+          <Link to="/compare" className={buttonClassName(hasSchedule || schedule.loading ? 'primary' : 'secondary', 'w-full')}>
+            Who&rsquo;s free?
+          </Link>
+        )}
 
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
-        <div className="flex flex-col gap-6">
-          <Section title={needsYou > 0 ? `Needs you (${needsYou})` : 'Needs you'}>
-            {tasks.loading && polls.loading ? (
-              <Spinner inline />
-            ) : needsYou === 0 ? (
-              <InlineEmpty>Nothing due in the next few days, no votes or replies waiting.</InlineEmpty>
-            ) : (
-              <ul className="flex flex-col gap-1.5">
-                {dueTasks.map((task) => {
-                  const late = isOverdue(task, now);
-                  return (
-                    <li key={`t-${task.id}`}>
-                      <Link
-                        to={`/spaces/${task.spaceId}/tasks?task=${task.id}`}
-                        className={`flex items-center gap-3 rounded-xl border bg-white p-3 ${late ? 'border-rose-300' : 'border-slate-200'}`}
-                      >
-                        <Icon name="tasks" className="h-5 w-5 shrink-0 text-slate-400" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold">{task.title}</span>
-                          <span className="block truncate text-xs text-slate-500">{task.spaceName}</span>
-                        </span>
-                        <Badge tone={late ? 'rose' : 'amber'}>
-                          {late ? 'Overdue' : `Due ${relativeDue(task.dueAt as number, now)}`}
-                        </Badge>
-                      </Link>
-                    </li>
-                  );
-                })}
-                {pollsToAnswer.map((poll) => (
-                  <li key={`p-${poll.id}`}>
-                    <Link to={`/spaces/${poll.spaceId}/polls/${poll.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                      <Icon name="poll" className="h-5 w-5 shrink-0 text-slate-400" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{poll.question}</span>
-                        <span className="block truncate text-xs text-slate-500">{poll.spaceName}</span>
-                      </span>
-                      <Badge tone="sky">Vote</Badge>
-                    </Link>
-                  </li>
-                ))}
-                {toReply.map(({ event, start, end }) => (
-                  <li key={`e-${event.id}-${start}`}>
-                    <Link to={`/spaces/${event.spaceId}/events/${event.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                      <Icon name="calendar" className="h-5 w-5 shrink-0 text-slate-400" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{event.title}</span>
-                        <span className="block truncate text-xs text-slate-500">{formatRangeIn(start, end, zone)}</span>
-                      </span>
-                      <Badge tone="sky">Reply</Badge>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <PolicyNotice />
+        <SchoolPrompt />
+        {/* Asked once there is a group to hear from, never on day one. */}
+        {(spaces.data ?? []).length > 0 && profile?.school && <PushCard prompt />}
+      </div>
+
+      <div className="flex flex-col gap-6">
+        {items.length > 0 && (
+          <Section title="Today">
+            <ul className="flex flex-col gap-2">
+              {items.map((item) => (
+                <li key={item.key}>
+                  <TodayRow item={item} over={item.endMinute <= today.minute} />
+                </li>
+              ))}
+            </ul>
           </Section>
+        )}
 
-          <Section
-            title="Today"
-            action={
-              <Link to="/schedule" className="text-sm font-medium underline underline-offset-4">
-                Full week
-              </Link>
-            }
-          >
-            {schedule.loading ? (
-              <Spinner inline label="Loading your classes" />
-            ) : schedule.error ? (
-              <Notice tone="warning">{schedule.error}</Notice>
-            ) : (
-              <TodayClasses classes={schedule.classes} weekday={today.weekday} hasSchedule={schedule.classes.length > 0} />
-            )}
+        {asks.length > 0 && (
+          <Section title="Waiting on you">
+            <ul className="flex flex-col gap-2">
+              {asks.slice(0, 4).map((ask) => (
+                <li key={ask.key}>
+                  <Link to={ask.to} className={rowClassName}>
+                    <TwoLines title={ask.title} detail={ask.detail} />
+                    <Badge tone={ask.tone}>{ask.action}</Badge>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </Section>
+        )}
 
-          <Section
-            title="Coming up this week"
-            action={
-              <Link to="/calendar" className="text-sm font-medium underline underline-offset-4">
-                Calendar
-              </Link>
-            }
-          >
-            {events.loading && !events.data ? (
-              <Spinner inline />
-            ) : occurrences.length === 0 ? (
-              <InlineEmpty>No group events in the next 7 days.</InlineEmpty>
-            ) : (
-              <ul className="flex flex-col gap-1.5">
-                {occurrences.slice(0, 5).map(({ event, start, end }) => (
-                  <li key={`${event.id}-${start}`}>
-                    <Link to={`/spaces/${event.spaceId}/events/${event.id}`} className="block rounded-xl border border-slate-200 bg-white p-3 active:bg-slate-50">
-                      <span className="block truncate text-sm font-semibold">{event.title}</span>
-                      <span className="block truncate text-xs text-slate-500">
-                        {formatRangeIn(start, end, zone)}
-                        {event.spaceName ? ` · ${event.spaceName}` : ''}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+        {laterPlans.length > 0 && (
+          <Section title="Coming up">
+            <ul className="flex flex-col gap-2">
+              {laterPlans.slice(0, 3).map(({ event, start, end }) => (
+                <li key={`${event.id}-${start}`}>
+                  <Link to={`/spaces/${event.spaceId}/events/${event.id}`} className={rowClassName}>
+                    <DateChip date={epochToZoned(start, zone).date} />
+                    <TwoLines
+                      title={event.title}
+                      detail={`${formatMinutes(epochToZoned(start, zone).minute)} – ${formatMinutes(epochToZoned(end, zone).minute)}`}
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </Section>
-        </div>
+        )}
 
-        <div className="flex flex-col gap-6">
-          <Section
-            title="Your spaces"
-            action={
-              <Link to="/spaces" className="text-sm font-medium underline underline-offset-4">
-                All spaces
-              </Link>
-            }
-          >
-            {spaces.loading && !spaces.data ? (
-              <Spinner inline label="Loading spaces" />
-            ) : spaces.error ? (
-              <Notice tone="warning">{spaces.error}</Notice>
-            ) : pinnedFirst.length === 0 ? (
-              <Card className="flex flex-col items-start gap-2">
-                <p className="text-sm text-slate-700">
-                  A space keeps one group&rsquo;s plans together: when everyone is free, what is due, and who is
-                  doing what.
-                </p>
-                <Link to="/spaces/new" className={buttonClassName('primary', undefined, 'sm')}>
-                  Create a space
-                </Link>
-              </Card>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {pinnedFirst.slice(0, 5).map((space) => (
-                  // Two sibling links, never one inside the other: an <a> may
-                  // not contain another <a>, and browsers split the markup.
-                  <li key={space.id} className="flex items-stretch rounded-xl border border-slate-200 bg-white">
-                    <Link to={`/spaces/${space.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3 active:bg-slate-50">
-                      {space.pinned && <Icon name="star" filled className="h-4 w-4 shrink-0 text-amber-500" />}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{space.name}</span>
-                        <span className="block text-xs text-slate-500">
-                          {spaceKindLabel(space.kind)} · {space.memberCount} {space.memberCount === 1 ? 'member' : 'members'}
-                        </span>
-                      </span>
-                    </Link>
-                    <Link
-                      to={`/spaces/${space.id}/availability`}
-                      className="flex shrink-0 items-center px-3 text-xs font-semibold text-slate-700 underline underline-offset-2 active:bg-slate-50"
-                    >
-                      Find a time
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-
-          {spaceIds.length > 0 && (
-            <Section title="Recent activity">
-              {activity.loading && !activity.data ? (
-                <Spinner inline label="Loading activity" />
-              ) : activity.error ? (
-                <Notice tone="warning">{activity.error}</Notice>
-              ) : (
-                <ActivityList items={activity.data ?? []} viewerId={userId} spaceNames={spaceNames} nowMs={now} />
-              )}
-            </Section>
-          )}
+        <div className="grid grid-cols-2 gap-2">
+          <Tile to="/calendar" icon="calendar" label="Calendar" detail={events.data && `${plans.length} this week`} />
+          <Tile
+            to="/tasks"
+            icon="tasks"
+            label="Tasks"
+            detail={tasks.data && (openTasks === 0 ? 'All done' : `${openTasks} to do`)}
+          />
         </div>
       </div>
     </main>
+  );
+}
+
+const planKey = ({ event, start }: Occurrence) => `plan-${event.id}-${start}`;
+
+/** A plan as part of today's list; nothing when it is on another day. */
+function planItem(o: Occurrence, today: string, zone: string): DayItem[] {
+  const start = epochToZoned(o.start, zone);
+  const end = epochToZoned(o.end, zone);
+  if (start.date > today || end.date < today) return [];
+  return [
+    {
+      key: planKey(o),
+      kind: 'plan',
+      title: o.event.title,
+      where: o.event.location,
+      startMinute: start.date < today ? 0 : start.minute,
+      endMinute: end.date > today ? 1440 : end.minute,
+      color: null,
+      href: `/spaces/${o.event.spaceId}/events/${o.event.id}`,
+    },
+  ];
+}
+
+function TodayRow({ item, over }: { item: DayItem; over: boolean }) {
+  const palette = over
+    ? { block: 'bg-surface', text: 'text-muted' }
+    : item.color
+      ? (CLASS_COLORS[item.color] ?? CLASS_COLORS.indigo)
+      : { block: 'bg-ink', text: 'text-night' };
+  const className = `flex min-h-[60px] items-center justify-between gap-3 rounded-xl px-5 py-3 ${palette.block} ${palette.text}`;
+  const body = (
+    <>
+      <span className="min-w-0">
+        <span className={`block truncate text-lg font-medium leading-tight ${over ? 'line-through' : ''}`}>{item.title}</span>
+        {item.where && <span className="block truncate text-sm leading-tight">{item.where}</span>}
+      </span>
+      <span className="shrink-0 text-base font-medium tabular-nums">{formatMinutes(item.startMinute)}</span>
+    </>
+  );
+  return item.href ? (
+    <Link to={item.href} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
   );
 }

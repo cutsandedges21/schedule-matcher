@@ -1,185 +1,309 @@
 // src/features/compare/ComparePage.tsx
-import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
-import { logComparePair } from '@/lib/analytics';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { logCompareGroup, logComparePair } from '@/lib/analytics';
+import { useAsyncData } from '@/lib/useAsyncData';
+import { useNow } from '@/lib/useNow';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useSchedule } from '@/features/schedule/useSchedule';
-import { areFriends } from '@/features/friends/useFriends';
+import { useFriends } from '@/features/friends/useFriends';
+import { listSchoolExceptions } from '@/features/school/api';
+import WhereToMeet from '@/features/sponsors/WhereToMeet';
+import { computeGroupFree, findGroupSharedClasses } from '@/domain/compare';
 import {
-  PROFILE_COLUMNS,
-  rowToMeeting,
-  rowToProfile,
-  type ClassRow,
-  type ProfileRow,
-} from '@/domain/mappers';
-import { findSharedClasses, computeMutualFree } from '@/domain/compare';
-import { WEEKDAYS } from '@/domain/constants';
-import CompareGrid from './CompareGrid';
-import CompareSummary from './CompareSummary';
-import Spinner from '@/components/Spinner';
+  ALL_WEEKDAYS,
+  DAY_START_MINUTE,
+  FREE_END_MINUTE,
+  MAX_GROUP_FRIENDS,
+  WEEKDAY_NAMES,
+  WEEKDAYS,
+} from '@/domain/constants';
+import { joinNames } from '@/domain/plan';
+import { classItems, dayStatus } from '@/domain/today';
+import { browserTimeZone, epochToZoned } from '@/domain/zonedTime';
+import type { Interval, Profile } from '@/domain/types';
+import { buttonClassName } from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
-import BackButton from '@/components/BackButton';
-import type { ClassMeeting, Interval, Profile } from '@/domain/types';
+import { Notice, PageHeader, Section } from '@/components/Layout';
+import Spinner from '@/components/Spinner';
+import FreeList from './FreeList';
+import FriendRow from './FriendRow';
+import Lanes from './Lanes';
+import { shortName, type ComparePerson } from './people';
+import { recallGroup, rememberGroup } from './lastGroup';
+import RightNow, { type FriendNow } from './RightNow';
+import { useGroupSchedules } from './useGroupSchedules';
+import WeekStrip from './WeekStrip';
 
-type Status = 'loading' | 'not-found' | 'not-friends' | 'error' | 'ready';
+/**
+ * How long a selection has to hold still before it counts as the group the
+ * student meant. Long enough to cover the gap between two deliberate taps in
+ * the picker, short enough that nobody navigates away before it fires.
+ */
+const GROUP_LOG_SETTLE_MS = 2500;
 
+/**
+ * "Who's free?", for one friend or five.
+ *
+ * The group lives in the address — `/compare?with=alice,bob`, or
+ * `/compare/alice` from a friend's card — so it can be shared as a link, and it
+ * is remembered between visits. Anybody in the address who is not currently an
+ * accepted friend is dropped: their classes would come back empty under RLS
+ * and quietly make the group look freer than it is.
+ */
 export default function ComparePage() {
   const { username } = useParams<{ username: string }>();
-  const { session } = useAuth();
-  const { classes: mine, loading: mineLoading, error: mineError } = useSchedule(session?.user.id);
-
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [theirs, setTheirs] = useState<ClassMeeting[]>([]);
-  const [status, setStatus] = useState<Status>('loading');
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function run() {
-      // Reset immediately: without this, navigating /compare/alice ->
-      // /compare/bob keeps rendering Alice's classes under Bob's name until
-      // the new fetch lands.
-      setStatus('loading');
-      setProfile(null);
-      setTheirs([]);
-
-      const { data: profileRow, error: profileError } = await supabase
-        .from('profiles')
-        .select(PROFILE_COLUMNS)
-        .eq('username', username!)
-        .maybeSingle();
-
-      if (cancelled) return;
-      if (profileError) { setStatus('error'); return; }
-      if (!profileRow) { setStatus('not-found'); return; }
-
-      const found = rowToProfile(profileRow as ProfileRow);
-
-      // `profiles` is world-readable but `classes` is friends-only under RLS —
-      // a stranger's profile loads fine while their classes query silently
-      // returns []. Check friendship explicitly so we can tell "not friends"
-      // apart from "friend genuinely has no schedule yet".
-      if (found.id !== session!.user.id) {
-        try {
-          const friends = await areFriends(session!.user.id, found.id);
-          if (cancelled) return;
-          if (!friends) { setProfile(found); setStatus('not-friends'); return; }
-        } catch {
-          if (!cancelled) setStatus('error');
-          return;
-        }
-      }
-
-      const { data: classRows, error: classError } = await supabase
-        .from('classes')
-        .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
-        .eq('user_id', found.id)
-        .order('sort_order');
-
-      if (cancelled) return;
-      if (classError) { setStatus('error'); return; }
-
-      setProfile(found);
-      setTheirs(((classRows ?? []) as ClassRow[]).map(rowToMeeting));
-      setStatus('ready');
-    }
-
-    void run();
-    return () => { cancelled = true; };
-  }, [username, session]);
-
-  // Phase 0: a 1:1 compare that actually rendered. Gated on 'ready' rather than
-  // on mount so a not-friends or not-found visit is not counted as a compare,
-  // and skipped when the "friend" is yourself — /compare/<your-own-username>
-  // resolves, but it is not a use of the feature we are trying to size.
+  const { session, profile } = useAuth();
   const viewerId = session?.user.id;
-  const subjectId = profile?.id;
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { friends: allFriends, loading, error } = useFriends(viewerId);
+
+  const requested = useMemo(() => {
+    const raw = username ?? params.get('with') ?? '';
+    return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
+  }, [username, params]);
+
+  // The official account is everyone's friend and has no classes, so it only
+  // shows up when a link asks for it by name.
+  const friends = useMemo(
+    () => allFriends.filter((f) => !f.pinned || requested.includes(f.username)),
+    [allFriends, requested]
+  );
+
+  // Straight from the tab, pick up the group you left.
   useEffect(() => {
-    if (status === 'ready' && viewerId && subjectId && subjectId !== viewerId) {
-      logComparePair(viewerId);
-    }
-  }, [status, viewerId, subjectId]);
+    if (username || params.has('with')) return;
+    const last = recallGroup();
+    if (last.length > 0) setParams({ with: last.join(',') }, { replace: true });
+    // Only on arrival: clearing the last face must not bring the group back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const days = useMemo(() => {
-    const weekend = [6, 7].filter((d) =>
-      [...mine, ...theirs].some((c) => c.days.includes(d))
-    );
-    return [...WEEKDAYS, ...weekend];
-  }, [mine, theirs]);
+  const ids = useMemo(() => (viewerId ? [viewerId, ...friends.map((f) => f.id)] : []), [viewerId, friends]);
+  const schedules = useGroupSchedules(ids);
 
-  const shared = useMemo(() => findSharedClasses(mine, theirs), [mine, theirs]);
+  const now = epochToZoned(useNow(), browserTimeZone());
+  const schools = useMemo(
+    () => [...new Set(friends.map((f) => f.school).filter((s): s is string => Boolean(s)))].sort(),
+    [friends]
+  );
+  // Quietly absent on failure: today then reads as an ordinary weekday.
+  const exceptions = useAsyncData(() => listSchoolExceptions(schools, now.date), [schools.join(','), now.date], '');
 
-  const freeByDay = useMemo(() => {
-    const map: Record<number, Interval[]> = {};
-    for (const day of days) map[day] = computeMutualFree(mine, theirs, day);
-    return map;
-  }, [mine, theirs, days]);
+  // At 2 AM everybody is "free". Say nothing outside the hours we compare.
+  const daytime = now.minute >= DAY_START_MINUTE && now.minute < FREE_END_MINUTE;
+  const friendsNow: FriendNow[] = friends
+    .map((friend) => {
+      const classes = schedules.byUser[friend.id] ?? [];
+      const exception = (friend.school && exceptions.data?.get(friend.school)) || null;
+      return {
+        friend,
+        status: classes.length === 0 ? null : dayStatus(classItems(classes, now.weekday, exception), now.minute),
+      };
+    })
+    // Free first, then in class, then no schedule to go by.
+    .sort((a, b) => rank(a) - rank(b));
+  const freeNow = new Set(daytime ? friendsNow.filter((f) => f.status?.kind === 'free').map((f) => f.friend.id) : []);
 
-  if (status === 'loading' || mineLoading) return <Spinner label="Comparing schedules" />;
+  const [day, setDay] = useState(now.weekday);
 
-  if (mineError) {
-    return <EmptyState title="Something went wrong" body={mineError} />;
-  }
-  if (status === 'not-found') {
-    return <EmptyState title="Not found" body="No student with that username." />;
-  }
-  if (status === 'error') {
+  if (loading || (schedules.loading && friends.length > 0)) return <Spinner label="Checking who’s free" />;
+  if (error) return <EmptyState title="Something went wrong" body={error} />;
+  if (schedules.error) return <EmptyState title="Something went wrong" body={schedules.error} />;
+  if (friends.length === 0) {
     return (
       <EmptyState
-        title="Something went wrong"
-        body="Could not load that comparison. Check your connection and try again."
+        mood="awake"
+        title="Add a friend first"
+        body="Then you can see when you’re both free."
+        action={
+          <Link to="/friends" className={buttonClassName()}>
+            Find friends
+          </Link>
+        }
       />
     );
   }
-  if (status === 'not-friends') {
-    return (
-      <EmptyState
-        title={profile ? `@${profile.username}` : 'Not friends'}
-        body="You need to be friends to see this schedule."
-      />
-    );
+
+  const selected = requested
+    .map((name) => friends.find((f) => f.username === name))
+    .filter((f): f is Profile => f !== undefined)
+    .slice(0, MAX_GROUP_FRIENDS);
+  const usernames = selected.map((f) => f.username);
+  const stranger = username && usernames.length === 0 ? username : null;
+
+  function toggle(name: string) {
+    const next = usernames.includes(name) ? usernames.filter((u) => u !== name) : [...usernames, name].slice(0, MAX_GROUP_FRIENDS);
+    rememberGroup(next);
+    if (username) navigate(next.length > 0 ? `/compare?with=${next.join(',')}` : '/compare', { replace: true });
+    else setParams(next.length > 0 ? { with: next.join(',') } : {}, { replace: true });
   }
 
-  if (theirs.length === 0) {
-    return (
-      <main>
-        <div className="px-4 pt-4">
-          <BackButton to="/friends" />
-        </div>
-        <EmptyState title={`@${profile!.username}`} body="They haven't added their schedule yet." />
-      </main>
-    );
-  }
+  const people: ComparePerson[] = [
+    { id: viewerId ?? 'me', name: 'You', username: profile?.username ?? 'you', classes: schedules.byUser[viewerId ?? ''] ?? [] },
+    ...selected.map((f) => ({ id: f.id, name: shortName(f), username: f.username, classes: schedules.byUser[f.id] ?? [] })),
+  ];
 
   return (
-    <main>
-      <div className="px-4 pt-4">
-        <BackButton to="/friends" />
-      </div>
-
-      <header className="px-4 pt-2">
-        <h1 className="text-2xl font-bold">You and @{profile!.username}</h1>
-      </header>
-
-      <div className="mt-4">
-        <CompareSummary
-          shared={shared}
-          freeByDay={freeByDay}
-          days={days}
-          theirUsername={profile!.username}
+    <main className="flex flex-col gap-6 pt-2">
+      <div className="px-4">
+        <PageHeader
+          title="Who’s free?"
+          subtitle={
+            freeNow.size > 0
+              ? `${freeNow.size} of ${friends.length} ${friends.length === 1 ? 'friend is' : 'friends are'} free right now.`
+              : 'Pick friends to line up your weeks.'
+          }
         />
       </div>
 
-      <div className="mt-4">
-        <CompareGrid
-          mine={mine}
-          theirs={theirs}
-          days={days}
-          freeByDay={freeByDay}
-          theirUsername={profile!.username}
+      {/* The faces come in once somebody is picked; until then the list below is the picker. */}
+      {selected.length > 0 && (
+        <FriendRow friends={friendsNow.map((f) => f.friend)} selected={usernames} freeNow={freeNow} onToggle={toggle} />
+      )}
+
+      {stranger && (
+        <Notice className="mx-4">
+          You and @{stranger} aren&rsquo;t friends yet.{' '}
+          <Link to="/friends" className="font-semibold text-ink underline underline-offset-4">
+            Add them
+          </Link>{' '}
+          to see when you&rsquo;re both free.
+        </Notice>
+      )}
+
+      {selected.length === 0 ? (
+        <div className="px-4">
+          <RightNow friends={friendsNow} onPick={toggle} />
+          <p className="mt-4 text-base text-muted">Tap a friend to see when you&rsquo;re both free. Then add more.</p>
+        </div>
+      ) : (
+        <Results
+          key={viewerId}
+          people={people}
+          usernames={usernames}
+          schools={selected.map((f) => f.school)}
+          day={day}
+          onDay={setDay}
+          viewerId={viewerId}
+          pair={Boolean(username)}
         />
-      </div>
+      )}
     </main>
+  );
+}
+
+const rank = ({ status }: FriendNow) => (status === null ? 2 : status.kind === 'free' ? 0 : 1);
+
+function Results({
+  people,
+  usernames,
+  schools,
+  day,
+  onDay,
+  viewerId,
+  pair,
+}: {
+  people: ComparePerson[];
+  usernames: string[];
+  /** The friends' schools, which decide whose sponsors show if the viewer has none. */
+  schools: (string | null)[];
+  day: number;
+  onDay: (day: number) => void;
+  viewerId: string | undefined;
+  /** Opened from a friend's card, which the analytics count separately. */
+  pair: boolean;
+}) {
+  // Phase 0 analytics, sized for §6 of the monetization spec. The group size is
+  // debounced, because the selection changes on every tap and logging eagerly
+  // would record 1, then 2, then 3 as somebody assembles a group of three. Each
+  // distinct size is recorded once per visit.
+  const logged = useRef<Set<number>>(new Set());
+  const size = usernames.length;
+  useEffect(() => {
+    if (!viewerId) return;
+    if (pair) {
+      logComparePair(viewerId);
+      return;
+    }
+    if (logged.current.has(size)) return;
+    const timer = setTimeout(() => {
+      logged.current.add(size);
+      logCompareGroup(viewerId, size);
+    }, GROUP_LOG_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [viewerId, pair, size]);
+
+  const everyClass = people.flatMap((p) => p.classes);
+  const days = ALL_WEEKDAYS.filter((d) => d <= WEEKDAYS.length || everyClass.some((c) => c.days.includes(d)));
+  const shownDay = days.some((d) => d === day) ? day : days[0];
+  const freeByDay: Record<number, Interval[]> = {};
+  for (const d of days) freeByDay[d] = computeGroupFree(people.map((p) => p.classes), d);
+
+  const shared = findGroupSharedClasses(people);
+  const together = [...new Map(shared.map((s) => [`${s.name}|${s.memberIds.join()}`, s])).values()];
+  // Classes a group shares but stored at different times: one of those
+  // schedules was read wrong, and only the students know which.
+  const mismatched = [...new Set(shared.filter((s) => !s.timesMatch).map((s) => s.name))];
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? '';
+  // Somebody with no saved schedule reads as free all week. Say so instead of
+  // letting the lime lie by omission.
+  const missing = people.filter((p) => p.classes.length === 0);
+
+  return (
+    <div className="flex flex-col gap-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+      <div className="flex flex-col gap-6">
+        {missing.length > 0 && (
+          <Notice tone="warning">
+            {missing.length === 1 && missing[0].id === viewerId ? (
+              <>
+                You haven&rsquo;t added your classes, so you count as free all week.{' '}
+                <Link to="/upload" className="font-semibold underline underline-offset-4">
+                  Add them
+                </Link>
+              </>
+            ) : (
+              <>No schedule yet for {joinNames(missing.map((p) => (p.id === viewerId ? 'you' : p.name)))}, so that counts as free.</>
+            )}
+          </Notice>
+        )}
+
+        <WeekStrip days={days} freeByDay={freeByDay} selected={shownDay} onSelect={onDay} />
+
+        <Section title={people.length === 2 ? `Both free ${WEEKDAY_NAMES[shownDay]}` : `All free ${WEEKDAY_NAMES[shownDay]}`}>
+          <FreeList day={shownDay} windows={freeByDay[shownDay]} usernames={usernames} count={people.length} />
+        </Section>
+
+        <WhereToMeet group={schools} show={freeByDay[shownDay].length > 0} />
+      </div>
+
+      <div className="flex flex-col gap-6">
+        <Section title={`Everyone’s ${WEEKDAY_NAMES[shownDay]}`}>
+          <div className="mt-2">
+            <Lanes people={people} day={shownDay} windows={freeByDay[shownDay]} />
+          </div>
+        </Section>
+
+        {mismatched.length > 0 && (
+          <Notice tone="warning">
+            You have different times saved for {joinNames(mismatched)}. One schedule was read wrong, so check yours and ask
+            them to check theirs.
+          </Notice>
+        )}
+
+        {together.length > 0 && (
+          <Section title="Classes together">
+            <ul className="flex flex-col gap-2">
+              {together.map((s) => (
+                <li key={`${s.name}-${s.memberIds.join()}`} className="rounded-xl bg-surface px-5 py-3.5">
+                  <p className="text-base font-medium">{s.name}</p>
+                  <p className="text-sm text-muted">{joinNames(s.memberIds.map(nameOf))}</p>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
+    </div>
   );
 }

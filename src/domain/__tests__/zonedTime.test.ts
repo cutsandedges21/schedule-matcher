@@ -7,6 +7,7 @@ import {
   epochToZoned,
   formatDateKey,
   formatRangeIn,
+  formatSpanIn,
   formatTimeIn,
   isDateKey,
   isoWeekday,
@@ -126,6 +127,14 @@ describe('formatting', () => {
     expect(formatRangeIn(Date.parse('2026-10-21T02:00:00Z'), Date.parse('2026-10-21T04:00:00Z'), 'America/Toronto')).toBe(
       'Tue, Oct 20 · 10:00 PM – 12:00 AM'
     );
+  });
+
+  it('leaves the date off a span, unless it ends on another day', () => {
+    const start = Date.parse('2026-10-20T18:30:00Z');
+    expect(formatSpanIn(start, start + 90 * 60_000, 'America/Toronto')).toBe('2:30 – 4:00 PM');
+    const late = Date.parse('2026-10-21T02:00:00Z');
+    expect(formatSpanIn(late, late + 2 * 3_600_000, 'America/Toronto')).toBe('10:00 PM – 12:00 AM');
+    expect(formatSpanIn(late, late + 3 * 3_600_000, 'America/Toronto')).toContain('Wed, Oct 21');
   });
 });
 

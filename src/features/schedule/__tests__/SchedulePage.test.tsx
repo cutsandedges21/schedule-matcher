@@ -65,7 +65,7 @@ function renderPage() {
  */
 function desktopBlockNames(): string[] {
   return Array.from(
-    document.querySelectorAll('.lg\\:flex [data-class-block] .truncate.font-semibold')
+    document.querySelectorAll('.lg\\:flex [data-class-block] .font-semibold')
   ).map((el) => el.textContent ?? '');
 }
 

@@ -1,6 +1,7 @@
 // src/features/auth/SchoolSelect.tsx
 import { useEffect, useRef, useState } from 'react';
-import { SCHOOLS, schoolById } from '@/domain/schools';
+import { DEFAULT_SCHOOL_ID, PICKABLE_SCHOOLS, schoolById } from '@/domain/schools';
+import Icon from '@/components/Icon';
 
 interface Props {
   selectedId: string;
@@ -26,6 +27,7 @@ export default function SchoolSelect({ selectedId, onChoose }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const selected = schoolById(selectedId);
+  const label = selected.id === DEFAULT_SCHOOL_ID ? 'Choose your school' : selected.name;
 
   useEffect(() => {
     if (!open) return;
@@ -62,26 +64,13 @@ export default function SchoolSelect({ selectedId, onChoose }: Props) {
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`School: ${selected.name}`}
+        aria-label={`School: ${label}`}
         onClick={() => setOpen((current) => !current)}
-        className="flex min-h-touch w-full items-center gap-3 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-left text-sm font-medium active:bg-slate-100"
+        className="flex min-h-[60px] w-full items-center gap-3 rounded-2xl bg-surface px-5 py-3 text-left text-base font-medium active:bg-raised"
       >
-        <span
-          aria-hidden
-          className="h-5 w-5 shrink-0 rounded-full border border-black/10"
-          style={{ backgroundColor: selected.accent }}
-        />
-        <span className="flex-1">{selected.name}</span>
-        <span
-          aria-hidden
-          className={
-            open
-              ? 'shrink-0 text-base text-slate-500 rotate-180 transition-transform'
-              : 'shrink-0 text-base text-slate-500 transition-transform'
-          }
-        >
-          ▾
-        </span>
+        {selected.id !== DEFAULT_SCHOOL_ID && <Dot color={selected.accent} />}
+        <span className="flex-1">{label}</span>
+        <Icon name="chevron-down" className={`h-5 w-5 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -90,30 +79,22 @@ export default function SchoolSelect({ selectedId, onChoose }: Props) {
         <ul
           role="listbox"
           aria-label="School"
-          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-lg"
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto overscroll-contain rounded-2xl bg-raised p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.7)]"
         >
-          {SCHOOLS.map((school, index) => {
+          {PICKABLE_SCHOOLS.map((school) => {
             const isSelected = school.id === selectedId;
             return (
-              <li key={school.id} className={index > 0 ? 'border-t border-slate-200' : undefined}>
+              <li key={school.id}>
                 <button
                   type="button"
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => choose(school.id)}
-                  className="flex min-h-touch w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium active:bg-slate-100"
+                  className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-4 text-left text-base font-medium active:bg-high"
                 >
-                  <span
-                    aria-hidden
-                    className="h-5 w-5 shrink-0 rounded-full border border-black/10"
-                    style={{ backgroundColor: school.accent }}
-                  />
+                  <Dot color={school.accent} />
                   <span className="flex-1">{school.name}</span>
-                  {isSelected && (
-                    <span aria-hidden className="font-bold text-accent">
-                      ✓
-                    </span>
-                  )}
+                  {isSelected && <Icon name="check" className="h-5 w-5" />}
                 </button>
               </li>
             );
@@ -122,4 +103,9 @@ export default function SchoolSelect({ selectedId, onChoose }: Props) {
       )}
     </div>
   );
+}
+
+/** The college's own colour, ringed so that a dark one still shows on black. */
+function Dot({ color }: { color: string }) {
+  return <span aria-hidden className="h-5 w-5 shrink-0 rounded-full border-2 border-ink" style={{ backgroundColor: color }} />;
 }

@@ -12,15 +12,19 @@ import {
   type AttendeeResponse,
   type SpaceEvent,
 } from '@/domain/events';
-import { epochToZoned, formatDateKey, formatRangeIn, timeZoneCity } from '@/domain/zonedTime';
+import { joinNames } from '@/domain/plan';
+import { browserTimeZone, epochToZoned, formatDateKey, formatSpanIn, timeZoneCity } from '@/domain/zonedTime';
 import Avatar from '@/components/Avatar';
 import Button, { buttonClassName } from '@/components/Button';
-import { Badge, Card, Notice, Section } from '@/components/Layout';
+import Icon from '@/components/Icon';
+import { Badge, Notice, Section, rowClassName } from '@/components/Layout';
 import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useSpace } from '@/features/spaces/SpaceLayout';
+import { spaceColor } from '@/features/spaces/spaceColor';
+import WhereToMeet from '@/features/sponsors/WhereToMeet';
 import { listSpaceTasks } from '@/features/tasks/api';
 import { deleteEvent, getEvent, respondToEvent, updateEvent } from './api';
 import { useConflicts } from './useConflicts';
@@ -140,116 +144,126 @@ export default function EventDetailPage() {
     });
   }
 
+  const palette = spaceColor(space.id);
+
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className={`text-xl font-bold ${cancelled ? 'line-through' : ''}`}>{data.title}</h2>
-          {cancelled && <Badge tone="rose">Cancelled</Badge>}
-        </div>
-        {occurrence && <p className="mt-1 text-sm text-slate-700">{formatRangeIn(occurrence.start, occurrence.end, data.timezone)}</p>}
-        {data.repeatWeeklyUntil && (
-          <p className="text-sm text-slate-600">
-            Every {formatDateKey(firstDay.date, 'weekday')} until {formatDateKey(data.repeatWeeklyUntil)}
-          </p>
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+      <div className="flex flex-col gap-6">
+        <header className={`rounded-3xl p-6 ${cancelled ? 'bg-surface text-muted' : `${palette.block} ${palette.text}`}`}>
+          {occurrence && (
+            <p className="text-lg">
+              {formatDateKey(epochToZoned(occurrence.start, data.timezone).date, 'long')}
+              <br />
+              <span className="font-medium tabular-nums">{formatSpanIn(occurrence.start, occurrence.end, data.timezone)}</span>
+              {data.timezone !== browserTimeZone() && ` ${timeZoneCity(data.timezone)} time`}
+            </p>
+          )}
+          <h1 className={`mt-10 break-words text-title font-medium ${cancelled ? 'line-through' : ''}`}>{data.title}</h1>
+          {data.location && <p className="mt-2 text-lg">{data.location}</p>}
+          {data.repeatWeeklyUntil && (
+            <p className="mt-1 text-base">
+              Every {formatDateKey(firstDay.date, 'weekday')} until {formatDateKey(data.repeatWeeklyUntil)}
+            </p>
+          )}
+          {cancelled && (
+            <p className="mt-3">
+              <Badge tone="red">Cancelled</Badge>
+            </p>
+          )}
+        </header>
+
+        {!cancelled && (
+          <Section title={myResponse === 'pending' || myResponse === null ? 'Are you coming?' : 'You said'}>
+            <SegmentedControl
+              label="Your answer"
+              options={ANSWERS}
+              value={(myResponse === 'pending' || myResponse === null ? '' : myResponse) as Exclude<AttendeeResponse, 'pending'>}
+              onChange={answer}
+            />
+          </Section>
         )}
-        <p className="text-xs text-slate-500">{timeZoneCity(data.timezone)} time</p>
-        {data.location && <p className="mt-2 text-sm">Where: {data.location}</p>}
-        {data.meetingUrl && (
-          <a href={data.meetingUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold underline">
-            Open meeting link ↗
-          </a>
+
+        {!cancelled && conflicts && conflicts.busy.length > 0 && (
+          <Notice tone="warning">
+            {conflicts.busy.includes(me.userId) ? 'This overlaps something on your schedule. ' : ''}
+            Busy then: {joinNames(conflicts.busy.map(labelOf))}
+          </Notice>
         )}
-        {data.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{data.description}</p>}
-        {data.organizerId && <p className="mt-2 text-xs text-slate-500">Organized by {labelOf(data.organizerId)}</p>}
-        {data.pollId && (
-          <Link to={`/spaces/${space.id}/polls/${data.pollId}`} className="mt-1 inline-block text-xs font-medium underline">
-            Picked in a poll
-          </Link>
+
+        {(data.meetingUrl || data.description) && (
+          <div className="flex flex-col items-start gap-3 rounded-2xl bg-surface p-5">
+            {data.description && <p className="whitespace-pre-line text-base">{data.description}</p>}
+            {data.meetingUrl && (
+              <a href={data.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClassName('secondary', 'gap-1.5', 'sm')}>
+                Open meeting link
+                <Icon name="external" className="h-4 w-4" />
+              </a>
+            )}
+          </div>
         )}
+
+        {!cancelled && occurrence && occurrence.end > now && <WhereToMeet group={members.map((m) => m.profile.school)} />}
       </div>
 
-      {!cancelled && (
-        <Section title={myResponse ? 'Your answer' : 'Are you coming?'}>
-          <SegmentedControl
-            label="Your answer"
-            options={ANSWERS}
-            value={(myResponse === 'pending' || myResponse === null ? '' : myResponse) as Exclude<AttendeeResponse, 'pending'>}
-            onChange={answer}
-          />
-          {myResponse === null && (
-            <p className="mt-1 text-xs text-slate-500">You were not on the invite list; answering adds you.</p>
-          )}
-        </Section>
-      )}
-
-      {!cancelled && conflicts && conflicts.busy.length > 0 && (
-        <Notice tone="warning">
-          {conflicts.busy.includes(me.userId) ? 'This overlaps something on your schedule. ' : ''}
-          Busy then: {conflicts.busy.map(labelOf).join(', ')}
-        </Notice>
-      )}
-
-      <Section title={`Who's coming · ${summary.going} going, ${summary.maybe} maybe, ${summary.declined} can't`}>
-        <ul className="flex flex-col gap-1.5">
-          {data.attendees.map((attendee) => (
-            <li key={attendee.userId} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 pl-3">
-              <Avatar username={labelOf(attendee.userId).slice(1)} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm">{labelOf(attendee.userId)}</span>
-              <Badge
-                tone={
-                  attendee.response === 'going'
-                    ? 'emerald'
-                    : attendee.response === 'maybe'
-                      ? 'amber'
-                      : attendee.response === 'declined'
-                        ? 'slate'
-                        : 'sky'
-                }
-              >
-                {RESPONSE_LABELS[attendee.response]}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {related.length > 0 && (
-        <Section title="Tasks for this event">
-          <ul className="flex flex-col gap-1.5">
-            {related.map((task) => (
-              <li key={task.id}>
-                <Link
-                  to={`/spaces/${space.id}/tasks?task=${task.id}`}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm"
-                >
-                  <span className={task.status === 'done' ? 'text-slate-500 line-through' : 'font-medium'}>{task.title}</span>
-                  <span aria-hidden>›</span>
-                </Link>
+      <div className="flex flex-col gap-6">
+        <Section title={summary.going === 0 ? 'Nobody’s in yet' : `${summary.going} going`}>
+          <ul className="flex flex-col gap-1 rounded-2xl bg-surface p-3">
+            {data.attendees.map((attendee) => (
+              <li key={attendee.userId} className="flex min-h-[52px] items-center gap-3 px-2">
+                <Avatar username={labelOf(attendee.userId).slice(1)} />
+                <span className="min-w-0 flex-1 truncate text-base">{attendee.userId === me.userId ? 'You' : labelOf(attendee.userId)}</span>
+                <span className={`shrink-0 text-base ${attendee.response === 'going' ? 'text-mint' : 'text-muted'}`}>
+                  {RESPONSE_LABELS[attendee.response]}
+                </span>
               </li>
             ))}
           </ul>
+          <p className="mt-2 text-sm text-muted">
+            {data.organizerId && `Planned by ${data.organizerId === me.userId ? 'you' : labelOf(data.organizerId)}. `}
+            {data.pollId && (
+              <Link to={`/spaces/${space.id}/polls/${data.pollId}`} className="underline underline-offset-4">
+                Picked in a poll
+              </Link>
+            )}
+          </p>
         </Section>
-      )}
 
-      <Card className="flex flex-wrap gap-2">
-        <Link to={`/spaces/${space.id}/tasks?new=1&event=${data.id}`} className={buttonClassName('secondary', undefined, 'sm')}>
-          Add a task for this
-        </Link>
-        {canManage && (
-          <>
-            <Link to={`/spaces/${space.id}/events/${data.id}/edit`} className={buttonClassName('secondary', undefined, 'sm')}>
-              Edit
-            </Link>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void setCancelled(!cancelled)}>
-              {cancelled ? 'Restore' : 'Cancel event'}
-            </Button>
-            <Button size="sm" variant="ghost" className="text-rose-700" disabled={busy} onClick={() => void remove()}>
-              Delete
-            </Button>
-          </>
+        {related.length > 0 && (
+          <Section title="Tasks for this">
+            <ul className="flex flex-col gap-2">
+              {related.map((task) => (
+                <li key={task.id}>
+                  <Link to={`/spaces/${space.id}/tasks?task=${task.id}`} className={rowClassName}>
+                    <span className={`min-w-0 flex-1 truncate text-base ${task.status === 'done' ? 'text-muted line-through' : 'font-medium'}`}>
+                      {task.title}
+                    </span>
+                    <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-faint" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
         )}
-      </Card>
+
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/spaces/${space.id}/tasks?new=1&event=${data.id}`} className={buttonClassName('secondary', undefined, 'sm')}>
+            Add a task
+          </Link>
+          {canManage && (
+            <>
+              <Link to={`/spaces/${space.id}/events/${data.id}/edit`} className={buttonClassName('secondary', undefined, 'sm')}>
+                Edit
+              </Link>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void setCancelled(!cancelled)}>
+                {cancelled ? 'Restore' : 'Cancel event'}
+              </Button>
+              <Button size="sm" variant="ghost" className="text-coral" disabled={busy} onClick={() => void remove()}>
+                Delete
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -11,6 +11,8 @@ import { isValidTimeZone } from './zonedTime';
 
 export type SpaceRole = 'owner' | 'admin' | 'member';
 export type ShareLevel = 'hidden' | 'busy' | 'details';
+/** Public: on the list for every student, one tap to join. Private: by invitation (0023). */
+export type Visibility = 'private' | 'public';
 export type SpaceKind =
   | 'class'
   | 'project'
@@ -29,6 +31,10 @@ export type SpaceKind =
  */
 export const MAX_SPACE_MEMBERS = 50;
 export const MAX_SPACES_PER_STUDENT = 100;
+/** Per owner. Duplicated in set_space_visibility(), with the same kind of test. */
+export const MAX_PUBLIC_SPACES = 5;
+/** Students, not taps. At this many open reports a public space leaves the list until someone looks. */
+export const REPORTS_TO_HOLD = 3;
 export const SPACE_NAME_MAX = 80;
 export const SPACE_DESCRIPTION_MAX = 500;
 export const DEFAULT_SPACE_TIMEZONE = 'America/Toronto';
@@ -36,19 +42,17 @@ export const DEFAULT_SPACE_TIMEZONE = 'America/Toronto';
 export interface SpaceKindInfo {
   id: SpaceKind;
   label: string;
-  /** One line under the picker, so the choice reads as a use, not a taxonomy. */
-  hint: string;
 }
 
 export const SPACE_KINDS: readonly SpaceKindInfo[] = [
-  { id: 'class', label: 'Class', hint: 'Everyone in one course or section' },
-  { id: 'project', label: 'Group project', hint: 'A team with a deliverable and a deadline' },
-  { id: 'study', label: 'Study group', hint: 'Regular sessions before exams' },
-  { id: 'club', label: 'Club', hint: 'Meetings, events and a member list' },
-  { id: 'friends', label: 'Friends', hint: 'Plans with the people you see anyway' },
-  { id: 'roommates', label: 'Roommates', hint: 'Chores, bills and house plans' },
-  { id: 'team', label: 'Team', hint: 'Practices, games and travel' },
-  { id: 'group', label: 'Other', hint: 'Anything else' },
+  { id: 'class', label: 'Class' },
+  { id: 'project', label: 'Group project' },
+  { id: 'study', label: 'Study group' },
+  { id: 'club', label: 'Club' },
+  { id: 'friends', label: 'Friends' },
+  { id: 'roommates', label: 'Roommates' },
+  { id: 'team', label: 'Team' },
+  { id: 'group', label: 'Other' },
 ];
 
 export function spaceKindLabel(kind: string): string {
@@ -65,23 +69,32 @@ export const SHARE_LEVELS: readonly { id: ShareLevel; label: string; description
   {
     id: 'busy',
     label: 'Free/busy only',
-    description: 'Members see when you are busy, never what you are doing.',
+    description: 'They see when you’re busy, never what you’re doing.',
   },
   {
     id: 'details',
     label: 'Full details',
-    description: 'Members also see your class names, which shows shared classes.',
+    description: 'They see your class names too.',
   },
   {
     id: 'hidden',
     label: 'Hidden',
-    description: 'You are left out of availability matching in this space.',
+    description: 'You’re left out when the group looks for a time.',
   },
+];
+
+/** What a public space offers: 'details' would show strangers your class names, and 0023 refuses it. */
+export const PUBLIC_SHARE_LEVELS = SHARE_LEVELS.filter((level) => level.id !== 'details');
+
+export const VISIBILITIES: readonly { id: Visibility; label: string; description: string }[] = [
+  { id: 'private', label: 'Private', description: 'Only people who are invited.' },
+  { id: 'public', label: 'Public', description: 'Anyone can find it and join with one tap.' },
 ];
 
 export type SpaceAction =
   | 'edit_settings'
   | 'delete_space'
+  | 'change_visibility'
   | 'invite'
   | 'manage_invites'
   | 'change_roles'
@@ -98,6 +111,7 @@ interface SpaceContext {
  *
  *   edit_settings       spaces_update policy: owner or admin
  *   delete_space        spaces_delete policy: owner
+ *   change_visibility   set_space_visibility: owner
  *   invite              create_space_invite / invite_to_space: owner, admin,
  *                       or any member when the space allows member invites
  *   manage_invites      revoking other people's links: owner or admin
@@ -114,6 +128,7 @@ export function canInSpace(ctx: SpaceContext, action: SpaceAction): boolean {
     case 'moderate_content':
       return manager;
     case 'delete_space':
+    case 'change_visibility':
     case 'change_roles':
     case 'transfer_ownership':
       return ctx.role === 'owner';

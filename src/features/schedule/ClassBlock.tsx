@@ -1,17 +1,16 @@
 // src/features/schedule/ClassBlock.tsx
 import { CLASS_COLORS } from '@/domain/color';
-import { formatMinutes, formatMinutesCompact } from '@/domain/time';
+import { formatMinuteRange, formatMinutesCompact } from '@/domain/time';
 import { WEEKDAY_LABELS } from '@/domain/constants';
 import { HOUR_HEIGHT_PX } from '@/components/HourGrid';
 import type { PositionedBlock } from '@/domain/layout';
 
-// Approximate rendered line heights at leading-tight, used only to decide how
-// many *optional* detail lines fit — name and time always render (matching
-// prior behaviour); room/instructor are added progressively so a short block
-// (a 50-minute class is ~53px tall) never has more text than it has room for.
-const NAME_LINE_PX = 15; // text-xs leading-tight
-const DETAIL_LINE_PX = 13; // text-[10px] leading-tight
-const BLOCK_CHROME_PX = 10; // py-1 padding + border, top and bottom
+// Approximate rendered line heights, used only to decide whether the *optional*
+// third line fits: name and time always render, and a 50-minute class (~53px)
+// has room for exactly those two.
+const NAME_LINE_PX = 20;
+const DETAIL_LINE_PX = 17;
+const BLOCK_CHROME_PX = 20; // py-2 padding and the gap between blocks
 
 interface Props {
   block: PositionedBlock;
@@ -23,8 +22,7 @@ interface Props {
    * 'week' is the every-day-at-once layout, where a column is around 55px wide
    * on a phone. Below `lg` that variant shrinks its type and drops room and
    * instructor entirely: at that width they truncate to two or three characters,
-   * which is noise rather than detail. At `lg` a week column is wide again and
-   * the two variants render identically.
+   * which is noise rather than detail.
    */
   variant?: 'day' | 'week';
   /**
@@ -49,14 +47,8 @@ export default function ClassBlock({
   // without threading the axis through as a prop.
   const durationMinutes = block.meeting.endMinute - block.meeting.startMinute;
   const heightPx = (durationMinutes / 60) * HOUR_HEIGHT_PX;
-  const spareForDetails = heightPx - BLOCK_CHROME_PX - NAME_LINE_PX - DETAIL_LINE_PX;
-  const extraLines = Math.max(0, Math.min(2, Math.floor(spareForDetails / DETAIL_LINE_PX)));
-
-  // Instructor is the detail the user specifically asked to see, so when only
-  // one extra line fits, it wins over room.
-  const showInstructor = extraLines >= 1 && !!block.meeting.instructor;
-  const showRoom =
-    !!block.meeting.room && (extraLines >= 2 || (extraLines >= 1 && !block.meeting.instructor));
+  const showInstructor =
+    !!block.meeting.instructor && heightPx >= BLOCK_CHROME_PX + NAME_LINE_PX + 2 * DETAIL_LINE_PX;
 
   const positioning = {
     top: `${block.topPct}%`,
@@ -65,44 +57,32 @@ export default function ClassBlock({
     width: `${widthPct}%`,
   };
 
-  // One constant, so the div and button branches cannot drift apart.
-  const className = `absolute overflow-hidden rounded-lg border text-left ${
-    week ? 'px-1 py-0.5 lg:px-2 lg:py-1' : 'px-2 py-1'
-  } ${styles.block} ${styles.text} ${selected ? 'ring-2 ring-inset ring-slate-900' : ''}`;
+  // One constant, so the div and button branches cannot drift apart. The ground
+  // border is the gap between two classes that touch.
+  const className = `absolute flex flex-col items-start justify-start overflow-hidden border-2 border-ground text-left ${
+    week ? 'rounded-lg px-1.5 py-1.5 lg:rounded-xl lg:px-3 lg:py-2' : 'rounded-xl px-4 py-2'
+  } ${styles.block} ${styles.text} ${selected ? 'ring-[3px] ring-inset ring-ink' : ''}`;
 
-  // The narrow-week sizes only ever shrink what the day variant shows, so the
-  // vertical fit computed above still holds.
-  const detailClass = `truncate leading-tight opacity-80 ${
-    week ? 'text-[9px] lg:text-[10px]' : 'text-[10px]'
-  }`;
+  const { startMinute, endMinute, room, instructor, name } = block.meeting;
+  const detailClass = `w-full truncate leading-tight ${week ? 'hidden text-[13px] lg:block' : 'text-sm'}`;
 
   const content = (
     <>
+      {/* On a phone's week a column is about 55px, so the name wraps instead of
+          being cut to "Calc…", and the start time is all that fits under it. */}
       <p
-        className={`truncate font-semibold leading-tight ${week ? 'text-[10px] lg:text-xs' : 'text-xs'}`}
+        className={`w-full font-semibold ${
+          week ? 'line-clamp-2 hyphens-auto break-words text-[11px] leading-[1.15] lg:truncate lg:text-base lg:leading-tight' : 'truncate text-lg leading-tight'
+        }`}
       >
-        {block.meeting.name}
+        {name}
       </p>
+      {week && <p className="text-[11px] tabular-nums leading-tight lg:hidden">{formatMinutesCompact(startMinute)}</p>}
       <p className={detailClass}>
-        {week ? (
-          <>
-            <span className="lg:hidden">
-              {formatMinutesCompact(block.meeting.startMinute)}
-            </span>
-            <span className="hidden lg:inline">{formatMinutes(block.meeting.startMinute)}</span>
-          </>
-        ) : (
-          formatMinutes(block.meeting.startMinute)
-        )}
+        {formatMinuteRange(startMinute, endMinute)}
+        {room ? `, ${room}` : ''}
       </p>
-      {showRoom && (
-        <p className={`${detailClass} ${week ? 'hidden lg:block' : ''}`}>{block.meeting.room}</p>
-      )}
-      {showInstructor && (
-        <p className={`${detailClass} ${week ? 'hidden lg:block' : ''}`}>
-          {block.meeting.instructor}
-        </p>
-      )}
+      {showInstructor && <p className={detailClass}>{instructor}</p>}
     </>
   );
 

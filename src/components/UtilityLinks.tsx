@@ -1,23 +1,26 @@
-// src/components/UtilityLinks.tsx
 import { NavLink } from 'react-router-dom';
-import { UTILITY_LINKS, type NavTab } from '@/domain/navTabs';
+import { UTILITY_LINKS, type UtilityLink } from '@/domain/navTabs';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
+import Avatar from './Avatar';
 import Icon from './Icon';
 
 /**
- * Friends, Notifications and Settings as icon buttons — the phone top bar
+ * Friends, Notifications and Settings as round buttons — the phone top bar
  * shows all three, the desktop header the last two (Friends is a full tab
- * there). Each carries a real label for screen readers and a tooltip, since
- * an icon alone is a guess.
+ * there). Settings is the student's own avatar. Each carries a real label for
+ * screen readers and a tooltip, since an icon alone is a guess.
  */
-export default function UtilityLinks({ links = UTILITY_LINKS }: { links?: readonly NavTab[] }) {
+export default function UtilityLinks({ links = UTILITY_LINKS }: { links?: readonly UtilityLink[] }) {
+  const { profile } = useAuth();
   const { unread } = useNotifications();
 
   return (
-    <ul className="flex items-center gap-1">
+    <ul className="flex items-center gap-2">
       {links.map((link) => {
         const badge = link.to === '/notifications' && unread > 0;
         const label = badge ? `${link.label}, ${unread} unread` : link.label;
+        const me = link.to === '/settings' && profile;
         return (
           <li key={link.to}>
             <NavLink
@@ -25,16 +28,16 @@ export default function UtilityLinks({ links = UTILITY_LINKS }: { links?: readon
               aria-label={label}
               title={link.label}
               className={({ isActive }) =>
-                `relative flex min-h-touch min-w-touch items-center justify-center rounded-full transition-colors ${
-                  isActive ? 'bg-accent text-accent-fg' : 'text-slate-600 active:bg-slate-100'
+                `relative flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                  isActive ? 'bg-ink text-night' : 'bg-surface text-ink active:bg-raised'
                 }`
               }
             >
-              <Icon name={link.icon} className="h-[22px] w-[22px]" />
+              {me ? <Avatar username={me.username} /> : <Icon name={link.icon} className="h-5 w-5" />}
               {badge && (
                 <span
                   aria-hidden
-                  className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white"
+                  className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-coral px-1 text-[11px] font-semibold leading-none text-night ring-2 ring-ground"
                 >
                   {unread > 99 ? '99+' : unread}
                 </span>

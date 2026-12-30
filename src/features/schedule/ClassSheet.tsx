@@ -95,7 +95,7 @@ export default function ClassSheet({ value, onChange, onDone, onDelete, onClose 
         the thing worth watching.
       */}
       <div
-        className="fixed inset-0 z-40 bg-slate-900/20"
+        className="fixed inset-0 z-40 bg-black/40"
         onClick={onClose}
         aria-hidden="true"
         data-testid="sheet-backdrop"
@@ -114,32 +114,22 @@ export default function ClassSheet({ value, onChange, onDone, onDelete, onClose 
         // know which class this is.
         aria-label={value.name ? `Edit ${value.name}` : 'Add a class'}
         tabIndex={-1}
-        className="fixed inset-x-0 top-0 z-50 max-h-[92dvh] overflow-y-auto rounded-b-2xl bg-white pt-[env(safe-area-inset-top)] shadow-2xl"
+        className="fixed inset-x-0 top-0 z-50 max-h-[92dvh] overflow-y-auto rounded-b-3xl bg-surface pt-[env(safe-area-inset-top)]"
       >
         <div className="p-3">
           {/* No onRemove: deletion is the quiet action below the button row. */}
-          <ClassCard index={0} value={value} onChange={onChange} />
+          <ClassCard value={value} onChange={onChange} />
 
-          {/* px-2 insets the pair from the card's own edges. */}
-          <div className="mt-4 flex items-center gap-3 px-2">
-            <Button
-              variant="secondary"
-              onClick={onClose}
-              className="flex-1 rounded-full border-slate-300 shadow-sm"
-            >
+          <div className="mt-2 flex items-center gap-2 px-2">
+            <Button variant="secondary" onClick={onClose} className="flex-1">
               Cancel
             </Button>
-            <Button onClick={onDone} className="flex-1 rounded-full shadow-md">
+            <Button onClick={onDone} className="flex-1">
               Done
             </Button>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onDelete}
-            className="mt-1 w-full text-xs font-medium text-rose-600"
-          >
+          <Button variant="ghost" size="sm" onClick={onDelete} className="mt-1 w-full text-coral">
             Delete class
           </Button>
         </div>

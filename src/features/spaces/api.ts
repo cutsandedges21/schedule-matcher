@@ -1,6 +1,6 @@
 // src/features/spaces/api.ts
 //
-// Every Supabase call for Spaces and membership (migration 0016). Each one
+// Every Supabase call for Spaces and membership (migrations 0016 and 0023). Each one
 // either returns mapped data or throws an Error whose message a student can
 // read — see lib/supabaseErrors.ts for which server messages pass through.
 //
@@ -18,6 +18,7 @@ import {
   rowToMyInvitation,
   rowToMySpace,
   rowToPendingInvitee,
+  rowToPublicSpace,
   rowToSpace,
   rowToSpaceInvite,
   rowToSpaceMember,
@@ -29,6 +30,8 @@ import {
   type MySpaceRow,
   type PendingInvitee,
   type PendingInviteeRow,
+  type PublicSpace,
+  type PublicSpaceRow,
   type Space,
   type SpaceInvite,
   type SpaceInviteRow,
@@ -36,7 +39,7 @@ import {
   type SpaceMemberRow,
   type SpaceRow,
 } from '@/domain/spaceMappers';
-import type { InviteStatus, ShareLevel, SpaceKind } from '@/domain/spaces';
+import type { InviteStatus, ShareLevel, SpaceKind, Visibility } from '@/domain/spaces';
 
 export async function listMySpaces(): Promise<MySpace[]> {
   const { data, error } = await supabase.rpc('my_spaces');
@@ -121,6 +124,36 @@ export async function updateMyMembership(
 }
 
 // ---------------------------------------------------------------------------
+// Public spaces
+// ---------------------------------------------------------------------------
+
+export async function listPublicSpaces(): Promise<PublicSpace[]> {
+  const { data, error } = await supabase.rpc('public_spaces');
+  throwIfError(error, 'Could not load the public spaces.');
+  return ((data ?? []) as PublicSpaceRow[]).map(rowToPublicSpace);
+}
+
+export async function joinPublicSpace(spaceId: string): Promise<void> {
+  const { error } = await supabase.rpc('join_public_space', { p_space_id: spaceId });
+  throwIfError(error, 'Could not join that space.');
+}
+
+/** `school` only counts for a public one; null means either college. */
+export async function setSpaceVisibility(spaceId: string, visibility: Visibility, school: string | null): Promise<void> {
+  const { error } = await supabase.rpc('set_space_visibility', {
+    p_space_id: spaceId,
+    p_visibility: visibility,
+    p_school: school,
+  });
+  throwIfError(error, 'Could not change who can join.');
+}
+
+export async function reportSpace(spaceId: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('report_space', { p_space_id: spaceId, p_reason: reason });
+  throwIfError(error, 'Could not send that report.');
+}
+
+// ---------------------------------------------------------------------------
 // Invite links
 // ---------------------------------------------------------------------------
 
@@ -163,6 +196,7 @@ export interface InvitePreview {
   kind?: SpaceKind;
   description?: string | null;
   memberCount?: number;
+  visibility?: Visibility;
 }
 
 export async function previewInvite(code: string): Promise<InvitePreview> {
@@ -176,6 +210,7 @@ export async function previewInvite(code: string): Promise<InvitePreview> {
     kind: raw.kind as SpaceKind | undefined,
     description: (raw.description as string | null | undefined) ?? null,
     memberCount: raw.member_count === undefined ? undefined : Number(raw.member_count),
+    visibility: raw.visibility as Visibility | undefined,
   };
 }
 

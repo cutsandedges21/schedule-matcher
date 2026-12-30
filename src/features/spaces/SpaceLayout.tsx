@@ -1,6 +1,6 @@
 // src/features/spaces/SpaceLayout.tsx
 import { Suspense, useCallback } from 'react';
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { spaceKindLabel } from '@/domain/spaces';
@@ -8,8 +8,13 @@ import type { Space, SpaceMember } from '@/domain/spaceMappers';
 import BackButton from '@/components/BackButton';
 import { buttonClassName } from '@/components/Button';
 import Spinner from '@/components/Spinner';
+import AvatarStack from '@/components/AvatarStack';
+import EmptyState from '@/components/EmptyState';
+import Icon from '@/components/Icon';
 import { Notice } from '@/components/Layout';
 import { getSpace, listSpaceMembers } from './api';
+import { SPACE_SECTIONS, spacePlace } from './sections';
+import { spaceColor } from './spaceColor';
 
 export interface SpaceContextValue {
   space: Space;
@@ -25,17 +30,6 @@ export function useSpace(): SpaceContextValue {
   return useOutletContext<SpaceContextValue>();
 }
 
-const SPACE_TABS = [
-  { to: '', label: 'Overview', end: true },
-  { to: 'availability', label: 'Find a time' },
-  { to: 'calendar', label: 'Calendar' },
-  { to: 'tasks', label: 'Tasks' },
-  { to: 'polls', label: 'Polls' },
-  { to: 'resources', label: 'Links' },
-  { to: 'members', label: 'Members' },
-  { to: 'settings', label: 'Settings' },
-] as const;
-
 interface Loaded {
   space: Space | null;
   members: SpaceMember[];
@@ -44,6 +38,7 @@ interface Loaded {
 export default function SpaceLayout() {
   const { spaceId = '' } = useParams<{ spaceId: string }>();
   const { session } = useAuth();
+  const { pathname } = useLocation();
 
   const loader = useCallback(async (): Promise<Loaded> => {
     const [space, members] = await Promise.all([getSpace(spaceId), listSpaceMembers(spaceId)]);
@@ -56,7 +51,7 @@ export default function SpaceLayout() {
 
   if (error && !data) {
     return (
-      <main className="flex flex-col gap-4 px-4 pt-4">
+      <main className="flex flex-col items-start gap-4 px-4 pt-2">
         <BackButton to="/spaces" />
         <Notice tone="error">{error}</Notice>
         <button type="button" className={buttonClassName('secondary')} onClick={() => void reload()}>
@@ -73,65 +68,97 @@ export default function SpaceLayout() {
   // that a private space exists is itself a leak.
   if (!data?.space || !me) {
     return (
-      <main className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-        <h1 className="text-xl font-bold">Space not found</h1>
-        <p className="max-w-xs text-sm text-slate-600">
-          It may have been deleted, or you are not a member. If someone sent you an invite link, open
-          that link instead.
-        </p>
-        <Link to="/spaces" className={buttonClassName('primary')}>
-          Your spaces
-        </Link>
+      <main>
+        <EmptyState
+          title="Space not found"
+          body="It may have been deleted, or you are not a member. If someone sent you an invite link, open that link instead."
+          action={
+            <Link to="/spaces" className={buttonClassName('primary')}>
+              Your spaces
+            </Link>
+          }
+        />
       </main>
     );
   }
 
   const context: SpaceContextValue = { space: data.space, members: data.members, me, reload };
 
-  return (
-    <main className="flex flex-col pb-6">
-      <div className="px-4 pt-2">
-        <BackButton to="/spaces" label="← Spaces" />
-        <h1 className="truncate text-2xl font-bold">{data.space.name}</h1>
-        <p className="text-sm text-slate-500">
-          {spaceKindLabel(data.space.kind)} · {data.members.length}{' '}
-          {data.members.length === 1 ? 'member' : 'members'}
-        </p>
-      </div>
+  const base = `/spaces/${spaceId}`;
+  const place = spacePlace(pathname.slice(base.length));
+  const palette = spaceColor(spaceId);
 
-      {/* Scrolls sideways on a phone rather than wrapping: eight labels on
-          two lines read as two menus. Sticky on a phone so a long task list
-          keeps its section switcher; `lg:static` because DesktopNav is
-          itself sticky and this would slide underneath it (the same call
-          ScheduleGrid's week header makes). */}
-      <nav
-        aria-label="Space sections"
-        className="sticky top-0 z-10 mt-3 border-b border-slate-200 bg-slate-50/95 backdrop-blur lg:static"
-      >
-        <ul className="flex gap-1 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {SPACE_TABS.map((tab) => (
-            <li key={tab.label} className="shrink-0">
+  return (
+    <main className="flex flex-col gap-5 px-4 pt-2">
+      {place === null ? (
+        <header className={`flex flex-col gap-8 rounded-3xl p-5 ${palette.block} ${palette.text}`}>
+          <div className="flex items-center justify-between">
+            <Link
+              to="/spaces"
+              aria-label="All spaces"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-night text-ink"
+            >
+              <Icon name="arrow-left" className="h-5 w-5" />
+            </Link>
+            {/* Everyone inside should know when a stranger can walk in. */}
+            {data.space.visibility === 'public' ? (
+              <span className="rounded-full bg-night px-3.5 py-2 text-sm font-medium leading-none text-ink">Public</span>
+            ) : (
+              <span className="flex h-11 w-9 items-center justify-center">
+                <span className="sr-only">Private</span>
+                <Icon name="lock" className="h-5 w-5" />
+              </span>
+            )}
+          </div>
+          <div>
+            <h1 className="break-words text-title font-medium">{data.space.name}</h1>
+            {data.space.description && <p className="mt-2 whitespace-pre-line text-base">{data.space.description}</p>}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <AvatarStack usernames={data.members.map((m) => m.profile.username)} />
+              <span className="shrink-0 text-base">{spaceKindLabel(data.space.kind)}</span>
+            </div>
+          </div>
+        </header>
+      ) : (
+        <header className="flex flex-col gap-4">
+          <Link
+            to={place.back ? `${base}/${place.back}` : base}
+            className="flex min-h-touch max-w-full items-center gap-2 self-start rounded-full bg-surface pl-3 pr-4 text-base font-medium active:bg-raised lg:hidden"
+          >
+            <Icon name="arrow-left" className="h-5 w-5 shrink-0" />
+            {place.backLabel === null && <span className={`h-3 w-3 shrink-0 rounded-full ${palette.block}`} />}
+            <span className="truncate">{place.backLabel ?? data.space.name}</span>
+          </Link>
+          {place.title && <h1 className="text-title font-medium">{place.title}</h1>}
+        </header>
+      )}
+
+      {/* A phone has the tiles on the space's front page instead: a row of eight
+          tabs used to run off the side of the screen, with nothing to say that
+          Members and Settings were there. */}
+      <nav aria-label="Space sections" className="order-first hidden lg:block">
+        <ul className="flex gap-1">
+          {[{ to: '', label: data.space.name }, ...SPACE_SECTIONS].map((section) => (
+            <li key={section.to} className="min-w-0">
               <NavLink
-                to={tab.to}
-                end={'end' in tab ? tab.end : false}
+                to={section.to}
+                end={section.to === ''}
                 className={({ isActive }) =>
-                  `flex min-h-touch items-center border-b-2 px-3 text-sm font-semibold whitespace-nowrap ${
-                    isActive ? 'border-accent text-slate-900' : 'border-transparent text-slate-500'
+                  `flex min-h-touch items-center rounded-full px-4 text-[15px] font-medium ${
+                    isActive ? 'bg-raised text-ink' : 'text-muted hover:text-ink'
                   }`
                 }
               >
-                {tab.label}
+                <span className="max-w-[14rem] truncate">{section.label}</span>
               </NavLink>
             </li>
           ))}
         </ul>
       </nav>
 
-      <div className="px-4 pt-4">
-        <Suspense fallback={<Spinner inline label="Loading" />}>
-          <Outlet context={context} />
-        </Suspense>
-      </div>
+      <Suspense fallback={<Spinner inline label="Loading" />}>
+        <Outlet context={context} />
+      </Suspense>
     </main>
   );
 }

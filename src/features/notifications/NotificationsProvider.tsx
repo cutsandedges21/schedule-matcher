@@ -1,6 +1,7 @@
 // src/features/notifications/NotificationsProvider.tsx
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { refreshPush } from '@/lib/push';
 import { countUnread, syncReminders } from './api';
 
 interface NotificationsValue {
@@ -65,6 +66,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       await refresh();
     }
 
+    void refreshPush();
     void tick();
     const timer = setInterval(() => void tick(), POLL_MS);
     const onVisible = () => void tick();

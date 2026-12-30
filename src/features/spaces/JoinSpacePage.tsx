@@ -7,9 +7,11 @@ import { useBusyAction } from '@/lib/useBusyAction';
 import { inviteStatusMessage, spaceKindLabel } from '@/domain/spaces';
 import Button, { buttonClassName } from '@/components/Button';
 import Spinner from '@/components/Spinner';
-import { Notice } from '@/components/Layout';
+import Face from '@/components/Face';
+import { Notice, PageHeader } from '@/components/Layout';
 import { useToast } from '@/components/Toast';
 import { joinWithCode, previewInvite } from './api';
+import { spaceColor } from './spaceColor';
 
 /**
  * Where an invite link lands. Signed-out students arrive here after sign-in
@@ -40,52 +42,64 @@ export default function JoinSpacePage() {
   if (preview.loading) return <Spinner label="Checking that link" />;
 
   const data = preview.data;
+  const works = data && (data.status === 'valid' || data.status === 'member') ? data : null;
+  const palette = spaceColor(works?.spaceId ?? code);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
       {preview.error && <Notice tone="error">{preview.error}</Notice>}
 
-      {data && (data.status === 'valid' || data.status === 'member') ? (
+      {works ? (
         <>
-          <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            {data.status === 'member' ? 'You are already in' : 'You are invited to'}
-          </p>
-          <h1 className="text-3xl font-bold">{data.name}</h1>
-          <p className="text-sm text-slate-600">
-            {spaceKindLabel(data.kind ?? 'group')} · {data.memberCount}{' '}
-            {data.memberCount === 1 ? 'member' : 'members'}
-          </p>
-          {data.description && <p className="text-slate-700">{data.description}</p>}
+          <section className={`flex flex-1 flex-col justify-between gap-10 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
+            <Face mood="awake" />
+            <div>
+              <p className="text-lg">{works.status === 'member' ? 'You’re already in' : 'You’re invited to'}</p>
+              <h1 className="mt-1 break-words text-[3.25rem] font-medium leading-[0.98] tracking-[-0.03em]">{works.name}</h1>
+              {works.description && <p className="mt-3 text-lg leading-snug">{works.description}</p>}
+              <p className="mt-3 text-base">
+                {spaceKindLabel(works.kind ?? 'group')}, {works.memberCount} {works.memberCount === 1 ? 'person' : 'people'}
+              </p>
+            </div>
+          </section>
 
-          {data.status === 'valid' ? (
+          {works.status === 'valid' ? (
             <>
-              <Notice tone="info">
-                Members of this space will see <strong>when you are busy</strong>, not what you are
-                doing. You can share more, or nothing at all, from the space&rsquo;s settings.
-              </Notice>
+              {/* The one thing worth knowing before you say yes. */}
+              <p className="px-2 py-2 text-base text-muted">
+                {works.visibility === 'public' ? (
+                  <>
+                    This one is public, so <span className="text-ink">your schedule stays hidden</span> until you turn it on.
+                  </>
+                ) : (
+                  <>
+                    They&rsquo;ll see <span className="text-ink">when you&rsquo;re busy</span>, not what you&rsquo;re doing. You can change
+                    that in the space&rsquo;s settings.
+                  </>
+                )}
+              </p>
               {error && <Notice tone="error">{error}</Notice>}
               <Button onClick={join} disabled={busy} className="w-full">
-                {busy ? 'Joining…' : 'Join space'}
+                {busy ? 'Joining…' : 'Join'}
               </Button>
+              <Link to="/spaces" className={buttonClassName('ghost')}>
+                Not now
+              </Link>
             </>
           ) : (
-            <Link to={`/spaces/${data.spaceId}`} className={buttonClassName('primary', 'w-full')}>
-              Open the space
+            <Link to={`/spaces/${works.spaceId}`} className={buttonClassName('primary', 'w-full')}>
+              Open it
             </Link>
           )}
         </>
       ) : (
-        data && (
-          <>
-            <h1 className="text-2xl font-bold">This link does not work</h1>
-            <p className="text-slate-700">{inviteStatusMessage(data.status)}</p>
-          </>
-        )
+        <div className="flex flex-1 flex-col justify-center gap-6">
+          {data && <PageHeader title="This link doesn’t work" subtitle={inviteStatusMessage(data.status)} />}
+          <Link to="/spaces" className={buttonClassName('primary')}>
+            Your spaces
+          </Link>
+        </div>
       )}
-
-      <Link to="/spaces" className="flex min-h-touch items-center justify-center text-sm text-slate-500 underline">
-        Back to your spaces
-      </Link>
     </main>
   );
 }

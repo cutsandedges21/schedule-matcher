@@ -3,10 +3,11 @@ import { ALL_WEEKDAYS, WEEKDAY_INITIALS, WEEKDAY_LABELS } from '@/domain/constan
 import { toTimeInputValue, parseTimeToMinutes } from '@/domain/time';
 import type { ExtractedClass } from '@/domain/types';
 import Button from '@/components/Button';
+import { TextField } from '@/components/Field';
+import Icon from '@/components/Icon';
 
 interface Props {
   value: ExtractedClass;
-  index: number;
   onChange: (next: ExtractedClass) => void;
   /**
    * Omitted by the mobile sheet, which puts deletion in its own header so the
@@ -15,7 +16,7 @@ interface Props {
   onRemove?: () => void;
 }
 
-export default function ClassCard({ value, index, onChange, onRemove }: Props) {
+export default function ClassCard({ value, onChange, onRemove }: Props) {
   const invalidTime = value.endMinute <= value.startMinute;
 
   function toggleDay(day: number) {
@@ -30,126 +31,110 @@ export default function ClassCard({ value, index, onChange, onRemove }: Props) {
     if (minutes !== null) onChange({ ...value, [field]: minutes });
   }
 
+  // Shown on the closed drawer, so a code the reader got wrong is still seen.
+  const more = [value.courseCode, value.section && `section ${value.section}`, value.instructor].filter(Boolean).join(', ');
+
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white p-3">
-      <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`name-${index}`}>Class</label>
-      <input
-        id={`name-${index}`}
+    <li className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
+      <TextField
+        label="Class"
         value={value.name}
         onChange={(e) => onChange({ ...value, name: e.target.value })}
-        placeholder="BIO 101"
-        className="min-h-touch w-full rounded-lg border border-slate-300 px-3"
+        placeholder="Calculus 2"
+        className="text-lg"
       />
 
-      <p className="mt-2 text-xs font-medium leading-tight text-slate-500">Days</p>
-      <div className="mt-1 flex gap-1.5">
-        {ALL_WEEKDAYS.map((day) => (
-          <button
-            key={day}
-            type="button"
-            aria-pressed={value.days.includes(day)}
-            // Was `Day 1`..`Day 7`, which tells a screen-reader user nothing.
-            // The visible initial is ambiguous too — two Ts, two Ss.
-            aria-label={WEEKDAY_LABELS[day]}
-            onClick={() => toggleDay(day)}
-            // No `min-w-touch`: seven 44px chips plus gaps cannot fit a 320px
-            // phone, and a flex item's default `min-width: auto` means they
-            // overflow rather than shrink. `basis-0 min-w-0` divides the row
-            // evenly instead. Height stays a full 44px touch target.
-            className={`min-h-touch min-w-0 flex-1 basis-0 rounded-lg border text-sm font-semibold ${
-              value.days.includes(day)
-                ? 'border-accent bg-accent text-accent-fg'
-                : 'border-slate-300 bg-white text-slate-600'
-            }`}
-          >
-            {WEEKDAY_INITIALS[day]}
-          </button>
-        ))}
-      </div>
-      {value.days.length === 0 && (
-        <p className="mt-1 text-xs text-rose-600">Pick at least one day.</p>
-      )}
-
-      <div className="mt-2 flex gap-3">
-        <div className="flex-1">
-          <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`start-${index}`}>Starts</label>
-          <input
-            id={`start-${index}`}
-            type="time"
-            value={toTimeInputValue(value.startMinute)}
-            onChange={(e) => setTime('startMinute', e.target.value)}
-            className="min-h-touch w-full rounded-lg border border-slate-300 px-3"
-          />
+      <div>
+        <p className="text-sm text-muted">Days</p>
+        <div className="mt-1.5 flex gap-1.5">
+          {ALL_WEEKDAYS.map((day) => (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={value.days.includes(day)}
+              // Was `Day 1`..`Day 7`, which tells a screen-reader user nothing.
+              // The visible initial is ambiguous too — two Ts, two Ss.
+              aria-label={WEEKDAY_LABELS[day]}
+              onClick={() => toggleDay(day)}
+              // No `min-w-touch`: seven 44px chips plus gaps cannot fit a 320px
+              // phone, and a flex item's default `min-width: auto` means they
+              // overflow rather than shrink. `basis-0 min-w-0` divides the row
+              // evenly instead. Height stays a full 44px touch target.
+              className={`min-h-touch min-w-0 flex-1 basis-0 rounded-full text-base font-medium ${
+                value.days.includes(day) ? 'bg-ink text-night' : 'bg-raised text-muted'
+              }`}
+            >
+              {WEEKDAY_INITIALS[day]}
+            </button>
+          ))}
         </div>
-        <div className="flex-1">
-          <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`end-${index}`}>Ends</label>
-          <input
-            id={`end-${index}`}
-            type="time"
-            value={toTimeInputValue(value.endMinute)}
-            onChange={(e) => setTime('endMinute', e.target.value)}
-            className="min-h-touch w-full rounded-lg border border-slate-300 px-3"
-          />
-        </div>
-      </div>
-      {invalidTime && <p className="mt-1 text-xs text-rose-600">End time must be after the start.</p>}
-
-      <div className="mt-2 flex gap-3">
-        <div className="flex-1">
-          <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`code-${index}`}>Course code</label>
-          <input
-            id={`code-${index}`}
-            value={value.courseCode ?? ''}
-            onChange={(e) => onChange({ ...value, courseCode: e.target.value || null })}
-            placeholder="Optional"
-            className={`min-h-touch w-full rounded-lg border px-3 ${
-              value.courseCode ? 'border-slate-300' : 'border-amber-300 bg-amber-50'
-            }`}
-          />
-        </div>
-        <div className="flex-1">
-          <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`section-${index}`}>Section</label>
-          <input
-            id={`section-${index}`}
-            value={value.section ?? ''}
-            onChange={(e) => onChange({ ...value, section: e.target.value || null })}
-            placeholder="Optional"
-            className={`min-h-touch w-full rounded-lg border px-3 ${
-              value.section ? 'border-slate-300' : 'border-amber-300 bg-amber-50'
-            }`}
-          />
-        </div>
+        {value.days.length === 0 && <p className="mt-1.5 text-sm text-coral">Pick at least one day.</p>}
       </div>
 
-      <div className="mt-2 flex gap-3">
-        <div className="flex-1">
-          <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`room-${index}`}>Room</label>
-          <input
-            id={`room-${index}`}
-            value={value.room ?? ''}
-            onChange={(e) => onChange({ ...value, room: e.target.value || null })}
-            placeholder="Optional"
-            className={`min-h-touch w-full rounded-lg border px-3 ${
-              value.room ? 'border-slate-300' : 'border-amber-300 bg-amber-50'
-            }`}
-          />
+      <div>
+        <div className="flex gap-2">
+          <div className="min-w-0 flex-1">
+            <TextField
+              label="Starts"
+              type="time"
+              value={toTimeInputValue(value.startMinute)}
+              onChange={(e) => setTime('startMinute', e.target.value)}
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <TextField
+              label="Ends"
+              type="time"
+              value={toTimeInputValue(value.endMinute)}
+              onChange={(e) => setTime('endMinute', e.target.value)}
+            />
+          </div>
         </div>
-        <div className="flex-1">
-          <label className="text-xs font-medium leading-tight text-slate-500" htmlFor={`instructor-${index}`}>Instructor</label>
-          <input
-            id={`instructor-${index}`}
+        {invalidTime && <p className="mt-1.5 text-sm text-coral">It has to end after it starts.</p>}
+      </div>
+
+      <TextField
+        label="Room"
+        value={value.room ?? ''}
+        onChange={(e) => onChange({ ...value, room: e.target.value || null })}
+        placeholder="Optional"
+      />
+
+      <details className="group">
+        <summary className="flex min-h-touch items-center justify-between gap-3 text-base">
+          <span className="min-w-0 truncate text-muted">{more || 'Course code and teacher'}</span>
+          <Icon name="chevron-down" className="h-5 w-5 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <TextField
+                label="Course code"
+                value={value.courseCode ?? ''}
+                onChange={(e) => onChange({ ...value, courseCode: e.target.value || null })}
+                placeholder="Optional"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <TextField
+                label="Section"
+                value={value.section ?? ''}
+                onChange={(e) => onChange({ ...value, section: e.target.value || null })}
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+          <TextField
+            label="Teacher"
             value={value.instructor ?? ''}
             onChange={(e) => onChange({ ...value, instructor: e.target.value || null })}
             placeholder="Optional"
-            className={`min-h-touch w-full rounded-lg border px-3 ${
-              value.instructor ? 'border-slate-300' : 'border-amber-300 bg-amber-50'
-            }`}
           />
         </div>
-      </div>
+      </details>
 
       {onRemove && (
-        <Button variant="ghost" onClick={onRemove} className="mt-2 w-full text-rose-600">
+        <Button variant="ghost" size="sm" onClick={onRemove} className="-mt-2 w-full text-coral">
           Remove class
         </Button>
       )}

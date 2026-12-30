@@ -8,6 +8,8 @@ import EditPanel from './EditPanel';
 import MobileEditor from './MobileEditor';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import EmptyState from '@/components/EmptyState';
+import { Notice } from '@/components/Layout';
+import NavRow from '@/components/NavRow';
 import Spinner from '@/components/Spinner';
 import Button, { buttonClassName } from '@/components/Button';
 import { meetingToExtracted, extractedToPreviewMeetings } from '@/domain/mappers';
@@ -103,8 +105,8 @@ export default function SchedulePage() {
   if (editing) {
     return (
       <main>
-        <header className="px-4 pt-4">
-          <h1 className="text-2xl font-bold">Edit schedule</h1>
+        <header className="px-4 pt-2">
+          <h1 className="text-title font-medium">Edit schedule</h1>
         </header>
 
         <div className="mt-2 grid gap-6 lg:grid-cols-2">
@@ -134,39 +136,33 @@ export default function SchedulePage() {
 
   return (
     <main>
-      <header className="flex items-center justify-between px-4 pt-4">
-        <h1 className="text-2xl font-bold">My schedule</h1>
-        <div className="flex items-center gap-2">
-          {classes.length > 0 && (
-            <Button variant="secondary" onClick={startEditing}>
-              Edit
-            </Button>
-          )}
-          <Link to="/upload" className={buttonClassName('secondary')}>
-            {classes.length > 0 ? 'Replace' : 'Add'}
-          </Link>
-        </div>
+      <header className="flex items-center justify-between gap-3 px-4 pt-2">
+        <h1 className="text-title font-medium">My schedule</h1>
+        {classes.length > 0 && (
+          <Button variant="secondary" size="sm" onClick={startEditing}>
+            Edit
+          </Button>
+        )}
       </header>
 
-      {error && <p className="px-4 pt-3 text-sm text-rose-600">{error}</p>}
-
-      <p className="px-4 pt-2">
-        <Link to="/schedule/availability" className="text-sm font-medium text-slate-600 underline underline-offset-4">
-          Time zone, preferred hours and one-off changes
-        </Link>
-      </p>
+      {error && <Notice tone="error" className="mx-4 mt-3">{error}</Notice>}
 
       {classes.length === 0 ? (
         <EmptyState
-          title="No schedule yet"
-          body="Upload a screenshot of your classes and we'll turn it into a real schedule."
+          level={2}
+          className="mt-4"
+          title="Add your classes"
+          body="Screenshot your schedule and we’ll read it. It takes a minute."
           action={<Link to="/upload" className={buttonClassName('primary')}>Upload a screenshot</Link>}
         />
       ) : (
-        <div className="mt-2">
-          <ScheduleGrid classes={classes} showDetails />
-        </div>
+        <ScheduleGrid classes={classes} showDetails />
       )}
+
+      <div className="mx-4 mt-2 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
+        {classes.length > 0 && <NavRow to="/upload" label="New schedule" description="Upload another screenshot" />}
+        <NavRow to="/schedule/availability" label="Breaks and hours" description="Days off, busy times, your time zone" />
+      </div>
     </main>
   );
 }

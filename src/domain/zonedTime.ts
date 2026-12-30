@@ -19,6 +19,7 @@
 // what `new Date(y, m, d, h)` does for the local zone. Using the same rule as
 // the platform means a time typed into an <input type="time"> lands where the
 // student's own clock would put it.
+import { formatMinuteRange } from './time';
 
 export type DateKey = string;
 
@@ -281,6 +282,16 @@ export function formatRangeIn(startMs: number, endMs: number, timeZone: string):
     return `${startText} – ${formatTimeIn(endMs, timeZone)}`;
   }
   return `${startText} – ${formatDateKey(end.date)} ${formatTimeIn(endMs, timeZone)}`;
+}
+
+/** Just the clock part of a range, "4:30 – 6:30 PM"; with dates when it ends on another day. */
+export function formatSpanIn(startMs: number, endMs: number, timeZone: string): string {
+  const start = epochToZoned(startMs, timeZone);
+  const end = epochToZoned(endMs, timeZone);
+  if (start.date === end.date) return formatMinuteRange(start.minute, end.minute);
+  // Midnight belongs to the day it closes, as in formatRangeIn.
+  if (end.minute === 0 && daysBetween(start.date, end.date) === 1) return formatMinuteRange(start.minute, 1440);
+  return formatRangeIn(startMs, endMs, timeZone);
 }
 
 /** "EDT", "GMT+5:30" — the zone's abbreviation at that instant. */

@@ -1,9 +1,9 @@
 // src/features/friends/FriendSchedulePage.tsx
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { areFriends } from './useFriends';
+import { areFriends, removeFriend } from './useFriends';
 import {
   PROFILE_COLUMNS,
   rowToMeeting,
@@ -15,7 +15,11 @@ import ScheduleGrid from '@/features/schedule/ScheduleGrid';
 import Spinner from '@/components/Spinner';
 import EmptyState from '@/components/EmptyState';
 import SchoolChip from '@/features/theme/SchoolChip';
-import { buttonClassName } from '@/components/Button';
+import Avatar from '@/components/Avatar';
+import Button, { buttonClassName } from '@/components/Button';
+import { useConfirm } from '@/components/ConfirmDialog';
+import { useToast } from '@/components/Toast';
+import { useBusyAction } from '@/lib/useBusyAction';
 import BackButton from '@/components/BackButton';
 import type { ClassMeeting, Profile } from '@/domain/types';
 
@@ -24,6 +28,10 @@ type Status = 'loading' | 'not-found' | 'not-friends' | 'error' | 'ready';
 export default function FriendSchedulePage() {
   const { username } = useParams<{ username: string }>();
   const { session } = useAuth();
+  const navigate = useNavigate();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const { busy, run } = useBusyAction();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<ClassMeeting[]>([]);
   const [status, setStatus] = useState<Status>('loading');
@@ -96,31 +104,67 @@ export default function FriendSchedulePage() {
       <EmptyState
         title={profile ? `@${profile.username}` : 'Not friends'}
         body="You need to be friends to see this schedule."
+        action={<Link to="/friends" className={buttonClassName('secondary')}>Find friends</Link>}
       />
     );
   }
 
-  return (
-    <main>
-      <div className="px-4 pt-4">
-        <BackButton to="/friends" />
-      </div>
+  const who = profile!;
+  const mine = who.id === session!.user.id;
 
-      <header className="flex items-center justify-between px-4 pt-2">
-        <div className="flex flex-col items-start gap-1">
-          <h1 className="text-2xl font-bold">@{profile!.username}</h1>
-          {profile!.displayName && <p className="text-sm text-slate-500">{profile!.displayName}</p>}
-          <SchoolChip school={profile!.school} />
+  async function remove() {
+    const ok = await confirm({
+      title: `Remove @${who.username}?`,
+      body: 'You stop seeing each other’s schedules. Either of you can send a new request.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
+    void run(async () => {
+      try {
+        await removeFriend(session!.user.id, who.id);
+        toast(`Removed @${who.username}.`, 'info');
+        navigate('/friends', { replace: true });
+      } catch (caught) {
+        toast(caught instanceof Error ? caught.message : 'Could not remove that friend.', 'error');
+      }
+    });
+  }
+
+  return (
+    <main className="flex flex-col gap-4 pt-2">
+      <header className="flex flex-col gap-5 px-4">
+        <BackButton to="/friends" />
+        <div className="flex items-center gap-4">
+          <Avatar username={who.username} size="lg" />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[2rem] font-medium leading-tight tracking-[-0.02em]">@{who.username}</h1>
+            <p className="flex items-center gap-2 text-base text-muted">
+              {who.displayName}
+              <SchoolChip school={who.school} />
+            </p>
+          </div>
         </div>
-        <Link to={`/compare/${profile!.username}`} className={buttonClassName('secondary')}>
-          Compare
-        </Link>
+        {!mine && !who.pinned && (
+          <Link to={`/compare/${who.username}`} className={buttonClassName('primary')}>
+            When are you both free?
+          </Link>
+        )}
       </header>
 
       {classes.length === 0 ? (
-        <EmptyState title="No schedule yet" body="They haven't added their schedule yet." />
+        <p className="mx-4 rounded-xl bg-surface px-5 py-4 text-base text-muted">No schedule yet.</p>
       ) : (
-        <div className="mt-2"><ScheduleGrid classes={classes} showDetails /></div>
+        <div>
+          <ScheduleGrid classes={classes} showDetails />
+        </div>
+      )}
+
+      {/* The official account comes back on its own, so there is nothing to offer. */}
+      {!mine && !who.pinned && (
+        <Button variant="ghost" size="sm" className="mx-4 text-coral" disabled={busy} onClick={() => void remove()}>
+          Remove friend
+        </Button>
       )}
     </main>
   );

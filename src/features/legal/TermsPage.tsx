@@ -50,7 +50,7 @@ function TermsEn() {
         <Clause n="1.3">
           The collection and use of personal information in connection with the Service is governed
           by our{' '}
-          <Link to="/privacy" className="font-medium text-slate-900">
+          <Link to="/privacy" className="font-medium text-ink">
             Privacy Policy
           </Link>
           , which forms part of these Terms.
@@ -405,7 +405,7 @@ function TermsFr() {
         <Clause n="1.3">
           La collecte et l&rsquo;utilisation de renseignements personnels dans le cadre du Service
           sont régies par notre{' '}
-          <Link to="/privacy" className="font-medium text-slate-900">
+          <Link to="/privacy" className="font-medium text-ink">
             Politique de confidentialité
           </Link>
           , laquelle fait partie intégrante des présentes Conditions.

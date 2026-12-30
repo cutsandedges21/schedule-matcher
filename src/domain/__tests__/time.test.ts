@@ -5,6 +5,8 @@ import {
   formatMinutes,
   formatMinutesCompact,
   formatHourLabel,
+  formatMinuteRange,
+  formatDuration,
 } from '../time';
 
 describe('parseTimeToMinutes', () => {
@@ -66,5 +68,26 @@ describe('formatHourLabel', () => {
     expect(formatHourLabel(480)).toBe('8 AM');
     expect(formatHourLabel(720)).toBe('12 PM');
     expect(formatHourLabel(1080)).toBe('6 PM');
+  });
+});
+
+describe('formatMinuteRange', () => {
+  it('says AM or PM once when both ends share it', () => {
+    expect(formatMinuteRange(840, 1020)).toBe('2:00 – 5:00 PM');
+    expect(formatMinuteRange(480, 570)).toBe('8:00 – 9:30 AM');
+  });
+
+  it('says both across noon and midnight', () => {
+    expect(formatMinuteRange(600, 840)).toBe('10:00 AM – 2:00 PM');
+    expect(formatMinuteRange(1320, 1440)).toBe('10:00 PM – 12:00 AM');
+  });
+});
+
+describe('formatDuration', () => {
+  it('reads the way people say it', () => {
+    expect(formatDuration(45)).toBe('45 min');
+    expect(formatDuration(120)).toBe('2 h');
+    expect(formatDuration(90)).toBe('1 h 30');
+    expect(formatDuration(65)).toBe('1 h 05');
   });
 });

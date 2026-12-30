@@ -8,8 +8,9 @@ import { relativeTime } from '@/domain/relativeTime';
 import type { ResourceCategory, SpaceResource } from '@/domain/planMappers';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
-import { SelectField, TextAreaField, TextField } from '@/components/Field';
-import { Card, InlineEmpty, Notice, Section } from '@/components/Layout';
+import Chips from '@/components/Chips';
+import { TextField } from '@/components/Field';
+import { Card, InlineEmpty, Notice } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
@@ -17,12 +18,12 @@ import { useSpace } from '@/features/spaces/SpaceLayout';
 import { addResource, deleteResource, listResources, updateResource, type ResourceInput } from './api';
 
 const CATEGORIES: { value: ResourceCategory; label: string }[] = [
-  { value: 'course', label: 'Course material' },
-  { value: 'document', label: 'Shared document' },
-  { value: 'study', label: 'Study resource' },
-  { value: 'project', label: 'Project link' },
+  { value: 'course', label: 'Class' },
+  { value: 'document', label: 'Doc' },
+  { value: 'study', label: 'Study' },
+  { value: 'project', label: 'Project' },
   { value: 'reference', label: 'Reference' },
-  { value: 'link', label: 'Other link' },
+  { value: 'link', label: 'Other' },
 ];
 
 const EMPTY: ResourceInput = { title: '', url: '', category: 'course', description: '' };
@@ -50,7 +51,7 @@ export default function ResourcesPage() {
 
   const manager = me.role === 'owner' || me.role === 'admin';
   const labelOf = (id: string | null) =>
-    !id ? 'someone' : id === me.userId ? 'you' : `@${members.find((m) => m.userId === id)?.profile.username ?? 'a former member'}`;
+    !id ? 'Someone' : id === me.userId ? 'You' : `@${members.find((m) => m.userId === id)?.profile.username ?? 'a former member'}`;
 
   function open(resource?: SpaceResource) {
     setErrors({});
@@ -97,72 +98,68 @@ export default function ResourcesPage() {
   const now = Date.now();
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       {form ? (
-        <Card className="border-accent">
-          <form onSubmit={save} className="flex flex-col gap-3" noValidate>
-            <p className="text-sm font-semibold">{editing ? 'Edit link' : 'Save a link for the group'}</p>
-            <TextField label="Name" placeholder="Week 6 lecture slides" maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} error={errors.title} autoFocus />
-            <TextField label="Link" type="url" inputMode="url" placeholder="https://…" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} error={errors.url} />
-            <SelectField label="Kind" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as ResourceCategory })} options={CATEGORIES} />
-            <TextAreaField label="Note (optional)" maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} error={errors.description} />
+        <Card className="p-4">
+          <form onSubmit={save} className="flex flex-col gap-4" noValidate>
+            <TextField label="Link" type="url" inputMode="url" placeholder="https://" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} error={errors.url} autoFocus />
+            <TextField label="Name" placeholder="Week 6 slides" maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} error={errors.title} />
+            <div>
+              <p className="mb-2 text-sm text-muted">What is it?</p>
+              <Chips label="Kind of link" options={CATEGORIES} value={form.category} onChange={(category) => setForm({ ...form, category })} />
+            </div>
+            <TextField label="Note" placeholder="Optional" maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} error={errors.description} />
             {serverError && <Notice tone="error">{serverError}</Notice>}
             <div className="flex gap-2">
-              <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => setForm(null)}>
+              <Button variant="ghost" disabled={busy} onClick={() => setForm(null)}>
                 Cancel
               </Button>
               <Button type="submit" className="flex-1" disabled={busy}>
-                {busy ? 'Saving…' : 'Save'}
+                {busy ? 'Saving…' : editing ? 'Save' : 'Save link'}
               </Button>
             </div>
           </form>
         </Card>
       ) : (
-        <Button onClick={() => open()} className="gap-1">
-          <Icon name="plus" className="h-4 w-4" /> Save a link
+        <Button onClick={() => open()} className="gap-1.5">
+          <Icon name="plus" className="h-5 w-5" /> Save a link
         </Button>
       )}
 
       {list.error && <Notice tone="warning">{list.error}</Notice>}
 
       {items.length === 0 ? (
-        <InlineEmpty>Course pages, shared docs and study guides the group keeps coming back to belong here.</InlineEmpty>
+        <InlineEmpty>Slides, shared docs, study guides: what the group keeps asking for.</InlineEmpty>
       ) : (
-        CATEGORIES.filter((c) => items.some((r) => r.category === c.value)).map((category) => (
-          <Section key={category.value} title={category.label}>
-            <ul className="flex flex-col gap-2">
-              {items
-                .filter((r) => r.category === category.value)
-                .map((resource) => (
-                  <li key={resource.id} className="rounded-xl border border-slate-200 bg-white p-3">
-                    <a href={resource.url} target="_blank" rel="noopener noreferrer" className="flex items-start justify-between gap-2">
-                      <span className="min-w-0">
-                        <span className="block font-semibold underline-offset-2 hover:underline">{resource.title}</span>
-                        <span className="block truncate text-xs text-slate-500">{resource.url.replace(/^https?:\/\//, '')}</span>
-                      </span>
-                      <span aria-hidden className="text-slate-400">↗</span>
-                    </a>
-                    {resource.description && <p className="mt-1 text-sm text-slate-700">{resource.description}</p>}
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <p className="text-xs text-slate-500">
-                        Shared by {labelOf(resource.createdBy)} · {relativeTime(Date.parse(resource.createdAt), now)}
-                      </p>
-                      {(resource.createdBy === me.userId || manager) && (
-                        <span className="flex gap-1">
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => open(resource)}>
-                            Edit
-                          </Button>
-                          <Button size="sm" variant="ghost" className="text-rose-700" disabled={busy} onClick={() => void remove(resource)}>
-                            Remove
-                          </Button>
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-            </ul>
-          </Section>
-        ))
+        <ul className="flex flex-col gap-2">
+          {items.map((resource) => (
+            <li key={resource.id} className="rounded-xl bg-surface">
+              <a href={resource.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 pb-2 pt-4">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-lg font-medium leading-tight">{resource.title}</span>
+                  <span className="block truncate text-sm text-muted">{resource.url.replace(/^https?:\/\//, '')}</span>
+                </span>
+                <Icon name="external" className="h-5 w-5 shrink-0 text-muted" />
+              </a>
+              {resource.description && <p className="px-5 text-base">{resource.description}</p>}
+              <div className="flex items-center justify-between gap-2 pb-2 pl-5 pr-2">
+                <p className="min-w-0 truncate py-2 text-sm text-muted">
+                  {labelOf(resource.createdBy)}, {relativeTime(Date.parse(resource.createdAt), now)}
+                </p>
+                {(resource.createdBy === me.userId || manager) && (
+                  <span className="flex shrink-0">
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => open(resource)}>
+                      Edit
+                    </Button>
+                    <Button size="sm" variant="ghost" className="text-coral" disabled={busy} onClick={() => void remove(resource)}>
+                      Remove
+                    </Button>
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

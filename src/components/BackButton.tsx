@@ -1,6 +1,5 @@
-// src/components/BackButton.tsx
 import { useNavigate } from 'react-router-dom';
-import Button from './Button';
+import Icon from './Icon';
 
 /**
  * Always goes to the fixed parent route, never `navigate(-1)`. Browser
@@ -8,17 +7,17 @@ import Button from './Button';
  * from a shared link — and back has to land in the same place either way, so
  * it is keyed to the page's logical parent instead of the tab's history.
  */
-export default function BackButton({ to, label = '← Back' }: { to: string; label?: string }) {
+export default function BackButton({ to }: { to: string }) {
   const navigate = useNavigate();
 
   return (
-    <Button
-      variant="ghost"
+    <button
+      type="button"
       onClick={() => navigate(to)}
       aria-label="Go back"
-      className="-ml-3 px-3"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink active:bg-raised"
     >
-      {label}
-    </Button>
+      <Icon name="arrow-left" className="h-5 w-5" />
+    </button>
   );
 }

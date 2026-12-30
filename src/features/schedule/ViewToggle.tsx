@@ -28,7 +28,7 @@ export default function ViewToggle({ value, onChange }: Props) {
     <div
       role="group"
       aria-label="Schedule view"
-      className="flex shrink-0 gap-0.5 rounded-full border border-slate-200 bg-white p-0.5"
+      className="flex rounded-full bg-surface p-1"
     >
       {OPTIONS.map((option) => (
         <button
@@ -36,8 +36,8 @@ export default function ViewToggle({ value, onChange }: Props) {
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`rounded-full px-4 py-1.5 text-xs font-semibold ${
-            value === option.value ? 'bg-accent text-accent-fg' : 'text-slate-600'
+          className={`min-h-touch flex-1 rounded-full px-5 text-sm font-semibold transition-colors ${
+            value === option.value ? 'bg-ink text-night' : 'text-muted'
           }`}
         >
           {option.label}

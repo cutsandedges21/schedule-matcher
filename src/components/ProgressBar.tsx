@@ -17,13 +17,13 @@ export default function ProgressBar({ value, label }: { value: number | null; la
       {...(percent === null
         ? {}
         : { 'aria-valuenow': percent, 'aria-valuemin': 0, 'aria-valuemax': 100 })}
-      className="h-2 w-full overflow-hidden rounded-full bg-slate-200"
+      className="h-3 w-full overflow-hidden rounded-full bg-raised"
     >
       {percent === null ? (
-        <div className="h-full w-1/3 rounded-full bg-slate-900 motion-safe:animate-progress-slide" />
+        <div className="h-full w-1/3 rounded-full bg-ink motion-safe:animate-progress-slide" />
       ) : (
         <div
-          className="h-full rounded-full bg-slate-900 transition-[width] duration-300 ease-out"
+          className="h-full rounded-full bg-ink transition-[width] duration-300 ease-out"
           style={{ width: `${percent}%` }}
         />
       )}

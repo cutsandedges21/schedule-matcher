@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- "Peek": three friends' classes, and the free hour looking out between them.
+       The only copy of the drawing; run `npm run icons` after changing it. -->
+  <rect width="100" height="100" fill="#000000" />
+  <rect x="14" y="-10" width="20.667" height="40.5" rx="7" fill="#FFA3C4" />
+  <rect x="14" y="76.5" width="20.667" height="33.5" rx="7" fill="#D2B3FF" />
+  <rect x="39.667" y="-10" width="20.667" height="31.5" rx="7" fill="#ABB5FF" />
+  <rect x="39.667" y="69.5" width="20.667" height="40.5" rx="7" fill="#86E3BE" />
+  <rect x="65.333" y="-10" width="20.667" height="37.5" rx="7" fill="#8FCBFF" />
+  <rect x="65.333" y="73.5" width="20.667" height="36.5" rx="7" fill="#FFB184" />
+  <rect x="14" y="35.5" width="72" height="29" rx="14.5" fill="#DDF45B" />
+  <rect x="38.3" y="42.75" width="6.4" height="14.5" rx="3.2" fill="#0B0B0C" />
+  <rect x="55.3" y="42.75" width="6.4" height="14.5" rx="3.2" fill="#0B0B0C" />
+</svg>

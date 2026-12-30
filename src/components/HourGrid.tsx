@@ -1,7 +1,6 @@
 // src/components/HourGrid.tsx
 //
-// Shared rendering for the hour gutter/rules used by both ScheduleGrid and
-// GroupGrid. `axisHours` is inclusive of both endpoints (11 marks for an
+// The hour gutter and rules behind ScheduleGrid. `axisHours` is inclusive of both endpoints (11 marks for an
 // 08:00-18:00 axis), while the grid itself only has 10 rows of height. These
 // components position every mark absolutely, by pixel offset, inside a
 // container sized to exactly `gridHeight` — so all the marks (including the
@@ -22,7 +21,7 @@ export function HourLabels({ hours, gridHeight, formatLabel }: HourLabelsProps) 
       {hours.map((minute, i) => (
         <span
           key={minute}
-          className="absolute right-2 -translate-y-1/2 text-[10px] text-slate-400"
+          className="absolute left-0 -translate-y-1/2 text-xs tabular-nums text-faint"
           style={{ top: i * HOUR_HEIGHT_PX }}
         >
           {formatLabel(minute)}
@@ -38,7 +37,7 @@ export function HourRules({ hours }: { hours: number[] }) {
       {hours.map((minute, i) => (
         <div
           key={minute}
-          className="absolute inset-x-0 border-t border-slate-200"
+          className="absolute inset-x-0 border-t border-surface"
           style={{ top: i * HOUR_HEIGHT_PX }}
         />
       ))}

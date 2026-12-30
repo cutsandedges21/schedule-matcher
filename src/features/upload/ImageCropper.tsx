@@ -1,6 +1,7 @@
 // src/features/upload/ImageCropper.tsx
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Button from '@/components/Button';
+import Icon from '@/components/Icon';
 import type { CropRect } from '@/domain/image';
 
 interface Props {
@@ -215,28 +216,24 @@ export default function ImageCropper({ file, onConfirm, onCancel }: Props) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="flex items-center gap-2 p-4 pb-2">
-        <Button
-          variant="ghost"
+      <div className="flex items-center gap-3 p-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
           onClick={onCancel}
           aria-label="Back to choosing an image"
-          className="-ml-3 px-3"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink active:bg-raised"
         >
-          ← Back
-        </Button>
+          <Icon name="arrow-left" className="h-5 w-5" />
+        </button>
+        {/* Reading the schedule on-device needs both the weekday names and the
+            time column to calibrate against — cropping either away silently
+            falls back to the slower cloud reader, so ask for them explicitly. */}
+        <p className="text-base leading-snug">Keep the days on top and the times on the left. Trim the rest.</p>
       </div>
-
-      {/* Reading the schedule on-device needs both the weekday names and the
-          time column to calibrate against — cropping either away silently
-          falls back to the slower cloud reader, so ask for them explicitly. */}
-      <p className="px-4 pb-3 text-sm text-slate-600">
-        Keep the day names along the top and the times down the left side. Trim
-        away everything else.
-      </p>
 
       <div
         ref={stageRef}
-        className="relative flex-1 touch-none overflow-hidden bg-slate-900"
+        className="relative flex-1 touch-none overflow-hidden bg-ground"
         style={{ touchAction: 'none' }}
         onPointerMove={handleDragMove}
         onPointerUp={endDrag}
@@ -327,10 +324,10 @@ export default function ImageCropper({ file, onConfirm, onCancel }: Props) {
                   >
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                       {isCorner ? (
-                        <div className="h-4 w-4 rounded-full border-2 border-slate-900 bg-white shadow" />
+                        <div className="h-5 w-5 rounded-full bg-ink shadow" />
                       ) : (
                         <div
-                          className="rounded-full bg-white shadow"
+                          className="rounded-full bg-ink shadow"
                           style={
                             horizontalEdge
                               ? { width: 32, height: 5 }
@@ -347,16 +344,12 @@ export default function ImageCropper({ file, onConfirm, onCancel }: Props) {
         )}
       </div>
 
-      <div className="border-t border-slate-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="flex flex-col gap-2 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <Button onClick={() => onConfirm(crop)} className="w-full">
-          Use this
+          Read this
         </Button>
-        <Button
-          variant="secondary"
-          onClick={() => onConfirm({ x: 0, y: 0, width: 1, height: 1 })}
-          className="mt-2 w-full"
-        >
-          Use full image
+        <Button variant="ghost" onClick={() => onConfirm({ x: 0, y: 0, width: 1, height: 1 })} className="w-full">
+          Use the full image
         </Button>
       </div>
     </div>

@@ -101,8 +101,22 @@ function PrivacyEn() {
         </Clause>
         <Clause n="3.7">
           We do not collect geolocation data, contact lists, device identifiers, advertising
-          identifiers, or biometric information. The Service contains no advertising and no
-          third-party advertising or tracking technology.
+          identifiers, or biometric information. The Service may display sponsored listings,
+          identified as such, for local businesses that pay to appear. They are selected according
+          to the educational institution indicated in your profile or in those of your group. The
+          Service contains no third-party advertising or tracking technology.
+        </Clause>
+        <Clause n="3.8">
+          <strong>Term dates and notification delivery.</strong> The term or break dates you enter.
+          Where you turn on notifications for a device, the delivery address and encryption keys
+          issued by that device&rsquo;s browser, retained until you turn them off or sign out on that
+          device, or until the address stops working.
+        </Clause>
+        <Clause n="3.9">
+          <strong>Group information.</strong> The groups (&ldquo;spaces&rdquo;) you create or join,
+          your role in each, how much of your availability you show there, and the events, responses,
+          tasks, polls, votes, links and descriptions you add. Where you report a group: the group
+          concerned, its owner, your account identifier and any reason you give.
         </Clause>
       </Section>
 
@@ -147,6 +161,13 @@ function PrivacyEn() {
           These records are not accessible to any user of the Service and are not communicated to any
           third party.
         </Clause>
+        <Clause n="5.4">
+          <strong>Sponsored listings.</strong> Where a sponsored listing is displayed on your screen,
+          and where you open it, the Service records the listing concerned, your account identifier,
+          the type of event and a timestamp. A display is recorded at most once per day for each
+          listing. The business concerned receives monthly totals only and is not informed of your
+          identity.
+        </Clause>
       </Section>
 
       <Section title="6. Purposes of Collection and Use">
@@ -160,6 +181,7 @@ function PrivacyEn() {
           </li>
           <li>enforce usage limits and protect the integrity and security of the Service;</li>
           <li>measure aggregate usage as described in clause 5;</li>
+          <li>count the display and opening of sponsored listings as described in clause 5.4;</li>
           <li>respond to your inquiries and requests; and</li>
           <li>comply with applicable legal obligations.</li>
         </List>
@@ -176,9 +198,9 @@ function PrivacyEn() {
       <Section title="7. Accessibility to Other Users">
         <Clause n="7.1">
           <strong>Course schedules are restricted.</strong> Your course schedule is accessible only
-          to you and to those users whose connection requests you have accepted. This restriction is
-          enforced at the database level by access control policies and not solely within the
-          application interface.
+          to you and to those users whose connection requests you have accepted, subject to clause
+          7.5. This restriction is enforced at the database level by access control policies and not
+          solely within the application interface.
         </Clause>
         <Clause n="7.2">
           <strong>Profile information is accessible to authenticated users.</strong> Your username,
@@ -196,6 +218,21 @@ function PrivacyEn() {
           <strong>Withdrawal of access.</strong> Removing a connection terminates that user&rsquo;s
           access to your course schedule immediately and without further action on your part.
         </Clause>
+        <Clause n="7.5">
+          <strong>Groups.</strong> The members of a group may see its other members, events, tasks,
+          polls, links and recent activity. By default they may also see the times at which you are
+          busy, without the reason. You may change this for each group, so as to hide your
+          availability entirely or to include the names of your courses.
+        </Clause>
+        <Clause n="7.6">
+          <strong>Public groups.</strong> The owner of a group may make it public. The name,
+          description, type and number of members of a public group, and the time of its next event,
+          are then accessible to every authenticated user, any of whom may join it without approval.
+          The identity of its members and the place of its events remain accessible to its members
+          only. Where you join a public group, or a group to which you belong becomes public, your
+          availability is hidden there until you choose to show it, and the names of your courses
+          cannot be shown there.
+        </Clause>
       </Section>
 
       <Section title="8. Service Providers and Transfers Outside Quebec">
@@ -203,7 +240,10 @@ function PrivacyEn() {
           We engage the following service providers, each of which processes personal information on
           our behalf and on our instructions: Supabase (database hosting and authentication), Vercel
           (application hosting and delivery), and Google (identity provision and, where clause 4.2
-          applies, text extraction).
+          applies, text extraction). Where you turn on notifications, their encrypted contents are
+          delivered through the push service of your browser or device maker (Apple, Google, Mozilla
+          or Microsoft). Where a notification is sent by email, your email address and its contents
+          are processed by Resend (email delivery).
         </Clause>
         <Clause n="8.2">
           These service providers may store or process personal information outside the Province of
@@ -235,8 +275,9 @@ function PrivacyEn() {
         <Clause n="9.4">
           Upon destruction of your account, your profile, course schedule, connection records and
           authentication record are deleted, together with all records referencing them by way of
-          cascading deletion. Destruction is irreversible and we are unable to restore deleted
-          information.
+          cascading deletion, save for the records described in clause 5.4 and reports concerning
+          groups, from which your account identifier is removed. Destruction is irreversible and we
+          are unable to restore deleted information.
         </Clause>
       </Section>
 
@@ -308,13 +349,15 @@ function PrivacyEn() {
       <Section title="12. Technologies Stored on Your Device">
         <Clause n="12.1">
           The Service stores information in the local storage facilities of your browser or device
-          for the purposes of maintaining your authenticated session and of avoiding duplicate
-          counting of the usage events described in clause 5. These technologies are strictly
-          necessary to the operation of the Service.
+          for the purposes of maintaining your authenticated session, of avoiding duplicate counting
+          of the usage events described in clause 5, and of restoring your last display choices, such
+          as the view of your schedule, the friends you last compared with and the prompts you
+          dismissed. The first two are strictly necessary to the operation of the Service. The third
+          remains on your device and is not transmitted to the Operator.
         </Clause>
         <Clause n="12.2">
-          The Service does not employ cookies or equivalent technologies for advertising, profiling
-          or cross-site tracking purposes.
+          The Service does not employ cookies or equivalent technologies for targeted advertising,
+          profiling or cross-site tracking purposes.
         </Clause>
       </Section>
 
@@ -461,8 +504,25 @@ function PrivacyFr() {
         <Clause n="3.7">
           Nous ne recueillons pas de données de géolocalisation, de listes de contacts,
           d&rsquo;identifiants d&rsquo;appareil, d&rsquo;identifiants publicitaires, ni de
-          renseignements biométriques. Le Service ne contient aucune publicité ni aucune technologie
-          publicitaire ou de suivi de tiers.
+          renseignements biométriques. Le Service peut afficher des annonces commanditées,
+          identifiées comme telles, d&rsquo;entreprises locales qui paient pour y figurer. Elles sont
+          choisies selon l&rsquo;établissement d&rsquo;enseignement indiqué dans votre profil ou dans
+          ceux de votre groupe. Le Service ne contient aucune technologie publicitaire ou de suivi de
+          tiers.
+        </Clause>
+        <Clause n="3.8">
+          <strong>Dates de session et envoi des notifications.</strong> Les dates de session ou de
+          congé que vous saisissez. Lorsque vous activez les notifications sur un appareil,
+          l&rsquo;adresse d&rsquo;envoi et les clés de chiffrement émises par le navigateur de cet
+          appareil, conservées jusqu&rsquo;à ce que vous les désactiviez, que vous vous déconnectiez
+          sur cet appareil ou que l&rsquo;adresse cesse de fonctionner.
+        </Clause>
+        <Clause n="3.9">
+          <strong>Renseignements relatifs aux groupes.</strong> Les groupes (« spaces ») que vous
+          créez ou auxquels vous vous joignez, votre rôle dans chacun, la part de vos disponibilités
+          que vous y affichez, ainsi que les événements, réponses, tâches, sondages, votes, liens et
+          descriptions que vous y ajoutez. Lorsque vous signalez un groupe : le groupe visé, son
+          propriétaire, votre identifiant de compte et le motif que vous indiquez, le cas échéant.
         </Clause>
       </Section>
 
@@ -514,6 +574,13 @@ function PrivacyFr() {
           Ces registres ne sont accessibles à aucun utilisateur du Service et ne sont communiqués à
           aucun tiers.
         </Clause>
+        <Clause n="5.4">
+          <strong>Annonces commanditées.</strong> Lorsqu&rsquo;une annonce commanditée s&rsquo;affiche
+          à votre écran et lorsque vous l&rsquo;ouvrez, le Service enregistre l&rsquo;annonce visée,
+          votre identifiant de compte, le type d&rsquo;événement et un horodatage. Un affichage est
+          enregistré au plus une fois par jour pour chaque annonce. L&rsquo;entreprise visée ne reçoit
+          que des totaux mensuels et n&rsquo;est pas informée de votre identité.
+        </Clause>
       </Section>
 
       <Section title="6. Fins de la collecte et de l'utilisation">
@@ -527,6 +594,7 @@ function PrivacyFr() {
           </li>
           <li>faire respecter les limites d&rsquo;utilisation et protéger l&rsquo;intégrité et la sécurité du Service;</li>
           <li>mesurer l&rsquo;utilisation agrégée, tel que décrit à la clause 5;</li>
+          <li>compter l&rsquo;affichage et l&rsquo;ouverture des annonces commanditées, tel que décrit à la clause 5.4;</li>
           <li>répondre à vos demandes de renseignements et à vos demandes; et</li>
           <li>nous conformer aux obligations légales applicables.</li>
         </List>
@@ -545,9 +613,9 @@ function PrivacyFr() {
         <Clause n="7.1">
           <strong>Les horaires de cours sont restreints.</strong> Votre horaire de cours
           n&rsquo;est accessible qu&rsquo;à vous-même et aux utilisateurs dont vous avez accepté les
-          demandes de mise en relation. Cette restriction est appliquée au niveau de la base de
-          données au moyen de politiques de contrôle d&rsquo;accès, et non uniquement dans
-          l&rsquo;interface de l&rsquo;application.
+          demandes de mise en relation, sous réserve de la clause 7.5. Cette restriction est
+          appliquée au niveau de la base de données au moyen de politiques de contrôle
+          d&rsquo;accès, et non uniquement dans l&rsquo;interface de l&rsquo;application.
         </Clause>
         <Clause n="7.2">
           <strong>Les renseignements de profil sont accessibles aux utilisateurs authentifiés.</strong>{' '}
@@ -569,6 +637,23 @@ function PrivacyFr() {
           immédiatement à l&rsquo;accès de cet utilisateur à votre horaire de cours, sans autre
           intervention de votre part.
         </Clause>
+        <Clause n="7.5">
+          <strong>Groupes.</strong> Les membres d&rsquo;un groupe peuvent voir ses autres membres, ses
+          événements, ses tâches, ses sondages, ses liens et son activité récente. Par défaut, ils
+          peuvent aussi voir les moments où vous êtes occupé, sans le motif. Vous pouvez modifier ce
+          réglage pour chaque groupe, afin de masquer entièrement vos disponibilités ou d&rsquo;y
+          inclure le nom de vos cours.
+        </Clause>
+        <Clause n="7.6">
+          <strong>Groupes publics.</strong> Le propriétaire d&rsquo;un groupe peut le rendre public.
+          Le nom, la description, le type et le nombre de membres d&rsquo;un groupe public, ainsi que
+          l&rsquo;heure de son prochain événement, sont alors accessibles à tout utilisateur
+          authentifié, et chacun peut s&rsquo;y joindre sans approbation. L&rsquo;identité de ses
+          membres et le lieu de ses événements ne demeurent accessibles qu&rsquo;à ses membres.
+          Lorsque vous vous joignez à un groupe public, ou lorsqu&rsquo;un groupe dont vous faites
+          partie devient public, vos disponibilités y sont masquées jusqu&rsquo;à ce que vous
+          choisissiez de les afficher, et le nom de vos cours ne peut pas y être affiché.
+        </Clause>
       </Section>
 
       <Section title="8. Prestataires de services et transferts hors Québec">
@@ -577,7 +662,10 @@ function PrivacyFr() {
           personnels pour notre compte et selon nos instructions : Supabase (hébergement de la base de
           données et authentification), Vercel (hébergement et diffusion de l&rsquo;application), et
           Google (fourniture d&rsquo;identité et, lorsque la clause 4.2 s&rsquo;applique, extraction de
-          texte).
+          texte). Lorsque vous activez les notifications, leur contenu chiffré est acheminé par le
+          service de notifications du fabricant de votre navigateur ou de votre appareil (Apple,
+          Google, Mozilla ou Microsoft). Lorsqu&rsquo;une notification est envoyée par courriel, votre
+          adresse courriel et son contenu sont traités par Resend (envoi de courriels).
         </Clause>
         <Clause n="8.2">
           Ces prestataires de services peuvent conserver ou traiter des renseignements personnels à
@@ -611,8 +699,10 @@ function PrivacyFr() {
         <Clause n="9.4">
           Dès la destruction de votre compte, votre profil, votre horaire de cours, vos registres de
           Contacts et votre registre d&rsquo;authentification sont supprimés, de même que tous les
-          registres qui y font référence, par suppression en cascade. La destruction est irréversible
-          et nous ne sommes pas en mesure de restaurer les renseignements supprimés.
+          registres qui y font référence, par suppression en cascade, à l&rsquo;exception des
+          registres décrits à la clause 5.4 et des signalements visant des groupes, desquels votre
+          identifiant de compte est retiré. La destruction est irréversible et nous ne sommes pas en
+          mesure de restaurer les renseignements supprimés.
         </Clause>
       </Section>
 
@@ -690,13 +780,17 @@ function PrivacyFr() {
       <Section title="12. Technologies conservées sur votre appareil">
         <Clause n="12.1">
           Le Service conserve des renseignements dans les espaces de stockage local de votre
-          navigateur ou de votre appareil, aux fins de maintenir votre session authentifiée et
+          navigateur ou de votre appareil, aux fins de maintenir votre session authentifiée,
           d&rsquo;éviter le comptage en double des événements d&rsquo;utilisation décrits à la clause
-          5. Ces technologies sont strictement nécessaires au fonctionnement du Service.
+          5 et de rétablir vos derniers choix d&rsquo;affichage, comme la vue de votre horaire, les
+          amis avec lesquels vous vous êtes comparé en dernier et les messages que vous avez fermés.
+          Les deux premières fins sont strictement nécessaires au fonctionnement du Service. Les
+          renseignements visés par la troisième demeurent sur votre appareil et ne sont pas transmis
+          à l&rsquo;Exploitant.
         </Clause>
         <Clause n="12.2">
-          Le Service n&rsquo;utilise aucun témoin ni technologie équivalente à des fins publicitaires,
-          de profilage ou de suivi intersite.
+          Le Service n&rsquo;utilise aucun témoin ni technologie équivalente à des fins de publicité
+          ciblée, de profilage ou de suivi intersite.
         </Clause>
       </Section>
 

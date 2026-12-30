@@ -4,7 +4,10 @@ import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { findProfileByUsername, acceptInvite } from './useFriends';
 import Spinner from '@/components/Spinner';
-import Button from '@/components/Button';
+import { CLASS_COLORS, colorForClass } from '@/domain/color';
+import Button, { buttonClassName } from '@/components/Button';
+import Face from '@/components/Face';
+import { PageHeader } from '@/components/Layout';
 import type { Profile } from '@/domain/types';
 
 export default function InvitePage() {
@@ -50,28 +53,39 @@ export default function InvitePage() {
 
   if (status === 'loading') return <Spinner label="Checking that link" />;
 
+  const palette = target ? (CLASS_COLORS[colorForClass(target.username)] ?? CLASS_COLORS.indigo) : null;
+
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-4 p-6 text-center">
-      {status === 'error' && <p className="text-slate-700">{message}</p>}
-
-      {status === 'ready' && target && (
-        <>
-          <p className="text-lg">
-            Connect with <span className="font-bold">@{target.username}</span>?
-          </p>
-          <Button onClick={() => void handleAccept()}>Add friend</Button>
-        </>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+      {status === 'error' || !target || !palette ? (
+        <div className="flex flex-1 flex-col justify-center">
+          <PageHeader title="That didn’t work" subtitle={message} />
+        </div>
+      ) : (
+        <section className={`flex flex-1 flex-col justify-between gap-10 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
+          <Face mood="awake" />
+          <div>
+            <p className="text-lg">{status === 'accepted' ? 'You’re now friends with' : 'Be friends with'}</p>
+            <h1 className="mt-1 break-words text-[3.25rem] font-medium leading-[0.98] tracking-[-0.03em]">@{target.username}</h1>
+            <p className="mt-3 text-lg leading-snug">
+              {status === 'accepted' ? 'Now see when you’re both free.' : 'You’ll see each other’s class schedules, and when you’re both free.'}
+            </p>
+          </div>
+        </section>
       )}
 
+      {status === 'ready' && (
+        <Button onClick={() => void handleAccept()} className="w-full">
+          Add friend
+        </Button>
+      )}
       {status === 'accepted' && target && (
-        <p className="text-lg">You and @{target.username} are now friends.</p>
+        <Link to={`/compare/${target.username}`} className={buttonClassName('primary')}>
+          Who&rsquo;s free?
+        </Link>
       )}
-
-      <Link
-        to="/friends"
-        className="flex min-h-touch items-center justify-center px-4 text-sm text-slate-500 underline"
-      >
-        {profile ? 'Back to friends' : 'Continue'}
+      <Link to="/friends" className={buttonClassName('ghost')}>
+        {profile ? 'Your friends' : 'Continue'}
       </Link>
     </main>
   );

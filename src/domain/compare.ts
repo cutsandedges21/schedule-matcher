@@ -1,28 +1,8 @@
 // src/domain/compare.ts
-import { DAY_START_MINUTE, DAY_END_MINUTE, MIN_FREE_MINUTES } from './constants';
+import { DAY_START_MINUTE, FREE_END_MINUTE, MIN_FREE_MINUTES } from './constants';
 import { gapsWithin } from './intervals';
 import { normalizeClassName } from './text';
 import type { ClassMeeting, Interval } from './types';
-
-export interface SharedClass {
-  name: string;
-  day: number;
-  startMinute: number;
-  endMinute: number;
-  /**
-   * False when the two students' stored copies of this class disagree about
-   * when it runs.
-   *
-   * `isSameClass` matches on overlap rather than on equal times, deliberately:
-   * each schedule is extracted from that student's own screenshot and two
-   * readings of one course often differ by a few minutes. That tolerance is
-   * what makes the feature work, and it is also what lets a genuinely bad
-   * extraction hide — the 1:1 grid draws a shared class once from the viewer's
-   * copy, so the other student's wrong time is never rendered. Surfacing this
-   * flag is the only thing that tells either of them to go and look.
-   */
-  timesMatch: boolean;
-}
 
 function normalizeCode(value: string | null): string {
   return (value ?? '').trim().toLowerCase();
@@ -50,34 +30,9 @@ export function isSameClass(a: ClassMeeting, b: ClassMeeting): boolean {
   return normalizeClassName(a.name) === normalizeClassName(b.name);
 }
 
-export function findSharedClasses(
-  mine: ClassMeeting[],
-  theirs: ClassMeeting[]
-): SharedClass[] {
-  const shared: SharedClass[] = [];
-
-  for (const a of mine) {
-    for (const b of theirs) {
-      if (!isSameClass(a, b)) continue;
-      for (const day of a.days) {
-        if (!b.days.includes(day)) continue;
-        shared.push({
-          name: a.name,
-          day,
-          startMinute: Math.max(a.startMinute, b.startMinute),
-          endMinute: Math.min(a.endMinute, b.endMinute),
-          timesMatch: a.startMinute === b.startMinute && a.endMinute === b.endMinute,
-        });
-      }
-    }
-  }
-
-  return shared.sort((x, y) => x.day - y.day || x.startMinute - y.startMinute);
-}
-
 /**
  * Free windows on one day where nobody in the group has a class. Bounded by
- * the fixed 08:00–18:00 axis rather than the union of the group's active
+ * a fixed 08:00–22:00 window rather than the union of the group's active
  * hours, so "everyone free 08:00–09:30" is reported even when nobody has an
  * early class.
  *
@@ -92,16 +47,7 @@ export function computeGroupFree(schedules: ClassMeeting[][], day: number): Inte
 
   // The same merge-and-invert the dated availability engine uses
   // (src/domain/intervals.ts), on minutes of the day instead of instants.
-  return gapsWithin(busy, { start: DAY_START_MINUTE, end: DAY_END_MINUTE }, MIN_FREE_MINUTES);
-}
-
-/** The two-person case, unchanged in behaviour: a group of exactly two. */
-export function computeMutualFree(
-  mine: ClassMeeting[],
-  theirs: ClassMeeting[],
-  day: number
-): Interval[] {
-  return computeGroupFree([mine, theirs], day);
+  return gapsWithin(busy, { start: DAY_START_MINUTE, end: FREE_END_MINUTE }, MIN_FREE_MINUTES);
 }
 
 export interface GroupMember {
@@ -129,15 +75,18 @@ export interface GroupSharedClass {
   /**
    * The class's own time, taken from the cluster's anchor. Members are scanned
    * in the order given and the caller passes the viewer first, so this is the
-   * viewer's own copy whenever they are in the cluster — which is the same
-   * value the 1:1 compare view shows, so the two screens agree.
+   * viewer's own copy whenever they are in the cluster.
    */
   classStartMinute: number;
   classEndMinute: number;
   /**
    * False when the members' stored copies disagree about when this class runs.
-   * See the note on SharedClass.timesMatch — the same tolerance applies here,
-   * and the same silent failure follows from not surfacing it.
+   *
+   * `isSameClass` matches on overlap rather than on equal times, deliberately:
+   * two readings of one course often differ by a few minutes, and that
+   * tolerance is what makes the feature work. It is also what lets a genuinely
+   * bad reading hide, and this flag is the only thing that tells the students
+   * to go and look.
    */
   timesMatch: boolean;
   /** Ids of the members who share it, in the order they were passed in. */

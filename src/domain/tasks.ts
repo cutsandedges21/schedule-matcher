@@ -5,11 +5,10 @@
 // database.
 import type { SpaceRole } from './spaces';
 import { isWebUrl } from './events';
-import { DAY_MS } from './zonedTime';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'normal' | 'high' | 'urgent';
-export type TaskView = 'all' | 'mine' | 'upcoming' | 'overdue' | 'completed';
+export type TaskView = 'all' | 'mine' | 'overdue' | 'completed';
 
 export interface SpaceTask {
   id: string;
@@ -34,28 +33,12 @@ export interface SpaceTask {
 
 export const TASK_TITLE_MAX = 200;
 export const TASK_DESCRIPTION_MAX = 4000;
-/** "Upcoming" reaches this far ahead. */
-export const UPCOMING_DAYS = 7;
-
-export const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: 'To do',
-  in_progress: 'In progress',
-  done: 'Done',
-};
 
 export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: 'Low',
   normal: 'Normal',
   high: 'High',
   urgent: 'Urgent',
-};
-
-export const VIEW_LABELS: Record<TaskView, string> = {
-  all: 'All',
-  mine: 'Mine',
-  upcoming: 'Upcoming',
-  overdue: 'Overdue',
-  completed: 'Done',
 };
 
 const PRIORITY_RANK: Record<TaskPriority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
@@ -83,10 +66,6 @@ export function filterTasks<T extends SpaceTask>(tasks: readonly T[], view: Task
       return tasks.filter((t) => t.status !== 'done' && isAssignedTo(t, userId));
     case 'overdue':
       return tasks.filter((t) => isOverdue(t, nowMs));
-    case 'upcoming':
-      return tasks.filter(
-        (t) => t.status !== 'done' && t.dueAt !== null && t.dueAt >= nowMs && t.dueAt <= nowMs + UPCOMING_DAYS * DAY_MS
-      );
   }
 }
 

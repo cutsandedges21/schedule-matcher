@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { buttonClassName } from '../../components/Button';
+import Icon from '../../components/Icon';
 
 /**
  * The operator, the address students can reach them at, and the governing law.
@@ -38,22 +39,22 @@ export const CONTACT_EMAIL = 'schedulematcher.info@gmail.com';
 export const JURISDICTION = 'the Province of Quebec and the federal laws of Canada applicable therein';
 export const JURISDICTION_FR = "la province de Québec et les lois fédérales du Canada qui s'y appliquent";
 
-export const LAST_UPDATED_EN = 'August 19, 2026';
-export const LAST_UPDATED_FR = '19 août 2026';
+export const LAST_UPDATED_EN = 'December 29, 2026';
+export const LAST_UPDATED_FR = '29 décembre 2026';
 
 export type Lang = 'en' | 'fr';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-base font-bold text-slate-900">{title}</h2>
+      <h2 className="mt-2 text-heading font-medium">{title}</h2>
       {children}
     </section>
   );
 }
 
 export function P({ children }: { children: ReactNode }) {
-  return <p className="text-sm leading-relaxed text-slate-700">{children}</p>;
+  return <p className="text-base leading-relaxed text-body">{children}</p>;
 }
 
 /**
@@ -68,8 +69,8 @@ export function P({ children }: { children: ReactNode }) {
  */
 export function Clause({ n, children }: { n: string; children: ReactNode }) {
   return (
-    <p className="grid grid-cols-[2.5rem_1fr] text-sm leading-relaxed text-slate-700">
-      <span className="font-semibold tabular-nums text-slate-500">{n}</span>
+    <p className="grid grid-cols-[2.75rem_1fr] text-base leading-relaxed text-body">
+      <span className="tabular-nums text-faint">{n}</span>
       <span>{children}</span>
     </p>
   );
@@ -77,7 +78,7 @@ export function Clause({ n, children }: { n: string; children: ReactNode }) {
 
 export function List({ children }: { children: ReactNode }) {
   return (
-    <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-slate-700">
+    <ul className="flex list-disc flex-col gap-2 pl-5 text-base leading-relaxed text-body">
       {children}
     </ul>
   );
@@ -109,30 +110,36 @@ export default function LegalLayout({ titleEn, titleFr, children }: Props) {
   const isFr = lang === 'fr';
 
   return (
-    <main lang={lang} className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 p-6 pb-24">
-      <header className="flex flex-col gap-1">
+    <main lang={lang} className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-5 pb-24 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
-          <Link to="/settings" className="text-sm font-medium text-slate-500">
-            {isFr ? '← Retour' : '← Back'}
+          <Link
+            to="/settings"
+            aria-label={isFr ? 'Retour' : 'Back'}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink active:bg-raised"
+          >
+            <Icon name="arrow-left" className="h-5 w-5" />
           </Link>
           <button
             type="button"
             onClick={() => setLang(isFr ? 'en' : 'fr')}
-            className={buttonClassName('secondary', 'shrink-0 text-xs', 'sm')}
+            className={buttonClassName('secondary', 'shrink-0', 'sm')}
           >
             {isFr ? 'English' : 'Français'}
           </button>
         </div>
-        <h1 className="mt-2 text-2xl font-bold">{isFr ? titleFr : titleEn}</h1>
-        <p className="text-xs text-slate-500">
-          {isFr ? `Dernière mise à jour le ${LAST_UPDATED_FR}` : `Last updated ${LAST_UPDATED_EN}`}
-        </p>
+        <div>
+          <h1 className="text-title font-medium">{isFr ? titleFr : titleEn}</h1>
+          <p className="mt-2 text-base text-muted">
+            {isFr ? `Dernière mise à jour le ${LAST_UPDATED_FR}` : `Last updated ${LAST_UPDATED_EN}`}
+          </p>
+        </div>
       </header>
 
       <div className="flex flex-col gap-6">{children(lang)}</div>
 
-      <footer className="mt-2 border-t border-slate-200 pt-4">
-        <p className="text-xs text-slate-500">
+      <footer className="mt-2 border-t border-line pt-4">
+        <p className="text-sm text-muted">
           {isFr ? (
             <>
               Des questions? Communiquez avec {OPERATOR_NAME} à {CONTACT_EMAIL}.

@@ -6,24 +6,16 @@ import {
   canRemoveMember,
   compareMembers,
   ROLE_LABELS,
-  SHARE_LEVELS,
-  type SpaceRole,
 } from '@/domain/spaces';
 import type { SpaceMember } from '@/domain/spaceMappers';
 import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
-import { Badge, Section } from '@/components/Layout';
+import Icon from '@/components/Icon';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useSpace } from './SpaceLayout';
 import InvitePanel from './InvitePanel';
 import { removeMember, setMemberRole, transferOwnership } from './api';
-
-const ROLE_TONES: Record<SpaceRole, 'violet' | 'sky' | 'slate'> = {
-  owner: 'violet',
-  admin: 'sky',
-  member: 'slate',
-};
 
 export default function SpaceMembersPage() {
   const { space, members, me, reload } = useSpace();
@@ -60,7 +52,7 @@ export default function SpaceMembersPage() {
       },
       remove: {
         title: `Remove ${name} from ${space.name}?`,
-        body: 'They lose access to everything in this space. They can come back only with a new invitation.',
+        body: 'They lose access to everything in this space. They can come back only if an admin invites them.',
         confirmLabel: 'Remove',
         destructive: true,
       },
@@ -89,38 +81,41 @@ export default function SpaceMembersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {canInSpace(ctx, 'invite') && (
-        <InvitePanel space={space} canManageInvites={canInSpace(ctx, 'manage_invites')} viewerId={me.userId} />
-      )}
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+      <ul className="flex flex-col gap-2">
+        {sorted.map((member) => {
+          const isMe = member.userId === me.userId;
+          const canRemove = canRemoveMember({ id: me.userId, role: me.role }, { id: member.userId, role: member.role });
+          const canChangeRole = canInSpace(ctx, 'change_roles') && !isMe;
+          const manageable = (canChangeRole || canRemove) && member.role !== 'owner';
+          const facts = [
+            member.role !== 'member' && ROLE_LABELS[member.role],
+            member.shareLevel === 'hidden' && 'not sharing a schedule',
+          ].filter(Boolean);
 
-      <Section title={`Members (${members.length})`}>
-        <ul className="flex flex-col gap-2">
-          {sorted.map((member) => {
-            const isMe = member.userId === me.userId;
-            const share = SHARE_LEVELS.find((level) => level.id === member.shareLevel);
-            const canRemove = canRemoveMember({ id: me.userId, role: me.role }, { id: member.userId, role: member.role });
-            const canChangeRole = canInSpace(ctx, 'change_roles') && !isMe;
+          const row = (
+            <>
+              <Avatar username={member.profile.username} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium">{isMe ? 'You' : `@${member.profile.username}`}</span>
+                {(facts.length > 0 || member.profile.displayName) && (
+                  <span className="block truncate text-sm text-muted">
+                    {[!isMe && member.profile.displayName, ...facts].filter(Boolean).join(', ')}
+                  </span>
+                )}
+              </span>
+            </>
+          );
 
-            return (
-              <li key={member.userId} className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="flex items-center gap-3">
-                  <Avatar username={member.profile.username} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">
-                      @{member.profile.username}
-                      {isMe && <span className="font-normal text-slate-500"> (you)</span>}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">
-                      {member.profile.displayName ? `${member.profile.displayName} · ` : ''}
-                      Shares {share?.label.toLowerCase() ?? 'free/busy only'}
-                    </p>
-                  </div>
-                  <Badge tone={ROLE_TONES[member.role]}>{ROLE_LABELS[member.role]}</Badge>
-                </div>
-
-                {(canChangeRole || canRemove) && member.role !== 'owner' && (
-                  <div className="mt-2 flex flex-wrap gap-2 pl-12">
+          return (
+            <li key={member.userId} className="rounded-xl bg-surface">
+              {manageable ? (
+                <details className="group">
+                  <summary className="flex min-h-[64px] items-center gap-3 px-4 py-3">
+                    {row}
+                    <Icon name="chevron-down" className="h-5 w-5 shrink-0 text-faint transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="flex flex-wrap gap-2 px-4 pb-4">
                     {canChangeRole && member.role === 'member' && (
                       <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act(member, 'promote')}>
                         Make admin
@@ -128,32 +123,32 @@ export default function SpaceMembersPage() {
                     )}
                     {canChangeRole && member.role === 'admin' && (
                       <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act(member, 'demote')}>
-                        Make member
+                        Remove as admin
                       </Button>
                     )}
                     {canInSpace(ctx, 'transfer_ownership') && (
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(member, 'transfer')}>
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act(member, 'transfer')}>
                         Make owner
                       </Button>
                     )}
                     {canRemove && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-rose-700"
-                        disabled={busy}
-                        onClick={() => void act(member, 'remove')}
-                      >
+                      <Button size="sm" variant="ghost" className="text-coral" disabled={busy} onClick={() => void act(member, 'remove')}>
                         Remove
                       </Button>
                     )}
                   </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </Section>
+                </details>
+              ) : (
+                <div className="flex min-h-[64px] items-center gap-3 px-4 py-3">{row}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {canInSpace(ctx, 'invite') && (
+        <InvitePanel space={space} canManageInvites={canInSpace(ctx, 'manage_invites')} viewerId={me.userId} />
+      )}
     </div>
   );
 }

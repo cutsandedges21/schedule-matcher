@@ -1,106 +1,117 @@
 // src/features/calendar/CalendarPage.tsx
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useSchedule } from '@/features/schedule/useSchedule';
+import { listMyClassDays } from '@/features/school/api';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { responseOf } from '@/domain/events';
-import {
-  addDays,
-  browserTimeZone,
-  eachDateKey,
-  isoWeekday,
-  startOfWeek,
-  todayIn,
-  zonedToEpoch,
-} from '@/domain/zonedTime';
-import { buttonClassName } from '@/components/Button';
-import { CheckboxField } from '@/components/Field';
-import { Notice, PageHeader } from '@/components/Layout';
+import { useNow } from '@/lib/useNow';
+import { CLASS_COLORS } from '@/domain/color';
+import { classItems } from '@/domain/today';
+import { addMonths, monthDays, monthLabel, monthOf } from '@/domain/month';
+import { browserTimeZone, epochToZoned, formatDateKey, isoWeekday, todayIn, zonedToEpoch } from '@/domain/zonedTime';
+import { Notice, PageHeader, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
-import WeekNav from '@/components/WeekNav';
 import { listMyEvents } from '@/features/events/api';
 import AgendaList, { type AgendaItem } from './AgendaList';
-import { eventItems } from './agenda';
+import { eventItems, planMarks } from './agenda';
+import MonthGrid, { MonthArrows } from './MonthGrid';
 
 /**
- * Every event in every space the student is in, on their own clock, with
- * their classes alongside if they want them — the one place to see whether
- * Thursday is actually free.
+ * Every plan in every space the student is in, on their own clock, over the
+ * days they have class and the days they do not. The list under the month is
+ * what is coming; tapping a day narrows it to that day, classes included.
  */
 export default function CalendarPage() {
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
   const zone = browserTimeZone();
-  const now = Date.now();
+  const now = useNow();
   const today = todayIn(zone, now);
-  const thisWeek = startOfWeek(today);
-  const [weekStart, setWeekStart] = useState(thisWeek);
-  const [onlyMine, setOnlyMine] = useState(false);
-  const [showClasses, setShowClasses] = useState(true);
+  const [month, setMonth] = useState(() => monthOf(today));
+  const [picked, setPicked] = useState<string | null>(null);
 
-  const from = zonedToEpoch(weekStart, 0, zone);
-  const to = zonedToEpoch(addDays(weekStart, 7), 0, zone);
+  const days = monthDays(month);
+  const from = zonedToEpoch(month, 0, zone);
+  const to = zonedToEpoch(addMonths(month, 1), 0, zone);
   const events = useAsyncData(
     () => listMyEvents(new Date(from).toISOString(), new Date(to).toISOString()),
-    [weekStart],
+    [month],
     'Could not load your calendar.'
   );
   const schedule = useSchedule(userId);
+  // Quietly absent on failure: every weekday then reads as an ordinary one.
+  const classDays = useAsyncData(() => listMyClassDays(days[0], days[days.length - 1]), [month], '');
+  const exceptions = new Map((classDays.data ?? []).map((d) => [d.date, d]));
 
-  const visibleEvents = (events.data ?? []).filter((event) => {
-    if (!onlyMine) return true;
-    const response = responseOf(event, userId);
-    return response !== null && response !== 'declined';
-  });
+  const plans = eventItems(events.data ?? [], from, to, userId, { showSpace: true });
+  const marks = planMarks(plans, zone);
+  for (const date of days) {
+    const mark = marks.get(date) ?? {};
+    const exception = exceptions.get(date) ?? null;
+    // A Saturday in the middle of a term is not a day off, it is a Saturday.
+    if (exception?.weekday === null && isoWeekday(date) <= 5) {
+      mark.off = true;
+      mark.spoken ??= exception.reason;
+    } else if (classItems(schedule.classes, isoWeekday(date), exception).length > 0) {
+      mark.classes = true;
+      mark.spoken ??= 'classes';
+    }
+    marks.set(date, mark);
+  }
 
-  const classItems: AgendaItem[] = showClasses
-    ? eachDateKey(weekStart, addDays(weekStart, 6)).flatMap((date) =>
-        schedule.classes
-          .filter((c) => c.days.includes(isoWeekday(date)))
-          .map((c) => ({
-            key: `class-${c.id}-${date}`,
-            start: zonedToEpoch(date, c.startMinute, zone),
-            end: zonedToEpoch(date, c.endMinute, zone),
-            title: c.name,
-            detail: c.room ? `Class · ${c.room}` : 'Class',
-            tone: 'class' as const,
-          }))
-      )
-    : [];
+  const classesOn = (date: string): AgendaItem[] =>
+    classItems(schedule.classes, isoWeekday(date), exceptions.get(date) ?? null).map((c) => ({
+      key: c.key,
+      start: zonedToEpoch(date, c.startMinute, zone),
+      end: zonedToEpoch(date, c.endMinute, zone),
+      title: c.title,
+      detail: c.where,
+      tone: 'class',
+      color: (CLASS_COLORS[c.color ?? ''] ?? CLASS_COLORS.indigo).block,
+    }));
 
-  const items = [...eventItems(visibleEvents, from, to, userId, { showSpace: true }), ...classItems];
+  const items = picked
+    ? [...plans.filter((p) => epochToZoned(p.start, zone).date === picked), ...classesOn(picked)]
+    : plans.filter((p) => p.end > now);
+  const off = picked ? exceptions.get(picked) : undefined;
 
   return (
-    <main className="flex flex-col gap-4 px-4 pb-6 pt-4">
+    <main className="flex flex-col gap-5 px-4 pt-2">
       <PageHeader
-        title="Calendar"
-        subtitle="Events from all your spaces"
+        title={monthLabel(month, today)}
         actions={
-          <Link to="/spaces" className={buttonClassName('secondary', undefined, 'sm')}>
-            Spaces
-          </Link>
+          <MonthArrows
+            month={month}
+            onChange={(next) => {
+              setMonth(next);
+              setPicked(null);
+            }}
+          />
         }
       />
 
-      <WeekNav weekStart={weekStart} currentWeekStart={thisWeek} onChange={setWeekStart} />
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+        <MonthGrid month={month} today={today} marks={marks} picked={picked} onPick={setPicked} />
 
-      <div className="flex flex-wrap gap-x-4">
-        <CheckboxField label="Only events I'm going to" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
-        <CheckboxField label="Show my classes" checked={showClasses} onChange={(e) => setShowClasses(e.target.checked)} />
+        <div>
+          {events.error && <Notice tone="warning" className="mb-3">{events.error}</Notice>}
+          {events.loading && !events.data ? (
+            <Spinner inline label="Loading your calendar" />
+          ) : (
+            <Section title={picked ? formatDateKey(picked, 'long') : 'Coming up'}>
+              {off?.weekday === null && <p className="mb-2 rounded-xl bg-free-dim px-4 py-3 text-base text-free">{off.reason}. No classes.</p>}
+              {(items.length > 0 || !off) && (
+                <AgendaList
+                  items={items}
+                  timeZone={zone}
+                  dated={!picked}
+                  emptyText={picked ? 'Nothing on. You’re free.' : 'No plans this month. Find a time with your friends.'}
+                />
+              )}
+            </Section>
+          )}
+        </div>
       </div>
-
-      {events.error && <Notice tone="warning">{events.error}</Notice>}
-      {events.loading && !events.data ? (
-        <Spinner inline label="Loading your calendar" />
-      ) : (
-        <AgendaList
-          items={items}
-          timeZone={zone}
-          today={today}
-          emptyText="Nothing this week. Plan something from one of your spaces."
-        />
-      )}
     </main>
   );
 }

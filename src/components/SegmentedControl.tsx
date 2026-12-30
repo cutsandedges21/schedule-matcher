@@ -18,7 +18,7 @@ export default function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto rounded-full bg-raised p-1 [scrollbar-width:none]">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -27,13 +27,13 @@ export default function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`flex min-h-touch shrink-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors ${
-              active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            className={`flex min-h-touch shrink-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors ${
+              active ? 'bg-ink text-night' : 'text-muted'
             }`}
           >
             {option.label}
             {option.count !== undefined && option.count > 0 && (
-              <span className={`rounded-full px-1.5 text-xs ${active ? 'bg-slate-100' : 'bg-slate-200'}`}>{option.count}</span>
+              <span className={`rounded-full px-1.5 text-xs ${active ? 'bg-night text-ink' : 'bg-high text-ink'}`}>{option.count}</span>
             )}
           </button>
         );

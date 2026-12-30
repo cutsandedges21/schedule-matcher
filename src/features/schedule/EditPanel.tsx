@@ -1,6 +1,7 @@
 // src/features/schedule/EditPanel.tsx
 import ReviewForm from '@/features/upload/ReviewForm';
 import Button from '@/components/Button';
+import { Notice } from '@/components/Layout';
 import type { ExtractedClass } from '@/domain/types';
 
 interface Props {
@@ -23,15 +24,15 @@ interface Props {
 export default function EditPanel({ value, onChange, saving, error, onSave, onCancel }: Props) {
   return (
     <section aria-label="Edit your classes">
-      <h2 className="text-lg font-bold">Edit classes</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="text-heading font-medium">Your classes</h2>
+      <p className="mt-1 text-base text-muted">
         Your changes show on the schedule as you type. Nothing is saved until you press Save changes.
       </p>
 
       {error && (
-        <div className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
+        <Notice tone="error" className="mt-3">
           {error}
-        </div>
+        </Notice>
       )}
 
       <div className="mt-4">

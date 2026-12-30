@@ -14,10 +14,14 @@ import {
   type Poll,
   type PollOption,
 } from '@/domain/polls';
+import { joinNames } from '@/domain/plan';
 import { formatInstantIn } from '@/domain/zonedTime';
-import Button, { buttonClassName } from '@/components/Button';
-import { Badge, Card, Notice, Section } from '@/components/Layout';
+import Avatar from '@/components/Avatar';
+import Button from '@/components/Button';
+import Icon from '@/components/Icon';
+import { Notice, rowClassName } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
+import TwoLines from '@/components/TwoLines';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useSpace } from '@/features/spaces/SpaceLayout';
@@ -58,28 +62,28 @@ export default function PollDetailPage() {
   const manage = canManagePoll(data, me.userId, me.role);
   const labelOf = (id: string) =>
     id === me.userId ? 'You' : `@${members.find((m) => m.userId === id)?.profile.username ?? 'former member'}`;
+  const usernameOf = (id: string) => members.find((m) => m.userId === id)?.profile.username ?? '?';
   const optionLabel = (id: string) => data.options.find((o) => o.id === id)?.label ?? 'an option';
-  const maxVotes = Math.max(1, ...(res?.options.map((o) => o.votes ?? 0) ?? [1]));
-  const voted = (res?.myVotes.length ?? 0) > 0;
-
-  function toggle(id: string) {
-    setVoteError(null);
+  /** Tapping an option is the vote. Tapping it again takes it back. */
+  function choose(id: string) {
     if (!data) return;
-    setSelection((current) =>
-      data.allowMultiple ? (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]) : [id]
-    );
-  }
-
-  function submitVote(choice: string[]) {
-    if (!data) return;
-    const problem = voteProblem(data, choice);
+    const next = selection.includes(id)
+      ? selection.filter((x) => x !== id)
+      : data.allowMultiple
+        ? [...selection, id]
+        : [id];
+    const problem = voteProblem(data, next);
     if (problem) return setVoteError(problem);
+
+    const before = selection;
     void run(async () => {
+      setVoteError(null);
+      setSelection(next);
       try {
-        await castVote(data.id, choice);
+        await castVote(data.id, next);
         await results.reload();
-        toast(choice.length === 0 ? 'Vote taken back.' : voted ? 'Vote changed.' : 'Vote counted.');
       } catch (caught) {
+        setSelection(before);
         setVoteError(messageOf(caught, 'Could not record your vote.'));
       }
     });
@@ -131,138 +135,129 @@ export default function PollDetailPage() {
   }
 
   const canSchedule = manage && data.kind === 'schedule' && !data.eventId;
+  const voters = res?.voterCount ?? 0;
+  const voted = (res?.myVotes.length ?? 0) > 0;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {data.kind === 'schedule' && <Badge tone="violet">Scheduling</Badge>}
-          {open ? <Badge tone="emerald">Open</Badge> : <Badge>Closed</Badge>}
-          {data.anonymous && <Badge tone="sky">Anonymous</Badge>}
-        </div>
-        <h2 className="mt-1 text-xl font-bold">{data.question}</h2>
-        {data.description && <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{data.description}</p>}
-        <p className="mt-1 text-xs text-slate-500">
-          {res ? participationLabel(res.voterCount, members.length) : ''}
-          {open && data.deadline !== null && ` · closes ${formatInstantIn(data.deadline, space.timezone)}`}
-          {data.allowMultiple ? ' · pick as many as work' : ' · pick one'}
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <header>
+        <h1 className="break-words text-title font-medium">{data.question}</h1>
+        {data.description && <p className="mt-2 whitespace-pre-line text-base">{data.description}</p>}
+        <p className="mt-2 text-base text-muted">
+          {open ? (data.allowMultiple ? 'Pick all that work.' : 'Pick one.') : 'Closed.'}
+          {data.anonymous && ' Nobody sees who picked what.'}
+          {open && data.deadline !== null && ` Closes ${formatInstantIn(data.deadline, space.timezone)}.`}
         </p>
-      </div>
+      </header>
 
       {data.eventId && (
-        <Notice tone="success">
-          This was scheduled.{' '}
-          <Link to={`/spaces/${space.id}/events/${data.eventId}`} className="font-semibold underline">
-            See the event
-          </Link>
-        </Notice>
+        <Link to={`/spaces/${space.id}/events/${data.eventId}`} className={rowClassName}>
+          <TwoLines title="It’s planned" detail="See the event" />
+          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-faint" />
+        </Link>
       )}
 
       {!open && res?.visible && (
-        <Notice tone={outcome.kind === 'tie' ? 'warning' : 'info'}>
+        <Notice tone={outcome.kind === 'tie' ? 'warning' : 'info'} className="text-base">
           {outcome.kind === 'winner' && (
-            <>
-              <strong>{optionLabel(outcome.optionId)}</strong> won with {outcome.votes} {outcome.votes === 1 ? 'vote' : 'votes'}.
-            </>
+            <span className="text-ink">
+              {optionLabel(outcome.optionId)} won with {outcome.votes} {outcome.votes === 1 ? 'vote' : 'votes'}.
+            </span>
           )}
           {outcome.kind === 'no_votes' && 'Nobody voted.'}
           {outcome.kind === 'tie' && (
             <>
-              Tie between {outcome.optionIds.map(optionLabel).join(' and ')} ({outcome.votes} each). The group can pick one of
-              them below{manage ? '' : ' (the person who asked, or an admin, decides)'}, or{' '}
+              A tie between {joinNames(outcome.optionIds.map(optionLabel))}, {outcome.votes} each.{' '}
               <Link
                 to={`/spaces/${space.id}/polls/new?runoff=${data.id}&keep=${outcome.optionIds.join(',')}`}
-                className="font-semibold underline"
+                className="font-semibold underline underline-offset-4"
               >
-                run a quick runoff vote
+                Run a quick runoff
               </Link>
-              .
             </>
           )}
         </Notice>
       )}
 
-      <Section title={open ? (voted ? 'Your vote' : 'Vote') : 'Results'}>
+      <div>
         <ul className="flex flex-col gap-2">
           {data.options.map((option) => {
             const result = res?.options.find((o) => o.id === option.id);
             const chosen = selection.includes(option.id);
-            const votes = result?.votes;
+            const votes = result?.votes ?? null;
+            const share = votes === null || voters === 0 ? 0 : votes / voters;
             const winner = outcome.kind === 'winner' && outcome.optionId === option.id;
+            const faces = (result?.voters ?? []).slice(0, 4);
+            const body = (
+              <>
+                {/* The bar is the row itself filling up. */}
+                <span
+                  aria-hidden
+                  className={`absolute inset-y-0 left-0 transition-[width] duration-300 ease-out ${winner && !open ? 'bg-mint/40' : 'bg-high'}`}
+                  style={{ width: `${share * 100}%` }}
+                />
+                <span className="relative min-w-0 flex-1 text-lg font-medium leading-tight">{option.label}</span>
+                {faces.length > 0 && (
+                  <span className="relative flex shrink-0 -space-x-2">
+                    {faces.map((id) => (
+                      <span key={id} className="rounded-full ring-2 ring-surface">
+                        <Avatar username={usernameOf(id)} size="sm" />
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {votes !== null && <span className="relative w-5 shrink-0 text-right text-lg tabular-nums">{votes}</span>}
+              </>
+            );
+            const className = `relative flex min-h-[68px] w-full items-center gap-3 overflow-hidden rounded-xl bg-surface px-5 py-3 text-left ${
+              chosen ? 'ring-[3px] ring-inset ring-ink' : ''
+            }`;
             return (
               <li key={option.id}>
-                <Card className={`flex flex-col gap-2 p-3 ${winner ? 'border-emerald-400' : ''}`}>
-                  <label className={`flex min-h-touch items-center gap-3 ${open ? 'cursor-pointer' : ''}`}>
-                    {open && (
-                      <input
-                        type={data.allowMultiple ? 'checkbox' : 'radio'}
-                        name="poll-option"
-                        checked={chosen}
-                        onChange={() => toggle(option.id)}
-                        className="h-5 w-5 shrink-0 accent-slate-900"
-                      />
-                    )}
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{option.label}</span>
-                    {votes !== null && votes !== undefined && (
-                      <span className="text-sm font-semibold text-slate-700">
-                        {votes} {votes === 1 ? 'vote' : 'votes'}
-                      </span>
-                    )}
-                  </label>
-                  {votes !== null && votes !== undefined && (
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${(votes / maxVotes) * 100}%` }} />
-                    </div>
-                  )}
-                  {result?.voters && result.voters.length > 0 && (
-                    <p className="text-xs text-slate-500">{result.voters.map(labelOf).join(', ')}</p>
-                  )}
-                  {canSchedule && option.startsAt !== null && (
-                    <Button size="sm" variant={winner ? 'primary' : 'secondary'} className="self-start" disabled={busy} onClick={() => void schedule(option)}>
-                      Schedule this time
-                    </Button>
-                  )}
-                </Card>
+                {open ? (
+                  <button type="button" aria-pressed={chosen} onClick={() => choose(option.id)} className={className}>
+                    {body}
+                  </button>
+                ) : (
+                  <div className={className}>{body}</div>
+                )}
+                {result?.voters && result.voters.length > 0 && <span className="sr-only">{joinNames(result.voters.map(labelOf))}</span>}
+                {canSchedule && option.startsAt !== null && (
+                  <Button
+                    size="sm"
+                    variant={winner ? 'primary' : 'ghost'}
+                    className="mt-1"
+                    disabled={busy}
+                    onClick={() => void schedule(option)}
+                  >
+                    Plan this one
+                  </Button>
+                )}
               </li>
             );
           })}
         </ul>
 
-        {res && !res.visible && HIDDEN_RESULTS[data.resultsVisibility] && (
-          <p className="mt-2 text-xs text-slate-500">{HIDDEN_RESULTS[data.resultsVisibility]}</p>
-        )}
+        <p className="mt-3 text-sm text-muted">
+          {res ? `${participationLabel(res.voterCount, members.length)}.` : ''}
+          {res && !res.visible && ` ${HIDDEN_RESULTS[data.resultsVisibility]}`}
+          {open && voted && ' Tap your pick again to take it back.'}
+        </p>
         {voteError && <Notice tone="error" className="mt-2">{voteError}</Notice>}
-
-        {open && (
-          <div className="mt-3 flex gap-2">
-            <Button className="flex-1" disabled={busy || selection.length === 0} onClick={() => submitVote(selection)}>
-              {voted ? 'Change vote' : 'Vote'}
-            </Button>
-            {voted && (
-              <Button variant="secondary" disabled={busy} onClick={() => submitVote([])}>
-                Take back
-              </Button>
-            )}
-          </div>
-        )}
-      </Section>
+      </div>
 
       {manage && (
-        <Card className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
           {open && (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => void close()}>
-              Close poll now
+              Close poll
             </Button>
           )}
-          <Button size="sm" variant="ghost" className="text-rose-700" disabled={busy} onClick={() => void remove()}>
-            Delete poll
+          <Button size="sm" variant="ghost" className="text-coral" disabled={busy} onClick={() => void remove()}>
+            Delete
           </Button>
-        </Card>
+        </div>
       )}
-
-      <Link to={`/spaces/${space.id}/polls`} className={buttonClassName('ghost', 'self-start')}>
-        ← All polls
-      </Link>
     </div>
   );
 }

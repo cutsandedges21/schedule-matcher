@@ -1,7 +1,7 @@
 // src/domain/__tests__/compare.test.ts
 import { describe, it, expect } from 'vitest';
-import { findSharedClasses, computeMutualFree, isSameClass } from '../compare';
-import { DAY_START_MINUTE, DAY_END_MINUTE } from '../constants';
+import { computeGroupFree, findGroupSharedClasses, isSameClass } from '../compare';
+import { DAY_START_MINUTE, FREE_END_MINUTE } from '../constants';
 import type { ClassMeeting } from '../types';
 
 function meeting(over: Partial<ClassMeeting> = {}): ClassMeeting {
@@ -80,29 +80,31 @@ describe('isSameClass', () => {
   });
 });
 
-describe('findSharedClasses', () => {
+/** Two students, the first one the viewer. */
+const sharedBy = (mine: ClassMeeting[], theirs: ClassMeeting[]) =>
+  findGroupSharedClasses([
+    { id: 'me', classes: mine },
+    { id: 'them', classes: theirs },
+  ]);
+
+describe('findGroupSharedClasses for two people', () => {
   it('finds a class two students share on the days both attend', () => {
-    const shared = findSharedClasses(
-      [meeting({ days: [1, 3, 5] })],
-      [meeting({ id: 'x', name: 'bio 101', days: [1, 3] })]
-    );
+    const shared = sharedBy([meeting({ days: [1, 3, 5] })], [meeting({ id: 'x', name: 'bio 101', days: [1, 3] })]);
     expect(shared.map((s) => s.day)).toEqual([1, 3]);
     expect(shared[0].name).toBe('BIO 101');
   });
 
   it('returns nothing when there is no overlap', () => {
-    expect(findSharedClasses([meeting()], [meeting({ id: 'x', name: 'MATH 220' })])).toEqual([]);
+    expect(sharedBy([meeting()], [meeting({ id: 'x', name: 'MATH 220' })])).toEqual([]);
   });
 
   it('returns nothing when one schedule is empty', () => {
-    expect(findSharedClasses([meeting()], [])).toEqual([]);
-    expect(findSharedClasses([], [meeting()])).toEqual([]);
+    expect(sharedBy([meeting()], [])).toEqual([]);
+    expect(sharedBy([], [meeting()])).toEqual([]);
   });
-});
 
-describe('findSharedClasses time agreement', () => {
   it('flags copies that disagree about when the class runs', () => {
-    const [entry] = findSharedClasses(
+    const [entry] = sharedBy(
       [meeting({ id: 'a', startMinute: 840, endMinute: 930 })],
       [meeting({ id: 'b', startMinute: 870, endMinute: 960 })]
     );
@@ -110,70 +112,78 @@ describe('findSharedClasses time agreement', () => {
   });
 
   it('does not flag copies that agree', () => {
-    const [entry] = findSharedClasses([meeting({ id: 'a' })], [meeting({ id: 'b' })]);
+    const [entry] = sharedBy([meeting({ id: 'a' })], [meeting({ id: 'b' })]);
     expect(entry.timesMatch).toBe(true);
   });
 });
 
-describe('computeMutualFree', () => {
+/** Free time for exactly two people. */
+const bothFree = (mine: ClassMeeting[], theirs: ClassMeeting[], day: number) => computeGroupFree([mine, theirs], day);
+
+describe('computeGroupFree for two people', () => {
   it('returns the whole window when neither student has a class', () => {
-    expect(computeMutualFree([], [], 1)).toEqual([
-      { start: DAY_START_MINUTE, end: DAY_END_MINUTE },
+    expect(bothFree([], [], 1)).toEqual([
+      { start: DAY_START_MINUTE, end: FREE_END_MINUTE },
     ]);
   });
 
   it('finds the gap between two students classes', () => {
-    const free = computeMutualFree(
+    const free = bothFree(
       [meeting({ startMinute: 480, endMinute: 600 })],
       [meeting({ id: 'x', name: 'MATH 220', startMinute: 720, endMinute: 780 })],
       1
     );
     expect(free).toEqual([
       { start: 600, end: 720 },
-      { start: 780, end: DAY_END_MINUTE },
+      { start: 780, end: FREE_END_MINUTE },
     ]);
   });
 
   it('merges overlapping busy blocks from both students', () => {
-    const free = computeMutualFree(
+    const free = bothFree(
       [meeting({ startMinute: 480, endMinute: 660 })],
       [meeting({ id: 'x', name: 'MATH 220', startMinute: 600, endMinute: 720 })],
       1
     );
-    expect(free).toEqual([{ start: 720, end: DAY_END_MINUTE }]);
+    expect(free).toEqual([{ start: 720, end: FREE_END_MINUTE }]);
   });
 
   it('discards gaps shorter than the 30 minute floor', () => {
-    const free = computeMutualFree(
+    const free = bothFree(
       [meeting({ startMinute: 480, endMinute: 600 })],
-      [meeting({ id: 'x', name: 'MATH 220', startMinute: 620, endMinute: 1080 })],
+      [meeting({ id: 'x', name: 'MATH 220', startMinute: 620, endMinute: FREE_END_MINUTE })],
       1
     );
     expect(free).toEqual([]);
   });
 
   it('keeps a gap exactly at the 30 minute floor', () => {
-    const free = computeMutualFree(
+    const free = bothFree(
       [meeting({ startMinute: 480, endMinute: 600 })],
-      [meeting({ id: 'x', name: 'MATH 220', startMinute: 630, endMinute: 1080 })],
+      [meeting({ id: 'x', name: 'MATH 220', startMinute: 630, endMinute: FREE_END_MINUTE })],
       1
     );
     expect(free).toEqual([{ start: 600, end: 630 }]);
   });
 
   it('reports leading free time before anyone has a class', () => {
-    const free = computeMutualFree([meeting({ startMinute: 600, endMinute: 1080 })], [], 1);
+    const free = bothFree([meeting({ startMinute: 600, endMinute: FREE_END_MINUTE })], [], 1);
     expect(free).toEqual([{ start: DAY_START_MINUTE, end: 600 }]);
   });
 
   it('clips classes that start before or end after the window', () => {
-    const free = computeMutualFree([meeting({ startMinute: 420, endMinute: 540 })], [], 1);
-    expect(free).toEqual([{ start: 540, end: DAY_END_MINUTE }]);
+    const free = bothFree([meeting({ startMinute: 420, endMinute: 540 })], [], 1);
+    expect(free).toEqual([{ start: 540, end: FREE_END_MINUTE }]);
+  });
+
+  it('reports the evening after the last class, not just until 6 PM', () => {
+    const free = bothFree([meeting({ startMinute: 480, endMinute: 1080 })], [], 1);
+    expect(free).toEqual([{ start: 1080, end: 1320 }]);
   });
 
   it('ignores classes on other days', () => {
-    expect(computeMutualFree([meeting({ days: [2] })], [], 1)).toEqual([
-      { start: DAY_START_MINUTE, end: DAY_END_MINUTE },
+    expect(bothFree([meeting({ days: [2] })], [], 1)).toEqual([
+      { start: DAY_START_MINUTE, end: FREE_END_MINUTE },
     ]);
   });
 });

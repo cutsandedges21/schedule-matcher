@@ -1,37 +1,43 @@
 // src/domain/navTabs.ts
 
 /** A subset of components/Icon's names, kept here so domain/ imports nothing from components/. */
-export type NavIcon = 'home' | 'clock' | 'spaces' | 'calendar' | 'tasks' | 'friends' | 'bell' | 'settings';
+export type NavIcon = 'friends' | 'bell' | 'settings';
 
 export interface NavTab {
   to: string;
   label: string;
+}
+
+export interface UtilityLink extends NavTab {
   icon: NavIcon;
 }
 
 /**
- * The bottom tab bar on a phone, and the first five tabs of the desktop
- * header. Five is the most a 320px-wide bar can hold with a label under each
- * icon, so these are the five things a student opens most: what is on, their
- * own week, their groups, the shared calendar, and what they owe someone.
+ * The floating bar on a phone, and the first tabs of the desktop header. Four
+ * words and no icons: at 320px that is what fits at a readable size, and a
+ * word is never a guess. They are what now, my classes, who is free, my groups.
+ *
+ * Calendar and Tasks are one tap into Home instead, because both are lists of
+ * things Home already shows the top of.
  * Never list a tab whose route is not built: it would 404.
  */
 export const NAV_TABS: readonly NavTab[] = [
-  { to: '/', label: 'Home', icon: 'home' },
-  { to: '/schedule', label: 'Schedule', icon: 'clock' },
-  { to: '/spaces', label: 'Spaces', icon: 'spaces' },
-  { to: '/calendar', label: 'Calendar', icon: 'calendar' },
-  { to: '/tasks', label: 'Tasks', icon: 'tasks' },
+  { to: '/', label: 'Home' },
+  { to: '/schedule', label: 'Schedule' },
+  { to: '/compare', label: 'Compare' },
+  { to: '/spaces', label: 'Spaces' },
 ];
 
-/**
- * The desktop header has the room for Friends as a sixth tab — on a phone it
- * lives in the top bar instead, next to notifications and settings.
- */
-export const DESKTOP_NAV_TABS: readonly NavTab[] = [...NAV_TABS, { to: '/friends', label: 'Friends', icon: 'friends' }];
+/** The desktop header has the room for the rest. */
+export const DESKTOP_NAV_TABS: readonly NavTab[] = [
+  ...NAV_TABS,
+  { to: '/calendar', label: 'Calendar' },
+  { to: '/tasks', label: 'Tasks' },
+  { to: '/friends', label: 'Friends' },
+];
 
 /** Icon buttons in the phone top bar (all three) and the desktop header (the last two). */
-export const UTILITY_LINKS: readonly NavTab[] = [
+export const UTILITY_LINKS: readonly UtilityLink[] = [
   { to: '/friends', label: 'Friends', icon: 'friends' },
   { to: '/notifications', label: 'Notifications', icon: 'bell' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
@@ -49,7 +55,7 @@ export const UTILITY_LINKS: readonly NavTab[] = [
  * rather than a bare `startsWith`, which would wrongly match "/settingsx"
  * against "/settings".
  *
- * -1 for a route that is not one of the tabs (compare, a friend's schedule,
+ * -1 for a route that is not one of the tabs (friends, a friend's schedule,
  * upload) — those pages have no tab to highlight.
  */
 export function activeNavIndex(pathname: string, tabs: readonly NavTab[] = NAV_TABS): number {

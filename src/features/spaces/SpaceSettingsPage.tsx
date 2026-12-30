@@ -5,6 +5,7 @@ import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
 import {
   canInSpace,
+  PUBLIC_SHARE_LEVELS,
   SHARE_LEVELS,
   SPACE_DESCRIPTION_MAX,
   SPACE_NAME_MAX,
@@ -15,12 +16,14 @@ import {
 } from '@/domain/spaces';
 import Button from '@/components/Button';
 import { CheckboxField, TextAreaField, TextField } from '@/components/Field';
-import { Card, Notice, Section } from '@/components/Layout';
+import { Notice } from '@/components/Layout';
 import TimeZoneSelect from '@/components/TimeZoneSelect';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import SpaceKindPicker from './SpaceKindPicker';
 import { useSpace } from './SpaceLayout';
+import WhoCanJoin from './WhoCanJoin';
+import { useReportSpace } from './useReportSpace';
 import { deleteSpace, leaveSpace, updateMyMembership, updateSpace } from './api';
 
 export default function SpaceSettingsPage() {
@@ -33,7 +36,9 @@ export default function SpaceSettingsPage() {
   const ctx = { role: me.role, membersCanInvite: space.membersCanInvite };
   const canEdit = canInSpace(ctx, 'edit_settings');
   const isOwner = me.role === 'owner';
+  const isPublic = space.visibility === 'public';
   const alone = members.length === 1;
+  const report = useReportSpace();
 
   const [name, setName] = useState(space.name);
   const [kind, setKind] = useState<SpaceKind>(space.kind);
@@ -97,7 +102,7 @@ export default function SpaceSettingsPage() {
       title: alone ? `Leave and delete ${space.name}?` : `Leave ${space.name}?`,
       body: alone
         ? 'You are the only member, so the space and everything in it will be deleted.'
-        : 'You lose access to its calendar, tasks and polls. You can rejoin only with a new invitation.',
+        : `You lose access to its calendar, tasks and polls. ${isPublic ? 'You can join again any time.' : 'You can rejoin only with a new invitation.'}`,
       confirmLabel: alone ? 'Leave and delete' : 'Leave',
       destructive: true,
     });
@@ -134,110 +139,92 @@ export default function SpaceSettingsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <Section title="Your availability in this space">
-        <Card>
-          <fieldset className="flex flex-col gap-2" disabled={busy}>
-            <legend className="sr-only">What members of this space can see</legend>
-            {SHARE_LEVELS.map((level) => (
-              <label
-                key={level.id}
-                className={`flex min-h-touch cursor-pointer items-start gap-3 rounded-xl border p-3 ${
-                  me.shareLevel === level.id ? 'border-accent bg-accent-soft' : 'border-slate-200'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="share-level"
-                  className="mt-1 h-4 w-4 accent-slate-900"
-                  checked={me.shareLevel === level.id}
-                  onChange={() => chooseShareLevel(level.id)}
-                />
-                <span>
-                  <span className="block text-sm font-semibold">{level.label}</span>
-                  <span className="block text-xs text-slate-600">{level.description}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <p className="mt-3 text-xs text-slate-500">
-            This only affects {space.name}. Other spaces never see your schedule details — at most that
-            you are busy.
-          </p>
-          <CheckboxField
-            className="mt-2 border-t border-slate-200 pt-3"
-            label="Pin to the top of my spaces"
-            checked={me.pinned}
-            onChange={togglePinned}
-            disabled={busy}
-          />
-        </Card>
-      </Section>
+    <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+      <div className="flex flex-col gap-3">
+        <h2 className="text-heading font-medium">What they see of your schedule</h2>
+        <fieldset className="flex flex-col gap-2" disabled={busy}>
+          <legend className="sr-only">What members of this space can see</legend>
+          {(isPublic ? PUBLIC_SHARE_LEVELS : SHARE_LEVELS).map((level) => (
+            <label key={level.id} className="flex cursor-pointer items-center gap-4 rounded-xl bg-surface px-4 py-3.5">
+              <input
+                type="radio"
+                name="share-level"
+                checked={me.shareLevel === level.id}
+                onChange={() => chooseShareLevel(level.id)}
+              />
+              <span>
+                <span className="block text-base font-medium">{level.label}</span>
+                <span className="block text-sm text-muted">{level.description}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-sm text-muted">Only for {space.name}. Your other spaces have their own setting.</p>
+        <CheckboxField label="Pin to the top of my spaces" checked={me.pinned} onChange={togglePinned} disabled={busy} />
+      </div>
 
-      {canEdit ? (
-        <Section title="Space settings">
-          <Card>
-            <form onSubmit={save} className="flex flex-col gap-4" noValidate>
-              <TextField
-                label="Name"
-                value={name}
-                maxLength={SPACE_NAME_MAX}
-                onChange={(event) => setName(event.target.value)}
-                error={errors.name}
-              />
-              <SpaceKindPicker value={kind} onChange={setKind} />
-              <TextAreaField
-                label="Description"
-                value={description}
-                maxLength={SPACE_DESCRIPTION_MAX}
-                onChange={(event) => setDescription(event.target.value)}
-                error={errors.description}
-              />
-              <TimeZoneSelect
-                value={timezone}
-                onChange={setTimezone}
-                hint="Meeting times in this space are shown and searched in this zone."
-                error={errors.timezone}
-              />
-              <CheckboxField
-                label="Let members invite people"
-                description="Otherwise only the owner and admins can send invitations and links."
-                checked={membersCanInvite}
-                onChange={(event) => setMembersCanInvite(event.target.checked)}
-              />
-              {saveError && <Notice tone="error">{saveError}</Notice>}
-              <Button type="submit" disabled={busy || !dirty}>
-                {busy ? 'Saving…' : 'Save changes'}
-              </Button>
-            </form>
-          </Card>
-        </Section>
-      ) : (
-        <Notice>Only the owner and admins can change this space&rsquo;s name and settings.</Notice>
-      )}
+      <div className="flex flex-col gap-8">
+        <WhoCanJoin />
 
-      <Section title="Leave or delete">
-        <Card className="flex flex-col gap-3">
+        {canEdit ? (
+          <form onSubmit={save} className="flex flex-col gap-5" noValidate>
+            <h2 className="text-heading font-medium">This space</h2>
+            <TextField
+              label="Name"
+              value={name}
+              maxLength={SPACE_NAME_MAX}
+              onChange={(event) => setName(event.target.value)}
+              error={errors.name}
+            />
+            <TextAreaField
+              label="Description"
+              hint={isPublic && 'Everyone can read this, so leave out where you meet.'}
+              value={description}
+              maxLength={SPACE_DESCRIPTION_MAX}
+              onChange={(event) => setDescription(event.target.value)}
+              error={errors.description}
+            />
+            <SpaceKindPicker value={kind} onChange={setKind} />
+            <CheckboxField
+              label="Members can invite people"
+              checked={membersCanInvite}
+              onChange={(event) => setMembersCanInvite(event.target.checked)}
+            />
+            <TimeZoneSelect
+              value={timezone}
+              onChange={setTimezone}
+              hint="Meeting times in this space are shown in this zone."
+              error={errors.timezone}
+            />
+            {saveError && <Notice tone="error">{saveError}</Notice>}
+            <Button type="submit" disabled={busy || !dirty}>
+              {busy ? 'Saving…' : 'Save changes'}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-base text-muted">Only the owner and admins can change this space&rsquo;s name and settings.</p>
+        )}
+
+        <div className="flex flex-col gap-2">
           {isOwner && !alone ? (
-            <p className="text-sm text-slate-600">
-              You own this space. To leave, first make another member the owner from the Members tab.
-            </p>
+            <p className="text-sm text-muted">You own this space. To leave it, make someone else the owner in Members first.</p>
           ) : (
-            <Button variant="secondary" className="border-rose-300 text-rose-700" disabled={busy} onClick={() => void leave()}>
+            <Button variant="secondary" className="text-coral" disabled={busy} onClick={() => void leave()}>
               Leave space
             </Button>
           )}
           {isOwner && (
-            <Button
-              className="bg-rose-600 text-white active:bg-rose-700"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
+            <Button variant="ghost" className="text-coral" disabled={busy} onClick={() => void remove()}>
               Delete space
             </Button>
           )}
-        </Card>
-      </Section>
+          {!isOwner && (
+            <Button variant="ghost" disabled={busy} onClick={() => void report(space)}>
+              Report this space
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

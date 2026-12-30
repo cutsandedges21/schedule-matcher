@@ -16,10 +16,13 @@ export interface PositionedBlock {
  * A class outside that window extends the axis outward to the nearest hour
  * rather than being clipped — silently hiding a night class would be data
  * loss the student cannot see.
+ *
+ * The compare grids pass FREE_END_MINUTE as `minEndMinute`, so the evening
+ * windows they shade have somewhere to be drawn.
  */
-export function computeAxis(classes: ClassMeeting[]): AxisRange {
+export function computeAxis(classes: ClassMeeting[], minEndMinute = DAY_END_MINUTE): AxisRange {
   let startMinute = DAY_START_MINUTE;
-  let endMinute = DAY_END_MINUTE;
+  let endMinute = minEndMinute;
 
   for (const c of classes) {
     if (c.startMinute < startMinute) startMinute = Math.floor(c.startMinute / 60) * 60;

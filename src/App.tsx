@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import RequireAuth from '@/features/auth/RequireAuth';
 import AppShell from '@/components/AppShell';
-import SchoolThemeEffect from '@/features/theme/SchoolThemeEffect';
+import ScrollToTop from '@/components/ScrollToTop';
 import Spinner from '@/components/Spinner';
 import { ToastProvider } from '@/components/Toast';
 import { ConfirmProvider } from '@/components/ConfirmDialog';
@@ -26,7 +26,8 @@ const FriendsPage = lazy(() => import('@/features/friends/FriendsPage'));
 const FriendSchedulePage = lazy(() => import('@/features/friends/FriendSchedulePage'));
 const InvitePage = lazy(() => import('@/features/friends/InvitePage'));
 const ComparePage = lazy(() => import('@/features/compare/ComparePage'));
-const GroupComparePage = lazy(() => import('@/features/compare/GroupComparePage'));
+const PlanPage = lazy(() => import('@/features/compare/PlanPage'));
+const IconPage = lazy(() => import('@/features/appIcon/IconPage'));
 const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage'));
 const TermsPage = lazy(() => import('@/features/legal/TermsPage'));
 const SpacesPage = lazy(() => import('@/features/spaces/SpacesPage'));
@@ -55,11 +56,10 @@ const shell = (element: ReactNode) => (
   <RequireAuth><AppShell>{element}</AppShell></RequireAuth>
 );
 
-/** Everything except the legal pages. */
+/** Everything that needs to know who you are. */
 function AppRoutes() {
   return (
     <AuthProvider>
-      <SchoolThemeEffect />
       <NotificationsProvider>
         <ToastProvider>
           <ConfirmProvider>
@@ -101,8 +101,9 @@ function AppRoutes() {
                     bookmarks and home-screen shortcuts still point here. */}
                 <Route path="/profile" element={<Navigate to="/settings" replace />} />
                 <Route path="/u/:username" element={shell(<FriendSchedulePage />)} />
-                <Route path="/compare" element={shell(<GroupComparePage />)} />
+                <Route path="/compare" element={shell(<ComparePage />)} />
                 <Route path="/compare/:username" element={shell(<ComparePage />)} />
+                <Route path="/plan" element={shell(<PlanPage />)} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
@@ -117,13 +118,16 @@ export default function App() {
   // The legal pages are deliberately outside AuthProvider: a privacy policy
   // or a set of terms has to be readable before you have an account, or it
   // isn't much use to anyone. /wifi — the poster landing page — sits in the
-  // same bucket for the same reason, and reads no session state at all.
+  // same bucket for the same reason, and reads no session state at all. So does
+  // /icon, which an iPhone opens in a browser that has never signed in.
   // `/*` covers every other route.
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Suspense fallback={<Spinner />}>
         <Routes>
           <Route path="/wifi" element={<WifiPage />} />
+          <Route path="/icon/:id" element={<IconPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/*" element={<AppRoutes />} />

@@ -2,6 +2,13 @@
 export const DAY_START_MINUTE = 480;
 export const DAY_END_MINUTE = 1080;
 
+/**
+ * How late the compare views look for free time: 22:00. Later than the
+ * schedule grid's own 18:00, because the grid is about classes and this is
+ * about meeting up. Stopping both at 18:00 made every evening look busy.
+ */
+export const FREE_END_MINUTE = 1320;
+
 /** Shortest gap that counts as usable mutual free time. */
 export const MIN_FREE_MINUTES = 30;
 
@@ -11,6 +18,11 @@ export const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export const WEEKDAY_LABELS: Record<number, string> = {
   1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun',
+};
+
+/** For headings and sentences, where "Mon" looks clipped. */
+export const WEEKDAY_NAMES: Record<number, string> = {
+  1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday',
 };
 
 /** Single-letter labels for the mobile day-toggle chips. */

@@ -1,7 +1,7 @@
 // src/domain/__tests__/group.test.ts
 import { describe, it, expect } from 'vitest';
 import { computeGroupFree, findGroupSharedClasses, type GroupMember } from '../compare';
-import { DAY_START_MINUTE, DAY_END_MINUTE } from '../constants';
+import { DAY_START_MINUTE, FREE_END_MINUTE } from '../constants';
 import type { ClassMeeting } from '../types';
 
 function meeting(over: Partial<ClassMeeting> = {}): ClassMeeting {
@@ -20,13 +20,13 @@ function member(id: string, classes: ClassMeeting[]): GroupMember {
 describe('computeGroupFree', () => {
   it('returns the whole window for a group with no classes at all', () => {
     expect(computeGroupFree([[], [], []], 1)).toEqual([
-      { start: DAY_START_MINUTE, end: DAY_END_MINUTE },
+      { start: DAY_START_MINUTE, end: FREE_END_MINUTE },
     ]);
   });
 
   it('returns the whole window when the group is empty', () => {
     expect(computeGroupFree([], 1)).toEqual([
-      { start: DAY_START_MINUTE, end: DAY_END_MINUTE },
+      { start: DAY_START_MINUTE, end: FREE_END_MINUTE },
     ]);
   });
 
@@ -41,7 +41,7 @@ describe('computeGroupFree', () => {
     );
     expect(free).toEqual([
       { start: 720, end: 800 },
-      { start: 900, end: DAY_END_MINUTE },
+      { start: 900, end: FREE_END_MINUTE },
     ]);
   });
 
@@ -50,7 +50,7 @@ describe('computeGroupFree', () => {
       [
         [meeting({ startMinute: 480, endMinute: 600 })],
         [meeting({ id: 'b', name: 'MATH 220', startMinute: 600, endMinute: 720 })],
-        [meeting({ id: 'c', name: 'CHEM 110', startMinute: 780, endMinute: 1080 })],
+        [meeting({ id: 'c', name: 'CHEM 110', startMinute: 780, endMinute: FREE_END_MINUTE })],
       ],
       1
     );
@@ -60,7 +60,7 @@ describe('computeGroupFree', () => {
       [
         [meeting({ startMinute: 480, endMinute: 600 })],
         [meeting({ id: 'b', name: 'MATH 220', startMinute: 600, endMinute: 720 })],
-        [meeting({ id: 'c', name: 'CHEM 110', startMinute: 780, endMinute: 1080 })],
+        [meeting({ id: 'c', name: 'CHEM 110', startMinute: 780, endMinute: FREE_END_MINUTE })],
         [meeting({ id: 'd', name: 'ART 101', startMinute: 700, endMinute: 800 })],
       ],
       1
@@ -70,7 +70,7 @@ describe('computeGroupFree', () => {
 
   it('ignores members classes on other days', () => {
     expect(computeGroupFree([[meeting({ days: [2] })], [meeting({ id: 'b', days: [3] })]], 1)).toEqual([
-      { start: DAY_START_MINUTE, end: DAY_END_MINUTE },
+      { start: DAY_START_MINUTE, end: FREE_END_MINUTE },
     ]);
   });
 
@@ -78,7 +78,7 @@ describe('computeGroupFree', () => {
     const free = computeGroupFree(
       [
         [meeting({ startMinute: 480, endMinute: 600 })],
-        [meeting({ id: 'b', name: 'MATH 220', startMinute: 620, endMinute: 1080 })],
+        [meeting({ id: 'b', name: 'MATH 220', startMinute: 620, endMinute: FREE_END_MINUTE })],
       ],
       1
     );

@@ -6,6 +6,7 @@ import { WEEKDAYS, WEEKDAY_LABELS } from '@/domain/constants';
 import { HOUR_HEIGHT_PX, HourLabels, HourRules } from '@/components/HourGrid';
 import type { ClassMeeting } from '@/domain/types';
 import { minuteFromOffset } from '@/domain/gridTime';
+import { useNow } from '@/lib/useNow';
 import DaySelector from './DaySelector';
 import ViewToggle from './ViewToggle';
 import ClassBlock from './ClassBlock';
@@ -22,11 +23,6 @@ import { useScheduleView, type ScheduleView } from './useScheduleView';
  */
 const WEEK_GUTTER = 'px-2 lg:px-4';
 
-export function todayWeekday(): number {
-  const iso = new Date().getDay();
-  return iso === 0 ? 7 : iso;
-}
-
 interface Props {
   classes: ClassMeeting[];
   /** Edit mode: a block was tapped. */
@@ -39,8 +35,8 @@ interface Props {
    */
   onDayChange?: (day: number) => void;
   /**
-   * View mode: tapping a class opens a details card (room, days, teacher)
-   * under the grid. Ignored in edit mode, where a tap opens the editor.
+   * View mode: tapping a class opens a details card (room, days, teacher).
+   * Ignored in edit mode, where a tap opens the editor.
    */
   showDetails?: boolean;
 }
@@ -62,10 +58,13 @@ export default function ScheduleGrid({
     };
   }
 
+  const clock = new Date(useNow());
+  const today = clock.getDay() || 7;
+
   const weekendDays = [6, 7].filter((d) => classes.some((c) => c.days.includes(d)));
   const days = [...WEEKDAYS, ...weekendDays];
 
-  const initial = days.includes(todayWeekday()) ? todayWeekday() : days[0];
+  const initial = days.includes(today) ? today : days[0];
   const [selectedDay, setSelectedDay] = useState(initial);
 
   // Phones only. At `lg` the week always fits, so the desktop layout below
@@ -76,6 +75,12 @@ export default function ScheduleGrid({
   const axis = computeAxis(classes);
   const hours = axisHours(axis);
   const gridHeight = ((axis.endMinute - axis.startMinute) / 60) * HOUR_HEIGHT_PX;
+
+  const minuteNow = clock.getHours() * 60 + clock.getMinutes();
+  const nowTop =
+    minuteNow > axis.startMinute && minuteNow < axis.endMinute
+      ? ((minuteNow - axis.startMinute) / 60) * HOUR_HEIGHT_PX
+      : null;
 
   const dayBlocks = computeLayout(classes, [selectedDay], axis);
   const weekBlocks = computeLayout(classes, days, axis);
@@ -128,7 +133,7 @@ export default function ScheduleGrid({
 
   return (
     <>
-      <div className="flex justify-end px-4 pt-3 lg:hidden">
+      <div className="px-4 pt-3 lg:hidden">
         <ViewToggle value={view} onChange={selectView} />
       </div>
 
@@ -136,9 +141,8 @@ export default function ScheduleGrid({
       {!weekView && <DaySelector days={days} selected={selectedDay} onSelect={selectDay} />}
 
       {/* Weekday headers, in a row of their own with a `w-12` spacer matching
-          HourLabels so each name sits over its own column — the alignment
-          GroupGrid uses for its lane headers, and the reason these are not
-          simply the first child of each column: a header inside the column
+          HourLabels so each name sits over its own column. They are not simply
+          the first child of each column because a header inside the column
           pushes that column's hour rules down past the hour labels beside them.
 
           Sticky on a phone in week view, where the grid is tall enough to scroll
@@ -148,7 +152,7 @@ export default function ScheduleGrid({
       <div
         className={
           weekView
-            ? `sticky top-0 z-10 flex bg-slate-50/95 py-2 backdrop-blur lg:static ${WEEK_GUTTER}`
+            ? `sticky top-0 z-10 flex bg-ground/90 py-2 backdrop-blur lg:static ${WEEK_GUTTER}`
             : 'hidden px-4 pt-2 lg:flex'
         }
       >
@@ -156,7 +160,7 @@ export default function ScheduleGrid({
         <div className="flex flex-1">
           {days.map((day) => (
             <div key={day} className="min-w-0 flex-1">
-              <p className="truncate text-center text-[11px] font-semibold text-slate-500 lg:text-xs">
+              <p className="truncate text-center text-sm font-medium text-muted lg:text-base">
                 {WEEKDAY_LABELS[day]}
               </p>
             </div>
@@ -180,6 +184,7 @@ export default function ScheduleGrid({
             {...createHandlers(selectedDay)}
           >
             <HourRules hours={hours} />
+            {nowTop !== null && selectedDay === today && <NowLine top={nowTop} />}
             <div className="absolute inset-0">
               {dayBlocks.map((block) => (
                 <ClassBlock
@@ -201,11 +206,12 @@ export default function ScheduleGrid({
           {days.map((day) => (
             <div
               key={day}
-              className="relative min-w-0 flex-1 touch-pan-y border-l border-slate-200"
+              className="relative min-w-0 flex-1 touch-pan-y"
               style={{ height: gridHeight }}
               {...(weekView ? createHandlers(day) : {})}
             >
               <HourRules hours={hours} />
+              {nowTop !== null && day === today && <NowLine top={nowTop} />}
               <div className="absolute inset-0">
                 {weekBlocks
                   .filter((b) => b.day === day)
@@ -229,15 +235,23 @@ export default function ScheduleGrid({
         </div>
       </div>
 
-      {inspecting && (
-        <div className="px-4 pb-6">
-          {detail ? (
-            <ClassDetails meeting={detail} onClose={() => setDetailId(null)} />
-          ) : (
-            <p className="text-xs text-slate-500">Tap a class to see its room.</p>
-          )}
+      {/* On a phone it floats over the grid, because under a day this tall it
+          would open off the bottom of the screen. */}
+      {detail && (
+        <div className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-20 lg:static lg:px-4 lg:pb-6">
+          <ClassDetails meeting={detail} onClose={() => setDetailId(null)} />
         </div>
       )}
     </>
+  );
+}
+
+/** Where today is up to. Behind the classes, so it never crosses their text. */
+function NowLine({ top }: { top: number }) {
+  return (
+    <div aria-hidden className="absolute inset-x-0 flex -translate-y-1/2 items-center" style={{ top }}>
+      <span className="h-2.5 w-2.5 rounded-full bg-ink" />
+      <span className="h-0.5 flex-1 bg-ink" />
+    </div>
   );
 }

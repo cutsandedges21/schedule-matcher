@@ -58,6 +58,20 @@ export function formatHourLabel(total: number): string {
   return `${hour12} ${meridiem}`;
 }
 
+/** "2:00 – 5:00 PM", or "10:00 AM – 2:00 PM" when it crosses noon. */
+export function formatMinuteRange(start: number, end: number): string {
+  const sameHalf = Math.floor(start / 720) % 2 === Math.floor(end / 720) % 2;
+  return `${sameHalf ? formatMinutesCompact(start) : formatMinutes(start)} – ${formatMinutes(end)}`;
+}
+
+/** "45 min", "2 h", "1 h 30". */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`;
+}
+
 /** For <input type="time">, which requires 24-hour "HH:MM". */
 export function toTimeInputValue(total: number): string {
   const hour = Math.floor(total / 60);

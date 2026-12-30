@@ -5,11 +5,12 @@ import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { shareOrCopy } from '@/lib/clipboard';
 import { inviteLinkState } from '@/domain/spaces';
-import { browserTimeZone, epochToZoned, formatDateKey, formatTimeIn } from '@/domain/zonedTime';
+import { browserTimeZone, epochToZoned, formatDateKey } from '@/domain/zonedTime';
 import type { Space, SpaceInvite } from '@/domain/spaceMappers';
 import Button from '@/components/Button';
 import { SelectField, TextField } from '@/components/Field';
-import { Badge, Card, Notice, Section } from '@/components/Layout';
+import Icon from '@/components/Icon';
+import { Notice } from '@/components/Layout';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import Avatar from '@/components/Avatar';
@@ -40,9 +41,7 @@ const USES_OPTIONS = [
 ] as const;
 
 function formatInstant(iso: string): string {
-  const ms = Date.parse(iso);
-  const zone = browserTimeZone();
-  return `${formatDateKey(epochToZoned(ms, zone).date)}, ${formatTimeIn(ms, zone)}`;
+  return formatDateKey(epochToZoned(Date.parse(iso), browserTimeZone()).date);
 }
 
 export default function InvitePanel({
@@ -64,6 +63,8 @@ export default function InvitePanel({
   const [expiry, setExpiry] = useState<string>('168');
   const [uses, setUses] = useState<string>('unlimited');
   const [linkError, setLinkError] = useState<string | null>(null);
+  /** The link to spell out, once the browser has refused to copy it. */
+  const [uncopied, setUncopied] = useState<string | null>(null);
   const action = useBusyAction();
 
   function sendInvite(event: FormEvent) {
@@ -112,7 +113,8 @@ export default function InvitePanel({
       });
       if (result === 'copied') toast('Link copied.');
     } catch {
-      toast('Could not copy automatically. Press and hold the link to copy it.', 'error');
+      setUncopied(invite.id);
+      toast('Could not copy it. Press and hold the link instead.', 'error');
     }
   }
 
@@ -150,113 +152,116 @@ export default function InvitePanel({
 
   const now = Date.now();
   const activeLinks = (links.data ?? []).filter((invite) => inviteLinkState(invite, now) === 'active');
-  const inactiveCount = (links.data ?? []).length - activeLinks.length;
   const pendingList = pending.data ?? [];
+  const shareWord = typeof navigator !== 'undefined' && 'share' in navigator ? 'Share' : 'Copy';
 
   return (
-    <Section title="Invite people">
-      <Card className="flex flex-col gap-5">
-        <form onSubmit={sendInvite} className="flex flex-col gap-2">
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <TextField
-                label="Invite by username"
-                placeholder="username"
-                value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value);
-                  setInviteError(null);
-                }}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-            </div>
-            <Button type="submit" variant="secondary" disabled={action.busy || username.trim().length === 0}>
-              Invite
-            </Button>
-          </div>
-          {inviteError && <Notice tone="error">{inviteError}</Notice>}
-          <p className="text-xs text-slate-500">They get a notification and choose whether to join.</p>
-        </form>
+    <div className="flex flex-col gap-3 rounded-2xl bg-surface p-5">
+      <h2 className="text-heading font-medium">Invite people</h2>
 
-        <div className="flex flex-col gap-2 border-t border-slate-200 pt-4">
-          <p className="text-sm font-medium text-slate-700">Or share a link</p>
-          <div className="grid grid-cols-2 gap-2">
-            <SelectField label="Expires after" value={expiry} onChange={(e) => setExpiry(e.target.value)} options={EXPIRY_OPTIONS} />
-            <SelectField label="Can be used by" value={uses} onChange={(e) => setUses(e.target.value)} options={USES_OPTIONS} />
+      <form onSubmit={sendInvite} className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <TextField
+              label="Username"
+              hideLabel
+              placeholder="Their username"
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                setInviteError(null);
+              }}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
           </div>
-          <Button onClick={makeLink} disabled={action.busy}>
-            Create link
+          <Button type="submit" disabled={action.busy || username.trim().length === 0}>
+            Invite
           </Button>
-          {linkError && <Notice tone="error">{linkError}</Notice>}
         </div>
+        {inviteError && <Notice tone="error">{inviteError}</Notice>}
+      </form>
 
-        {links.error && <Notice tone="warning">{links.error}</Notice>}
+      {links.error && <Notice tone="warning">{links.error}</Notice>}
 
-        {activeLinks.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-slate-700">
-              {canManageInvites ? 'Active links' : 'Your active links'}
-            </p>
-            <ul className="flex flex-col gap-2">
-              {activeLinks.map((invite) => (
-                <li key={invite.id} className="rounded-xl border border-slate-200 p-3">
-                  <p className="break-all font-mono text-xs text-slate-600">{inviteUrl(invite.code)}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {invite.expiresAt ? `Expires ${formatInstant(invite.expiresAt)}` : 'Never expires'}
-                    {' · '}
-                    {invite.maxUses === null
-                      ? `${invite.useCount} joined`
-                      : `${invite.useCount} of ${invite.maxUses} used`}
-                    {invite.createdBy === viewerId ? ' · made by you' : ''}
-                  </p>
-                  <div className="mt-2 flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => void share(invite)}>
-                      {typeof navigator !== 'undefined' && 'share' in navigator ? 'Share' : 'Copy'}
-                    </Button>
-                    {(canManageInvites || invite.createdBy === viewerId) && (
-                      <Button size="sm" variant="ghost" className="text-rose-700" onClick={() => void turnOff(invite)}>
-                        Turn off
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {inactiveCount > 0 && (
-              <p className="text-xs text-slate-500">
-                {inactiveCount} older {inactiveCount === 1 ? 'link has' : 'links have'} expired, been used up or
-                been turned off.
-              </p>
-            )}
+      {activeLinks.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {activeLinks.map((invite) => (
+            <li key={invite.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-raised py-2 pl-4 pr-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-medium">Invite link</p>
+                <p className="truncate text-sm text-muted">
+                  {invite.expiresAt ? `Until ${formatInstant(invite.expiresAt)}` : 'Never expires'},{' '}
+                  {invite.maxUses === null ? `${invite.useCount} joined` : `${invite.useCount} of ${invite.maxUses} used`}
+                </p>
+              </div>
+              {(canManageInvites || invite.createdBy === viewerId) && (
+                <button
+                  type="button"
+                  aria-label="Turn off this link"
+                  onClick={() => void turnOff(invite)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-high"
+                >
+                  <Icon name="x" className="h-5 w-5" />
+                </button>
+              )}
+              <Button size="sm" onClick={() => void share(invite)}>
+                {shareWord}
+              </Button>
+              {uncopied === invite.id && (
+                <p className="w-full select-all break-all pb-2 pr-2 text-sm text-muted">{inviteUrl(invite.code)}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {activeLinks.length === 0 ? (
+        <Button variant="secondary" onClick={makeLink} disabled={action.busy}>
+          Make an invite link
+        </Button>
+      ) : null}
+      {linkError && <Notice tone="error">{linkError}</Notice>}
+
+      <details className="group">
+        <summary className="flex min-h-touch items-center justify-between gap-3 text-base text-muted">
+          Link settings
+          <Icon name="chevron-down" className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField label="Works for" value={expiry} onChange={(e) => setExpiry(e.target.value)} options={EXPIRY_OPTIONS} />
+            <SelectField label="Used by" value={uses} onChange={(e) => setUses(e.target.value)} options={USES_OPTIONS} />
           </div>
-        )}
+          <Button variant="secondary" size="sm" onClick={makeLink} disabled={action.busy}>
+            New link with these
+          </Button>
+        </div>
+      </details>
 
-        {pendingList.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-slate-700">Waiting for an answer</p>
-            <ul className="flex flex-col gap-2">
-              {pendingList.map((invitation) => (
-                <li key={invitation.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-2 pl-3">
-                  <Avatar username={invitation.invitee.username} size="sm" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">@{invitation.invitee.username}</span>
-                  <Badge tone="amber">Invited</Badge>
-                  {(canManageInvites || invitation.invitedBy === viewerId) && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void cancelInvitation(invitation.id, invitation.invitee.username)}
-                    >
-                      Withdraw
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Card>
-    </Section>
+      {pendingList.length > 0 && (
+        <ul className="flex flex-col gap-1 border-t border-line pt-3" aria-label="Waiting for an answer">
+          {pendingList.map((invitation) => (
+            <li key={invitation.id} className="flex min-h-[52px] items-center gap-3">
+              <Avatar username={invitation.invitee.username} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base">@{invitation.invitee.username}</span>
+                <span className="block text-sm text-muted">Invited</span>
+              </span>
+              {(canManageInvites || invitation.invitedBy === viewerId) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void cancelInvitation(invitation.id, invitation.invitee.username)}
+                >
+                  Withdraw
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

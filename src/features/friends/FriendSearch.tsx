@@ -1,7 +1,10 @@
 // src/features/friends/FriendSearch.tsx
 import { useEffect, useRef, useState } from 'react';
 import { searchProfiles, sendFriendRequest } from './useFriends';
+import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
+import { TextField } from '@/components/Field';
+import TwoLines from '@/components/TwoLines';
 import type { Profile } from '@/domain/types';
 
 interface Props {
@@ -56,32 +59,32 @@ export default function FriendSearch({ userId, onSent }: Props) {
   }
 
   return (
-    <section className="px-4">
-      <label htmlFor="search" className="text-xs font-medium text-slate-500">Find by username</label>
-      <input
-        id="search"
+    <section>
+      <TextField
+        label="Find by username"
+        hideLabel
         value={query}
         onChange={(e) => handleChange(e.target.value)}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        placeholder="username"
-        className="min-h-touch mt-1 w-full rounded-xl border border-slate-300 px-3"
+        placeholder="Or find someone by username"
+        className="rounded-full px-6 text-center placeholder:text-center focus:text-left"
       />
 
-      {message && <p className="mt-2 text-sm text-slate-600">{message}</p>}
+      {message && <p className="mt-2 px-2 text-base text-muted">{message}</p>}
 
-      <ul className="mt-2 flex flex-col gap-2">
-        {results.map((profile) => (
-          <li key={profile.id} className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3">
-            <div>
-              <p className="font-semibold">@{profile.username}</p>
-              {profile.displayName && <p className="text-sm text-slate-500">{profile.displayName}</p>}
-            </div>
-            <Button variant="secondary" onClick={() => void handleSend(profile)}>Add</Button>
-          </li>
-        ))}
-      </ul>
+      {results.length > 0 && (
+        <ul className="mt-2 flex flex-col gap-2">
+          {results.map((profile) => (
+            <li key={profile.id} className="flex min-h-[64px] items-center gap-3 rounded-xl bg-surface px-4 py-2.5">
+              <Avatar username={profile.username} />
+              <TwoLines title={`@${profile.username}`} detail={profile.displayName ?? ''} />
+              <Button size="sm" onClick={() => void handleSend(profile)}>Add</Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

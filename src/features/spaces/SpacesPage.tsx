@@ -1,18 +1,19 @@
 // src/features/spaces/SpacesPage.tsx
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useAsyncData } from '@/lib/useAsyncData';
+import { useAsyncData, type AsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
-import { extractInviteCode, ROLE_LABELS, spaceKindLabel } from '@/domain/spaces';
+import { extractInviteCode, spaceKindLabel } from '@/domain/spaces';
 import type { MyInvitation, MySpace } from '@/domain/spaceMappers';
-import { buttonClassName } from '@/components/Button';
-import Button from '@/components/Button';
+import Button, { buttonClassName } from '@/components/Button';
+import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
 import Spinner from '@/components/Spinner';
 import { TextField } from '@/components/Field';
-import { Badge, Card, Notice, PageHeader, Section } from '@/components/Layout';
+import { Notice, PageHeader } from '@/components/Layout';
+import SegmentedControl from '@/components/SegmentedControl';
 import { useToast } from '@/components/Toast';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import {
@@ -22,13 +23,54 @@ import {
   listMySpaces,
   updateMyMembership,
 } from './api';
+import PublicSpaces from './PublicSpaces';
+import { spaceColor } from './spaceColor';
+
+type Tab = 'yours' | 'public';
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'yours', label: 'Yours' },
+  { value: 'public', label: 'Public' },
+];
 
 export default function SpacesPage() {
+  // In the address, so that back from a space returns to the list it came from.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('show') === 'public' ? 'public' : 'yours';
+  const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.');
+
+  if (spaces.loading && !spaces.data) return <Spinner label="Loading your spaces" />;
+
+  return (
+    <main className="flex flex-col gap-6 px-4 pt-2">
+      <PageHeader
+        title="Spaces"
+        actions={
+          tab === 'yours' &&
+          (spaces.data ?? []).length > 0 && (
+            <Link to="/spaces/new" className={buttonClassName('primary', 'gap-1.5 pl-3.5', 'sm')}>
+              <Icon name="plus" className="h-4 w-4" />
+              New
+            </Link>
+          )
+        }
+      />
+      <SegmentedControl
+        label="Which spaces"
+        options={TABS}
+        value={tab}
+        onChange={(next) => setParams(next === 'public' ? { show: 'public' } : {}, { replace: true })}
+      />
+      {tab === 'public' ? <PublicSpaces /> : <YourSpaces spaces={spaces} />}
+    </main>
+  );
+}
+
+function YourSpaces({ spaces }: { spaces: AsyncData<MySpace[]> }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const { refresh: refreshBadge } = useNotifications();
-  const spaces = useAsyncData(listMySpaces, [], 'Could not load your spaces.');
   const invitations = useAsyncData(listMyInvitations, [], 'Could not load your invitations.');
   const [busyInvitation, setBusyInvitation] = useState<string | null>(null);
   const { run } = useBusyAction();
@@ -82,109 +124,106 @@ export default function SpacesPage() {
     navigate(`/join/${code}`);
   }
 
-  if (spaces.loading && !spaces.data) return <Spinner label="Loading your spaces" />;
-
   const list = [...(spaces.data ?? [])].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)
   );
   const pending = invitations.data ?? [];
 
   return (
-    <main className="flex flex-col gap-6 px-4 pb-6 pt-4">
-      <PageHeader
-        title="Spaces"
-        subtitle="One place per group: availability, plans, tasks and polls."
-        actions={
-          <Link to="/spaces/new" className={buttonClassName('primary', 'gap-1', 'sm')}>
-            <Icon name="plus" className="h-4 w-4" />
-            New
-          </Link>
-        }
-      />
-
+    <>
       {spaces.error && <Notice tone="warning">{spaces.error}</Notice>}
 
       {pending.length > 0 && (
-        <Section title={`Invitations (${pending.length})`}>
+        <div>
           {invitationError && <Notice tone="error" className="mb-2">{invitationError}</Notice>}
           <ul className="flex flex-col gap-2">
             {pending.map((invitation) => {
               const busy = busyInvitation === invitation.id;
               return (
-                <li key={invitation.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-accent bg-white p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{invitation.spaceName}</p>
-                    <p className="text-xs text-slate-500">
-                      {spaceKindLabel(invitation.spaceKind)}
-                      {invitation.invitedByUsername && ` · from @${invitation.invitedByUsername}`}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <Button size="sm" disabled={busy} onClick={() => answer(invitation, true)}>
-                      {busy ? '…' : 'Join'}
+                <li key={invitation.id} className="rounded-2xl bg-ink p-5 text-night">
+                  <p className="text-sm">
+                    {invitation.invitedByUsername ? `@${invitation.invitedByUsername} invited you to` : 'You are invited to'}
+                  </p>
+                  <p className="truncate text-heading font-medium">{invitation.spaceName}</p>
+                  <div className="mt-4 flex gap-2">
+                    <Button size="sm" className="flex-1 bg-night text-ink active:bg-raised" disabled={busy} onClick={() => answer(invitation, true)}>
+                      {busy ? 'One sec…' : 'Join'}
                     </Button>
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => answer(invitation, false)}>
-                      Decline
+                    <Button size="sm" variant="ghost" className="text-night active:bg-black/10" disabled={busy} onClick={() => answer(invitation, false)}>
+                      No thanks
                     </Button>
                   </div>
                 </li>
               );
             })}
           </ul>
-        </Section>
+        </div>
       )}
 
-      <Section title="Your spaces">
-        {list.length === 0 && !spaces.error ? (
-          <Card className="flex flex-col items-center gap-3 py-8 text-center">
-            <Icon name="spaces" className="h-8 w-8 text-slate-400" />
-            <p className="font-semibold">No spaces yet</p>
-            <p className="max-w-sm text-sm text-slate-600">
-              Make one for a class, a group project or your roommates. Members can find a time that
-              works for everyone, plan it, split the work and vote on decisions.
-            </p>
-            <Link to="/spaces/new" className={buttonClassName('primary')}>
-              Create your first space
-            </Link>
-          </Card>
-        ) : (
-          <ul className="grid gap-2 lg:grid-cols-2">
-            {list.map((space) => (
-              <li key={space.id} className="flex items-stretch rounded-2xl border border-slate-200 bg-white">
-                <Link to={`/spaces/${space.id}`} className="min-w-0 flex-1 p-4 active:bg-slate-50">
-                  <p className="truncate font-semibold">{space.name}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {spaceKindLabel(space.kind)} · {space.memberCount}{' '}
-                    {space.memberCount === 1 ? 'member' : 'members'}
-                  </p>
-                  {space.role !== 'member' && (
-                    <span className="mt-2 inline-block">
-                      <Badge tone={space.role === 'owner' ? 'violet' : 'sky'}>{ROLE_LABELS[space.role]}</Badge>
+      {list.length === 0 && !spaces.error ? (
+        <EmptyState
+          level={2}
+          className="mx-0 mt-0"
+          mood="awake"
+          title="Start one for your group"
+          body="A class, a project, your roommates. Find a time, plan it, split the work."
+          action={<Link to="/spaces/new" className={buttonClassName('primary')}>New space</Link>}
+        />
+      ) : (
+        <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {list.map((space) => {
+            const palette = spaceColor(space.id);
+            return (
+              // The star is a sibling of the link, never inside it: a button may
+              // not sit in an <a>.
+              <li key={space.id} className="relative">
+                <Link
+                  to={`/spaces/${space.id}`}
+                  className={`flex h-44 flex-col justify-between rounded-2xl p-5 transition-transform max-[359px]:p-4 active:scale-[0.98] motion-reduce:transform-none ${palette.block} ${palette.text}`}
+                >
+                  <span className="truncate pr-7 text-sm">{spaceKindLabel(space.kind)}</span>
+                  <span>
+                    {/* A step smaller on the narrowest phones, or a long word breaks in half. */}
+                    <span className="line-clamp-3 break-words text-heading font-medium leading-[1.1] max-[359px]:text-lg max-[359px]:leading-tight">
+                      {space.name}
                     </span>
-                  )}
+                    <span className="mt-1.5 flex items-center justify-between gap-2 text-sm">
+                      {space.memberCount} {space.memberCount === 1 ? 'person' : 'people'}
+                      {space.visibility === 'private' && (
+                        <>
+                          <span className="sr-only">Private</span>
+                          <Icon name="lock" className="h-4 w-4 shrink-0" />
+                        </>
+                      )}
+                    </span>
+                  </span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => void togglePin(space)}
                   aria-pressed={space.pinned}
                   aria-label={space.pinned ? `Unpin ${space.name}` : `Pin ${space.name}`}
-                  className={`flex min-w-touch items-start justify-center px-3 pt-4 ${space.pinned ? 'text-amber-500' : 'text-slate-300'}`}
+                  className={`absolute right-1.5 top-1.5 flex min-h-touch min-w-touch items-center justify-center text-night ${space.pinned ? '' : 'opacity-50'}`}
                 >
                   <Icon name="star" filled={space.pinned} className="h-5 w-5" />
                 </button>
               </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+            );
+          })}
+        </ul>
+      )}
 
-      <Section title="Have an invite link?">
-        <form onSubmit={join} className="flex items-start gap-2">
-          <div className="flex-1">
+      <details className="group rounded-2xl bg-surface px-5">
+        <summary className="flex min-h-[60px] items-center justify-between gap-3 text-base">
+          Have an invite link?
+          <Icon name="chevron-down" className="h-5 w-5 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <form onSubmit={join} className="flex items-start gap-2 pb-5">
+          <div className="min-w-0 flex-1">
             <TextField
               label="Invite link or code"
               hideLabel
-              placeholder="Paste the link you were sent"
+              placeholder="Paste it here"
               value={joinInput}
               onChange={(event) => {
                 setJoinInput(event.target.value);
@@ -196,11 +235,11 @@ export default function SpacesPage() {
               error={joinError}
             />
           </div>
-          <Button type="submit" variant="secondary" disabled={joinInput.trim().length === 0}>
+          <Button type="submit" disabled={joinInput.trim().length === 0}>
             Open
           </Button>
         </form>
-      </Section>
-    </main>
+      </details>
+    </>
   );
 }

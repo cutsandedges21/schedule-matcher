@@ -84,10 +84,28 @@ export async function saveNotificationPreferences(
 }
 
 /**
+ * The email switch (migration 0021). Its own query rather than part of the
+ * category row, so the settings screen still loads on a server without it.
+ * Null when that migration is missing.
+ */
+export async function getEmailPreference(): Promise<boolean | null> {
+  const { data, error } = await supabase.from('notification_preferences').select('email').maybeSingle();
+  if (error) return null;
+  return (data as { email: boolean } | null)?.email ?? true;
+}
+
+export async function saveEmailPreference(userId: string, email: boolean): Promise<void> {
+  const { error } = await supabase
+    .from('notification_preferences')
+    .upsert({ user_id: userId, email }, { onConflict: 'user_id' });
+  throwIfError(error, 'Could not save that setting.');
+}
+
+/**
  * Materialises due reminders (task due within 24 h, event starting within
- * 24 h) for the caller — migration 0021. There is no background job: this runs
- * when the app is open, so a reminder appears the next time the student looks.
- * Fails quietly before that migration exists; nothing here is load-bearing.
+ * 24 h) for the caller. The server also does this for everyone every ten
+ * minutes (supabase/setup/notifications_cron.sql); calling it here covers a
+ * project where that job is not set up. Dedupe keys make the overlap harmless.
  */
 export async function syncReminders(): Promise<void> {
   const { error } = await supabase.rpc('sync_my_reminders');

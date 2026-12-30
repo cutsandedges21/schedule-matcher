@@ -1,4 +1,5 @@
 // src/features/auth/deleteAccount.ts
+import { rememberGroup } from '@/features/compare/lastGroup';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -36,6 +37,7 @@ export async function deleteAccount(): Promise<void> {
     }
   }
 
+  rememberGroup([]);
   try {
     await supabase.auth.signOut({ scope: 'local' });
   } catch {

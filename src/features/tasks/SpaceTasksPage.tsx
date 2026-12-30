@@ -2,18 +2,18 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAsyncData } from '@/lib/useAsyncData';
+import { useNow } from '@/lib/useNow';
 import {
   assignmentProgress,
   compareTasks,
   filterTasks,
   progressLabel,
-  VIEW_LABELS,
   type SpaceTask,
   type TaskView,
 } from '@/domain/tasks';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
-import { Card, InlineEmpty, Notice } from '@/components/Layout';
+import { InlineEmpty, Notice } from '@/components/Layout';
 import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
@@ -24,7 +24,13 @@ import TaskForm from './TaskForm';
 import TaskItem from './TaskItem';
 import { useTaskActions } from './useTaskActions';
 
-const VIEWS: TaskView[] = ['all', 'mine', 'upcoming', 'overdue', 'completed'];
+/** Late is only offered while something is. */
+const VIEWS: { value: TaskView; label: string }[] = [
+  { value: 'all', label: 'To do' },
+  { value: 'mine', label: 'Mine' },
+  { value: 'overdue', label: 'Late' },
+  { value: 'completed', label: 'Done' },
+];
 
 type Editor = { mode: 'create'; parent: SpaceTask | null } | { mode: 'edit'; task: SpaceTask } | null;
 
@@ -54,10 +60,11 @@ export default function SpaceTasksPage() {
     requestAnimationFrame(() => document.getElementById(`task-${focus}`)?.scrollIntoView({ block: 'center' }));
   }, [focus, tasks.data]);
 
-  const now = Date.now();
+  const now = useNow();
   const all = tasks.data ?? [];
   const labelOf = (id: string) =>
     id === me.userId ? 'You' : `@${members.find((m) => m.userId === id)?.profile.username ?? 'former member'}`;
+  const usernameOf = (id: string) => members.find((m) => m.userId === id)?.profile.username ?? '?';
   const parentTitle = (task: SpaceTask) => (task.parentId ? all.find((t) => t.id === task.parentId)?.title ?? null : null);
 
   function closeEditor(message?: string) {
@@ -74,6 +81,7 @@ export default function SpaceTasksPage() {
     viewerId: me.userId,
     role: me.role,
     labelOf,
+    usernameOf,
     timezone: space.timezone,
     nowMs: now,
     expanded: expanded === task.id,
@@ -118,17 +126,20 @@ export default function SpaceTasksPage() {
   const flat = filterTasks(all, view, me.userId, now).sort(compareTasks(now));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       {editor?.mode !== 'create' || editor.parent ? (
-        <Button onClick={() => setEditor({ mode: 'create', parent: null })} className="gap-1">
-          <Icon name="plus" className="h-4 w-4" /> New task or assignment
+        <Button onClick={() => setEditor({ mode: 'create', parent: null })} className="gap-1.5">
+          <Icon name="plus" className="h-5 w-5" /> New task
         </Button>
       ) : null}
       {editor && (editor.mode === 'edit' || !editor.parent) && renderEditor()}
 
       <SegmentedControl
         label="Which tasks"
-        options={VIEWS.map((v) => ({ value: v, label: VIEW_LABELS[v], count: counts[v] }))}
+        options={VIEWS.filter((v) => v.value !== 'overdue' || counts.overdue || view === 'overdue').map((v) => ({
+          ...v,
+          count: counts[v.value],
+        }))}
         value={view}
         onChange={setView}
       />
@@ -141,23 +152,24 @@ export default function SpaceTasksPage() {
             const progress = assignmentProgress(assignment, all);
             const parts = all.filter((t) => t.parentId === assignment.id).sort(compareTasks(now));
             return (
-              <Card key={assignment.id} className="flex flex-col gap-2 p-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Assignment</p>
-                  <p className="text-xs text-slate-500">{progressLabel(progress)}</p>
-                </div>
+              // The assignment and its parts sit in one tray, darker than the
+              // rows in it, so what belongs together reads without a label.
+              <section key={assignment.id} aria-label={assignment.title} className="flex flex-col gap-1.5 rounded-2xl border-2 border-surface p-2">
                 <TaskItem {...itemProps(assignment)} />
-                <div
-                  role="progressbar"
-                  aria-label={`${assignment.title}: ${progressLabel(progress)}`}
-                  aria-valuenow={progress.percent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  className="h-2 overflow-hidden rounded-full bg-slate-200"
-                >
-                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress.percent}%` }} />
+                <div className="flex items-center gap-3 px-3 py-1.5">
+                  <div
+                    role="progressbar"
+                    aria-label={`${assignment.title}: ${progressLabel(progress)}`}
+                    aria-valuenow={progress.percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2.5 flex-1 overflow-hidden rounded-full bg-raised"
+                  >
+                    <div className="h-full rounded-full bg-mint" style={{ width: `${progress.percent}%` }} />
+                  </div>
+                  <span className="text-sm text-muted">{progressLabel(progress)}</span>
                 </div>
-                <ul className="flex flex-col gap-1.5 pl-3">
+                <ul className="flex flex-col gap-1.5">
                   {parts.map((part) => (
                     <li key={part.id}>
                       <TaskItem {...itemProps(part)} />
@@ -171,12 +183,12 @@ export default function SpaceTasksPage() {
                     + Add a part
                   </Button>
                 )}
-              </Card>
+              </section>
             );
           })}
 
           {loose.length > 0 ? (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-2">
               {loose.map((task) => (
                 <li key={task.id}>
                   <TaskItem {...itemProps(task)} />
@@ -185,22 +197,14 @@ export default function SpaceTasksPage() {
             </ul>
           ) : (
             openAssignments.length === 0 && (
-              <InlineEmpty>No open tasks. Add one, or split an assignment into parts and hand them out.</InlineEmpty>
+              <InlineEmpty>Nothing to do. Add a task, or split an assignment into parts and hand them out.</InlineEmpty>
             )
           )}
         </>
       ) : flat.length === 0 ? (
-        <InlineEmpty>
-          {view === 'overdue'
-            ? 'Nothing overdue.'
-            : view === 'mine'
-              ? 'Nothing assigned to you here.'
-              : view === 'upcoming'
-                ? 'Nothing due in the next 7 days.'
-                : 'No finished tasks yet.'}
-        </InlineEmpty>
+        <InlineEmpty>{view === 'overdue' ? 'Nothing late.' : view === 'mine' ? 'Nothing for you here.' : 'Nothing finished yet.'}</InlineEmpty>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-2">
           {flat.map((task) => (
             <li key={task.id}>
               <TaskItem {...itemProps(task, parentTitle(task))} />
@@ -208,15 +212,6 @@ export default function SpaceTasksPage() {
           ))}
         </ul>
       )}
-
-      {view !== 'overdue' && counts.overdue ? (
-        <p className="text-xs text-slate-500">
-          {counts.overdue} {counts.overdue === 1 ? 'task is' : 'tasks are'} past due.{' '}
-          <button type="button" className="underline" onClick={() => setView('overdue')}>
-            Show {counts.overdue === 1 ? 'it' : 'them'}
-          </button>
-        </p>
-      ) : null}
     </div>
   );
 }

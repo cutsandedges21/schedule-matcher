@@ -1,7 +1,10 @@
 // src/features/friends/PendingRequests.tsx
 import { useState } from 'react';
 import { acceptFriendRequest, removeFriendship, type FriendRequest } from './useFriends';
+import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
+import Icon from '@/components/Icon';
+import { Notice } from '@/components/Layout';
 
 interface Props {
   requests: FriendRequest[];
@@ -41,38 +44,42 @@ export default function PendingRequests({ requests, onChanged }: Props) {
   }
 
   return (
-    <section className="px-4">
-      <h2 className="text-sm font-semibold text-slate-500">Requests</h2>
-      {error && <p className="mt-1 text-sm text-rose-600">{error}</p>}
+    <section aria-label="Friend requests" className="flex flex-col gap-2">
+      {error && <Notice tone="error">{error}</Notice>}
 
-      <ul className="mt-2 flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
         {requests.map((request) => {
           const busy = pendingId === request.id;
+          const incoming = request.direction === 'incoming';
           return (
-            <li key={request.id} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+            // White for the ones waiting on you; the ones you sent stay quiet.
+            <li
+              key={request.id}
+              className={`flex items-center gap-3 rounded-2xl p-3 pl-4 ${incoming ? 'bg-ink text-night' : 'bg-surface'}`}
+            >
+              <Avatar username={request.profile.username} />
               {/* min-w-0 so a long username truncates instead of shoving the
                   buttons off the right edge of a narrow phone. */}
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">@{request.profile.username}</p>
-                <p className="text-xs text-slate-500">
-                  {request.direction === 'incoming' ? 'Wants to connect' : 'Request sent'}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                {request.direction === 'incoming' && (
-                  <Button size="sm" disabled={busy} onClick={() => void handleAccept(request.id)}>
-                    {busy ? '…' : 'Accept'}
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void handleRemove(request.id)}
-                >
-                  {busy ? '…' : request.direction === 'incoming' ? 'Decline' : 'Cancel'}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium">@{request.profile.username}</span>
+                <span className={`block truncate text-sm ${incoming ? '' : 'text-muted'}`}>
+                  {incoming ? 'Wants to be friends' : 'Request sent'}
+                </span>
+              </span>
+              {incoming && (
+                <Button size="sm" className="bg-night text-ink active:bg-raised" disabled={busy} onClick={() => void handleAccept(request.id)}>
+                  {busy ? '…' : 'Accept'}
                 </Button>
-              </div>
+              )}
+              <button
+                type="button"
+                aria-label={incoming ? `Decline @${request.profile.username}` : `Cancel your request to @${request.profile.username}`}
+                disabled={busy}
+                onClick={() => void handleRemove(request.id)}
+                className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+              >
+                <Icon name="x" className="h-5 w-5" />
+              </button>
             </li>
           );
         })}

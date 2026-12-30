@@ -73,6 +73,12 @@ export interface MemberAvailability {
   blocks: DatedBlock[];
   events: CommittedEvent[];
   preferences: AvailabilityPreferences;
+  /**
+   * Dates whose classes are not simply that weekday's: null on a day with no
+   * classes (a break, a holiday), or the weekday whose schedule runs instead.
+   * Worked out by the server (migration 0020). Absent dates are ordinary.
+   */
+  classDays?: ReadonlyMap<DateKey, number | null>;
 }
 
 export type SlotMode = 'everyone' | 'most';
@@ -180,7 +186,9 @@ export function memberBusy(
 
   const weekly: Interval[] = [];
   for (const date of eachDateKey(firstDate, lastDate)) {
-    const weekday = isoWeekday(date);
+    const override = member.classDays?.get(date);
+    if (override === null) continue;
+    const weekday = override ?? isoWeekday(date);
     for (const block of member.weekly) {
       if (!block.days.includes(weekday)) continue;
       const start = zonedToEpoch(date, block.startMinute, member.timezone);

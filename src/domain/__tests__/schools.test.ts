@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SCHOOL_ID,
+  PICKABLE_SCHOOLS,
   SCHOOLS,
   SCHOOL_ID_PATTERN,
   schoolById,
-  themeVariables,
 } from '../schools';
 
 const HEX = /^#[0-9A-F]{6}$/;
@@ -46,24 +46,16 @@ describe('SCHOOLS', () => {
     }
   });
 
-  it('has four well-formed hex colours each', () => {
+  it('has three well-formed hex colours each', () => {
     for (const school of SCHOOLS) {
       expect(school.accent, school.id).toMatch(HEX);
       expect(school.accentStrong, school.id).toMatch(HEX);
       expect(school.accentSoft, school.id).toMatch(HEX);
-      expect(school.accentFg, school.id).toMatch(HEX);
       expect(school.name.length, school.id).toBeGreaterThan(0);
     }
   });
 
-  // This is the test that catches a bad hex before it ships: a school colour
-  // that looks fine in the picker but renders unreadable button text.
-  it('meets WCAG AA for text drawn on the accent', () => {
-    for (const school of SCHOOLS) {
-      expect(contrastRatio(school.accentFg, school.accent), school.id).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
+  // This is the test that catches a bad hex before it ships.
   it('meets WCAG AA for a school chip (accentStrong on accentSoft)', () => {
     for (const school of SCHOOLS) {
       expect(
@@ -74,25 +66,24 @@ describe('SCHOOLS', () => {
   });
 });
 
+describe('PICKABLE_SCHOOLS', () => {
+  it('offers only the colleges the app has term dates for', () => {
+    expect(PICKABLE_SCHOOLS.map((s) => s.id)).toEqual(['vanier', 'dawson']);
+  });
+
+  it('still knows the college a student picked before the list was cut to two', () => {
+    expect(schoolById('john-abbott').name).toBe('John Abbott College');
+  });
+});
+
 describe('schoolById', () => {
   it('finds a school by id', () => {
     expect(schoolById('vanier').name).toBe('Vanier College');
   });
 
   // A profile storing a school we have since removed from the code must
-  // degrade to the default theme, not throw on render.
+  // degrade to no school, not throw on render.
   it.each([null, undefined, '', 'a-school-we-dropped'])('falls back to default for %p', (id) => {
     expect(schoolById(id).id).toBe(DEFAULT_SCHOOL_ID);
-  });
-});
-
-describe('themeVariables', () => {
-  it('maps a school onto the four accent custom properties', () => {
-    expect(themeVariables(schoolById('dawson'))).toEqual({
-      '--accent': '#005EB8',
-      '--accent-strong': '#004A93',
-      '--accent-soft': '#E8F1FB',
-      '--accent-fg': '#FFFFFF',
-    });
   });
 });

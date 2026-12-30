@@ -7,7 +7,7 @@
 // a screen.
 import { rowToProfile, type ProfileRow } from './mappers';
 import type { Profile } from './types';
-import type { ShareLevel, SpaceKind, SpaceRole } from './spaces';
+import type { ShareLevel, SpaceKind, SpaceRole, Visibility } from './spaces';
 
 export interface Space {
   id: string;
@@ -16,8 +16,25 @@ export interface Space {
   kind: SpaceKind;
   timezone: string;
   membersCanInvite: boolean;
+  visibility: Visibility;
+  /** The college a public space is for, or null for any. */
+  school: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A public space as an outsider sees it: never who is in it, or where they meet. */
+export interface PublicSpace {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: SpaceKind;
+  school: string | null;
+  memberCount: number;
+  nextStart: number | null;
+  /** Whether the viewer could make the next one. Null when nobody can say. */
+  free: boolean | null;
+  joined: boolean;
 }
 
 export interface MySpace extends Space {
@@ -127,12 +144,31 @@ export interface SpaceRow {
   kind: string;
   timezone: string;
   members_can_invite: boolean;
+  /** Both missing until migration 0023 is applied. */
+  visibility?: string;
+  school?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export const SPACE_COLUMNS =
-  'id, name, description, kind, timezone, members_can_invite, created_at, updated_at';
+/**
+ * Everything, not a list: naming a column the database does not have yet fails
+ * the whole request, and that would lock everybody out of their spaces between
+ * a deploy and its migration.
+ */
+export const SPACE_COLUMNS = '*';
+
+export interface PublicSpaceRow {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: string;
+  school: string | null;
+  member_count: number | string;
+  next_start: string | null;
+  free: boolean | null;
+  joined: boolean;
+}
 
 export interface MySpaceRow extends SpaceRow {
   role: string;
@@ -230,8 +266,24 @@ export function rowToSpace(row: SpaceRow): Space {
     kind: row.kind as SpaceKind,
     timezone: row.timezone,
     membersCanInvite: row.members_can_invite,
+    visibility: row.visibility === 'public' ? 'public' : 'private',
+    school: row.school ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+export function rowToPublicSpace(row: PublicSpaceRow): PublicSpace {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    kind: row.kind as SpaceKind,
+    school: row.school,
+    memberCount: Number(row.member_count),
+    nextStart: row.next_start ? Date.parse(row.next_start) : null,
+    free: row.free,
+    joined: row.joined,
   };
 }
 

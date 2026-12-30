@@ -14,10 +14,13 @@ import {
   type EventDraftErrors,
   type SpaceEvent,
 } from '@/domain/events';
+import { joinNames } from '@/domain/plan';
 import { addDays, epochToZoned, parseTimeInput, toTimeInput, todayIn, type DateKey } from '@/domain/zonedTime';
 import Button from '@/components/Button';
 import { CheckboxField, TextAreaField, TextField } from '@/components/Field';
-import { Card, Notice, PageHeader } from '@/components/Layout';
+import { Notice, PageHeader } from '@/components/Layout';
+import MoreOptions from '@/components/MoreOptions';
+import PeoplePicker from '@/components/PeoplePicker';
 import Spinner from '@/components/Spinner';
 import TimeZoneSelect from '@/components/TimeZoneSelect';
 import { useToast } from '@/components/Toast';
@@ -45,7 +48,8 @@ function draftFromEvent(event: SpaceEvent): EventDraft {
 /**
  * Find a time and the poll scheduler hand over `start`/`end` (epoch ms) and a
  * `title`, so a picked slot arrives already filled in — the student never
- * types the same thing twice.
+ * types the same thing twice. "Plan this" on a compare also hands over
+ * `invite`, the friends it compared: see invitedFromParams.
  */
 function draftFromParams(params: URLSearchParams, zone: string): EventDraft {
   const startParam = Number(params.get('start'));
@@ -77,8 +81,14 @@ function draftFromParams(params: URLSearchParams, zone: string): EventDraft {
   };
 }
 
+/** Null means everyone. Ids of people who are not in this space are dropped. */
+function invitedFromParams(params: URLSearchParams, memberIds: readonly string[]): string[] | null {
+  const wanted = (params.get('invite') ?? '').split(',').filter((id) => memberIds.includes(id));
+  return wanted.length > 0 ? wanted : null;
+}
+
 export default function EventFormPage() {
-  const { space } = useSpace();
+  const { space, members, me } = useSpace();
   const { eventId } = useParams<{ eventId: string }>();
   const [params] = useSearchParams();
   const existing = useAsyncData(() => (eventId ? getEvent(eventId) : Promise.resolve(null)), [eventId], 'Could not load this event.');
@@ -87,10 +97,19 @@ export default function EventFormPage() {
   if (eventId && !existing.data) return <Notice tone="warning">{existing.error ?? 'That event no longer exists.'}</Notice>;
 
   const initial = existing.data ? draftFromEvent(existing.data) : draftFromParams(params, space.timezone);
-  return <EventForm key={eventId ?? 'new'} initial={initial} event={existing.data ?? null} />;
+  const invited = eventId ? null : invitedFromParams(params, members.map((m) => m.userId));
+  return <EventForm key={eventId ?? 'new'} initial={initial} event={existing.data ?? null} invited={invited && [me.userId, ...invited]} />;
 }
 
-function EventForm({ initial, event }: { initial: EventDraft; event: SpaceEvent | null }) {
+function EventForm({
+  initial,
+  event,
+  invited,
+}: {
+  initial: EventDraft;
+  event: SpaceEvent | null;
+  invited: string[] | null;
+}) {
   const { space, members, me } = useSpace();
   const navigate = useNavigate();
   const toast = useToast();
@@ -98,8 +117,8 @@ function EventForm({ initial, event }: { initial: EventDraft; event: SpaceEvent 
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<EventDraftErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
-  const [inviteEveryone, setInviteEveryone] = useState(true);
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(members.map((m) => m.userId)));
+  const [inviteEveryone, setInviteEveryone] = useState(invited === null);
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(invited ?? members.map((m) => m.userId)));
 
   const set = (patch: Partial<EventDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const labelOf = (id: string) => `@${members.find((m) => m.userId === id)?.profile.username ?? 'member'}`;
@@ -162,21 +181,37 @@ function EventForm({ initial, event }: { initial: EventDraft; event: SpaceEvent 
     });
   }
 
+  const people = members.map((m) => ({
+    id: m.userId,
+    username: m.profile.username,
+    name: m.userId === me.userId ? 'You' : m.profile.username,
+    locked: m.userId === me.userId,
+  }));
+  const everyoneIn = inviteEveryone || members.every((m) => chosen.has(m.userId) || m.userId === me.userId);
+
+  function togglePerson(id: string) {
+    const next = new Set(inviteEveryone ? members.map((m) => m.userId) : chosen);
+    if (!next.delete(id)) next.add(id);
+    setChosen(next);
+    // Everybody ticked is the same as "everyone", which also covers whoever joins later.
+    setInviteEveryone(members.every((m) => next.has(m.userId)));
+  }
+
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
       <PageHeader title={event ? 'Edit event' : 'New event'} />
 
       <TextField
         label="What is it?"
-        placeholder="Group project meeting"
+        placeholder="Study session"
         value={draft.title}
         maxLength={EVENT_TITLE_MAX}
         onChange={(e) => set({ title: e.target.value })}
         error={errors.title}
       />
 
-      <div className="grid grid-cols-3 gap-2">
-        <TextField label="Date" type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} error={errors.date} />
+      <TextField label="Date" type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} error={errors.date} />
+      <div className="grid grid-cols-2 gap-2">
         <TextField
           label="Starts"
           type="time"
@@ -197,58 +232,59 @@ function EventForm({ initial, event }: { initial: EventDraft; event: SpaceEvent 
           error={errors.endMinute}
         />
       </div>
-      {draft.endMinute < draft.startMinute && (
-        <p className="-mt-3 text-xs text-slate-500">Ends the next day.</p>
-      )}
-
-      <TimeZoneSelect value={draft.timezone} onChange={(zone) => set({ timezone: zone })} error={errors.timezone} />
+      {draft.endMinute < draft.startMinute && <p className="-mt-3 text-sm text-muted">Ends the next day.</p>}
 
       {conflicts && (conflicts.busy.length > 0 || conflicts.unknown.length > 0) ? (
         <Notice tone={conflicts.busy.length > 0 ? 'warning' : 'info'}>
-          {conflicts.busy.length > 0 && (
-            <p>
-              <strong>Busy then:</strong> {conflicts.busy.map(labelOf).join(', ')}
-            </p>
-          )}
-          {conflicts.unknown.length > 0 && (
-            <p>No schedule to check: {conflicts.unknown.map(labelOf).join(', ')}</p>
-          )}
+          {conflicts.busy.length > 0 && <p>Busy then: {joinNames(conflicts.busy.map(labelOf))}</p>}
+          {conflicts.unknown.length > 0 && <p>No schedule to check: {joinNames(conflicts.unknown.map(labelOf))}</p>}
         </Notice>
       ) : conflicts ? (
-        <Notice tone="success">Everyone invited who shares a schedule is free then.</Notice>
+        <Notice className="bg-free-dim text-free">Everyone is free then.</Notice>
       ) : null}
 
       <TextField
-        label="Where (optional)"
-        placeholder="Library, room 204"
+        label="Where"
+        placeholder="Optional"
         value={draft.location}
         maxLength={EVENT_LOCATION_MAX}
         onChange={(e) => set({ location: e.target.value })}
         error={errors.location}
       />
-      <TextField
-        label="Meeting link (optional)"
-        type="url"
-        inputMode="url"
-        placeholder="https://meet.google.com/…"
-        value={draft.meetingUrl}
-        onChange={(e) => set({ meetingUrl: e.target.value })}
-        error={errors.meetingUrl}
-      />
-      <TextAreaField
-        label="Details (optional)"
-        value={draft.description}
-        maxLength={EVENT_DESCRIPTION_MAX}
-        onChange={(e) => set({ description: e.target.value })}
-        error={errors.description}
-      />
 
-      <Card className="flex flex-col gap-2">
-        <CheckboxField
-          label="Repeats every week"
-          checked={draft.repeatWeekly}
-          onChange={(e) => set({ repeatWeekly: e.target.checked })}
+      {!event && (
+        <div>
+          <p className="mb-2 text-sm text-muted">{everyoneIn ? `Inviting everyone in ${space.name}` : `Inviting ${chosen.size} of ${members.length}`}</p>
+          <PeoplePicker
+            label="Who is invited"
+            people={people}
+            picked={inviteEveryone ? new Set(members.map((m) => m.userId)) : chosen}
+            onToggle={togglePerson}
+          />
+        </div>
+      )}
+
+      <MoreOptions
+        summary="Link, notes, repeat weekly"
+        open={Boolean(draft.meetingUrl || draft.description || draft.repeatWeekly || errors.meetingUrl || errors.description || errors.repeatUntil || errors.timezone)}
+      >
+        <TextField
+          label="Meeting link"
+          type="url"
+          inputMode="url"
+          placeholder="https://"
+          value={draft.meetingUrl}
+          onChange={(e) => set({ meetingUrl: e.target.value })}
+          error={errors.meetingUrl}
         />
+        <TextAreaField
+          label="Notes"
+          value={draft.description}
+          maxLength={EVENT_DESCRIPTION_MAX}
+          onChange={(e) => set({ description: e.target.value })}
+          error={errors.description}
+        />
+        <CheckboxField label="Repeats every week" checked={draft.repeatWeekly} onChange={(e) => set({ repeatWeekly: e.target.checked })} />
         {draft.repeatWeekly && (
           <TextField
             label="Last week it happens"
@@ -258,44 +294,13 @@ function EventForm({ initial, event }: { initial: EventDraft; event: SpaceEvent 
             error={errors.repeatUntil}
           />
         )}
-      </Card>
-
-      {!event && (
-        <Card className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-slate-700">Who is invited</p>
-          <CheckboxField
-            label={`Everyone in ${space.name}`}
-            checked={inviteEveryone}
-            onChange={(e) => setInviteEveryone(e.target.checked)}
-          />
-          {!inviteEveryone && (
-            <ul className="flex flex-col">
-              {members.map((member) => (
-                <li key={member.userId}>
-                  <CheckboxField
-                    label={`@${member.profile.username}${member.userId === me.userId ? ' (you)' : ''}`}
-                    checked={chosen.has(member.userId) || member.userId === me.userId}
-                    disabled={member.userId === me.userId}
-                    onChange={(e) =>
-                      setChosen((current) => {
-                        const next = new Set(current);
-                        if (e.target.checked) next.add(member.userId);
-                        else next.delete(member.userId);
-                        return next;
-                      })
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
+        <TimeZoneSelect value={draft.timezone} onChange={(zone) => set({ timezone: zone })} error={errors.timezone} />
+      </MoreOptions>
 
       {serverError && <Notice tone="error">{serverError}</Notice>}
 
       <div className="flex gap-2">
-        <Button type="button" variant="secondary" className="flex-1" onClick={() => navigate(-1)} disabled={busy}>
+        <Button variant="ghost" onClick={() => navigate(-1)} disabled={busy}>
           Cancel
         </Button>
         <Button type="submit" className="flex-1" disabled={busy}>

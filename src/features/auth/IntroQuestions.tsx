@@ -68,15 +68,15 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
     const question = QUESTIONS[index];
 
     return (
-      <main className="flex min-h-dvh flex-col p-6">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col p-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
         {/* Outside the keyed block below, so it does not restart its colour
             transition every time a question mounts. */}
-        <div aria-hidden className="flex gap-1 pt-2">
+        <div aria-hidden className="flex gap-1.5">
           {QUESTIONS.map((_, i) => (
             <div
               key={i}
-              className={`h-0.5 flex-1 rounded-full transition-colors duration-300 ${
-                i <= index ? 'bg-accent' : 'bg-slate-200'
+              className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                i <= index ? 'bg-ink' : 'bg-raised'
               }`}
             />
           ))}
@@ -89,15 +89,15 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
           key={index}
           className="question-enter flex flex-1 flex-col justify-center gap-8"
         >
-          <h1 className="text-2xl font-bold leading-snug">{question.prompt}</h1>
+          <h1 className="text-title font-medium">{question.prompt}</h1>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             {question.options.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 onClick={() => choose(question.id, option.value)}
-                className="min-h-touch rounded-xl border border-slate-300 bg-white px-4 py-4 text-left text-base font-medium active:bg-slate-100"
+                className="min-h-[68px] rounded-2xl bg-surface px-6 py-4 text-left text-lg font-medium leading-snug active:bg-ink active:text-night"
               >
                 {option.label}
               </button>
@@ -113,11 +113,11 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
   const result = payoff(answers as Answers);
 
   return (
-    <main className="flex min-h-dvh flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
       <div className="question-enter flex flex-1 flex-col justify-center gap-5">
-        <p className="text-sm leading-relaxed text-slate-500">{result.recap}</p>
+        <p className="text-base text-muted">{result.recap}</p>
 
-        <h1 className="text-2xl font-bold leading-snug">{result.headline}</h1>
+        <h1 className="text-title font-medium">{result.headline}</h1>
 
         {/* Keyed by index, which is the correct choice for once: this list is
             derived from one static string, is never reordered or filtered, and
@@ -125,12 +125,12 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
             correctness to copy content — repeat a short line inside one band
             for rhythm and you get a duplicate key, with no test to catch it. */}
         {result.body.split('\n\n').map((paragraph, i) => (
-          <p key={i} className="text-base leading-relaxed text-slate-700">
+          <p key={i} className="text-lg leading-snug text-ink">
             {paragraph}
           </p>
         ))}
 
-        <p className="text-base leading-relaxed text-slate-700">{result.bridge}</p>
+        <p className="text-lg leading-snug text-ink">{result.bridge}</p>
 
         {/* The old beat 4, now closing the payoff.
 
@@ -143,10 +143,10 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
           alt={PHOTO.alt}
           width={480}
           height={480}
-          className="aspect-square w-28 self-center rounded-xl object-cover"
+          className="aspect-square w-24 rounded-full object-cover"
         />
 
-        <p className="text-base font-semibold leading-relaxed">{result.signoff}</p>
+        <p className="text-lg font-medium leading-snug">{result.signoff}</p>
       </div>
 
       <Button onClick={onDone} className="w-full">

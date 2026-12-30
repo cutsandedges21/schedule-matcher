@@ -1,6 +1,5 @@
 // src/features/friends/FriendsPage.tsx
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useFriends } from './useFriends';
 import FriendSearch from './FriendSearch';
@@ -8,7 +7,7 @@ import PendingRequests from './PendingRequests';
 import FriendCard from './FriendCard';
 import Button from '@/components/Button';
 import Spinner from '@/components/Spinner';
-import EmptyState from '@/components/EmptyState';
+import { InlineEmpty, Notice, PageHeader } from '@/components/Layout';
 import { copyToClipboard } from '@/lib/clipboard';
 
 export default function FriendsPage() {
@@ -28,7 +27,7 @@ export default function FriendsPage() {
 
   async function shareInvite() {
     setCopyFailed(false);
-    const text = 'Add me on Schedule Matcher so we can compare schedules and find time to hang out.';
+    const text = 'Add me on Schedule Matcher so we can see when we’re both free.';
 
     // The native share sheet is the better invite path on a phone — texting
     // or AirDropping the link beats copying it and switching apps to paste
@@ -52,59 +51,34 @@ export default function FriendsPage() {
   }
 
   return (
-    <main className="flex flex-col gap-6 pb-6">
-      <header className="px-4 pt-4">
-        <h1 className="text-2xl font-bold">Friends</h1>
-      </header>
+    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-2">
+      <PageHeader title="Friends" />
 
-      <section className="px-4">
-        <h2 className="text-sm font-semibold text-slate-500">Invite a friend</h2>
-        <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-sm text-slate-600">
-            Send your link to a friend — once they add you back, you can compare schedules.
-          </p>
-          <Button variant="secondary" onClick={() => void shareInvite()} className="mt-3 w-full">
-            {copied ? 'Link copied' : 'Share invite link'}
-          </Button>
-          {copyFailed && (
-            <p className="mt-2 text-sm text-rose-600">
-              Could not share automatically. Your link:{' '}
-              <span className="break-all font-medium">{inviteUrl}</span>
-            </p>
-          )}
-        </div>
-      </section>
-
-      {error && <p className="px-4 text-sm text-rose-600">{error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
 
       <PendingRequests requests={requests} onChanged={reload} />
 
-      <FriendSearch userId={session!.user.id} onSent={reload} />
-
-      <section className="px-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-500">Your friends</h2>
-          {friends.length > 1 && (
-            <Link to="/compare" className="text-sm font-medium underline underline-offset-4">
-              Compare several
-            </Link>
-          )}
-        </div>
-        {friends.length === 0 ? (
-          <EmptyState title="No friends yet" body="Search for a username or share your invite link." />
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {sortedFriends.map((friend) => (
-              <FriendCard
-                key={friend.id}
-                friend={friend}
-                myUserId={session!.user.id}
-                onRemoved={reload}
-              />
-            ))}
-          </ul>
+      <div className="flex flex-col gap-2">
+        <Button onClick={() => void shareInvite()} className="w-full">
+          {copied ? 'Link copied' : 'Send your invite link'}
+        </Button>
+        {copyFailed && (
+          <Notice tone="warning">
+            Could not share it. Your link: <span className="select-all break-all font-medium">{inviteUrl}</span>
+          </Notice>
         )}
-      </section>
+        <FriendSearch userId={session!.user.id} onSent={reload} />
+      </div>
+
+      {sortedFriends.length === 0 ? (
+        <InlineEmpty>Nobody yet. Send your link to the group chat.</InlineEmpty>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {sortedFriends.map((friend) => (
+            <FriendCard key={friend.id} friend={friend} />
+          ))}
+        </ul>
+      )}
     </main>
   );
 }

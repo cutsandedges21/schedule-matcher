@@ -13,6 +13,8 @@ import ImageCropper from './ImageCropper';
 import ReviewForm from './ReviewForm';
 import Button from '@/components/Button';
 import BackButton from '@/components/BackButton';
+import Face from '@/components/Face';
+import { Notice, PageHeader } from '@/components/Layout';
 import ProgressBar from '@/components/ProgressBar';
 import type { ExtractedClass } from '@/domain/types';
 
@@ -213,16 +215,15 @@ export default function UploadPage() {
 
   if (stage.name === 'extracting') {
     return (
-      <main className="flex min-h-dvh flex-col justify-center px-8" aria-busy="true">
-        <div className="w-full">
-          <ProgressBar value={stage.progress} label={stage.label} />
-          <p className="mt-4 text-center text-sm font-medium text-slate-700" aria-live="polite">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-6" aria-busy="true">
+        <Face mood="busy" />
+        <div>
+          <p className="text-title font-medium" aria-live="polite">
             {stage.label}
           </p>
-          <p className="mt-1 text-center text-xs text-slate-500">
-            This usually takes a few seconds. Keep this screen open.
-          </p>
+          <p className="mt-2 text-base text-muted">A few seconds. Keep this open.</p>
         </div>
+        <ProgressBar value={stage.progress} label={stage.label} />
       </main>
     );
   }
@@ -237,32 +238,40 @@ export default function UploadPage() {
     );
   }
 
+  const picking = stage.name === 'picking';
+
   return (
-    <main className="p-4 lg:mx-auto lg:max-w-2xl lg:py-6">
+    <main className="mx-auto max-w-2xl p-4 pt-[max(1rem,env(safe-area-inset-top))]">
       <BackButton to="/schedule" />
 
-      <h1 className="mt-1 text-2xl font-bold">Add your schedule</h1>
+      <div className="mt-5">
+        <PageHeader
+          title={picking || stage.classes.length === 0 ? 'Add your classes' : 'Check your classes'}
+          subtitle={
+            picking
+              ? 'Screenshot your schedule in Omnivox and we’ll read it.'
+              : stage.classes.length === 0
+                ? 'Type them in. It takes about two minutes.'
+                : 'Fix anything we misread, then save.'
+          }
+        />
+      </div>
 
       {error && (
-        <div className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
+        <Notice tone="error" className="mt-4">
           {error}
-        </div>
+        </Notice>
       )}
 
-      {stage.name === 'picking' ? (
-        <>
-          <p className="mt-2 text-sm text-slate-600">
-            Upload a screenshot and we'll turn it into a real schedule. You can fix anything we misread.
-          </p>
-          <div className="mt-6">
-            <ImagePicker onPick={handlePick} />
-          </div>
-          <Button variant="ghost" onClick={startManual} className="mt-3 w-full">
-            Enter manually instead
+      {picking ? (
+        <div className="mt-6 flex flex-col gap-2">
+          <ImagePicker onPick={handlePick} />
+          <Button variant="ghost" onClick={startManual} className="w-full">
+            Type them in instead
           </Button>
-        </>
+        </div>
       ) : (
-        <div className="mt-4">
+        <div className="mt-6">
           <ReviewForm
             value={stage.classes}
             onChange={(next) => setStage({ ...stage, classes: next })}

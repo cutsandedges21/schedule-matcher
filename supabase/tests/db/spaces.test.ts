@@ -176,6 +176,7 @@ describe('invite links', () => {
     const spaceId = await createSpace(owner);
     await addMember(spaceId, owner, member);
 
+    await query(db, owner.id, `update public.spaces set members_can_invite = false where id = $1`, [spaceId]);
     await expect(
       query(db, member.id, `select public.create_space_invite($1, 24, null)`, [spaceId])
     ).rejects.toThrow(/Only the owner and admins/);

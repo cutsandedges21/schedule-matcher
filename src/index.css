@@ -2,30 +2,101 @@
 @tailwind components;
 @tailwind utilities;
 
+/**
+ * Gabarito, one variable file for every weight, served from our own domain.
+ * It was drawn for an online school, so it stays clear at 13px and still has
+ * some character at 68px. Licence: src/assets/fonts/OFL.txt.
+ */
+@font-face {
+  font-family: 'Gabarito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url('./assets/fonts/gabarito-latin.woff2') format('woff2');
+}
+
 @layer base {
-  /**
-   * The default school's colours (src/domain/schools.ts). Declared here rather
-   * than only written by SchoolThemeEffect so that /login, the legal pages and
-   * the first paint before a profile loads all render correctly — every one of
-   * those is outside the authenticated tree where the effect lives.
-   */
   :root {
-    --accent: #0f172a;
-    --accent-strong: #334155;
-    --accent-soft: #f1f5f9;
-    --accent-fg: #ffffff;
+    /* Native pickers, scrollbars and autofill follow this, not our classes. */
+    color-scheme: dark;
   }
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    @apply bg-ground;
   }
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-ground font-sans text-ink antialiased;
     overscroll-behavior-y: none;
   }
   input,
   select,
   textarea {
+    /* iOS zooms the page when a focused field is smaller than this. */
     font-size: 16px;
+  }
+  ::placeholder {
+    @apply text-faint;
+    opacity: 1;
+  }
+  ::selection {
+    @apply bg-ink text-night;
+  }
+  :focus-visible {
+    outline: 2px solid theme('colors.ink');
+    outline-offset: 2px;
+  }
+
+  /* Safari centres the text of an empty date or time field and lets a long
+     one push the field wider than its column. */
+  input[type='date'],
+  input[type='time'] {
+    appearance: none;
+    min-width: 0;
+  }
+  ::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  ::-webkit-calendar-picker-indicator {
+    margin-inline-start: 0;
+    opacity: 0.6;
+  }
+  /* On a phone the whole field opens the picker, and the icon only clips the
+     year in a half width one. */
+  @media (pointer: coarse) {
+    ::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 2px solid #6a6a76;
+    background: transparent center / 14px no-repeat;
+    transition: background-color 120ms, border-color 120ms;
+  }
+  input[type='checkbox']:checked,
+  input[type='radio']:checked {
+    background-color: theme('colors.ink');
+    border-color: theme('colors.ink');
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B0B0C' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+  input[type='checkbox']:disabled,
+  input[type='radio']:disabled {
+    opacity: 0.4;
+  }
+
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
 }
 
@@ -41,6 +112,14 @@
  * custom properties, so the pace stays single-sourced in TypeScript.
  */
 @layer components {
+  /* The browser's own arrow sits flush against a rounded edge. */
+  .select-arrow {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B4B4BE' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 14px center;
+    background-repeat: no-repeat;
+    background-size: 18px;
+  }
   .intro-beat-enter {
     animation: intro-beat-enter var(--intro-duration) ease-out forwards;
   }
@@ -235,20 +314,38 @@
  * this app's install base skews heavily toward.
  */
 .shiny-username {
+  /* Three golds: the start, the rest of the word, and the glint. These are for
+     a plain dark card; `on-light` below is for a card with a colour. */
+  --shine-from: #f0a92b;
+  --shine-to: #ffd56b;
+  --shine-peak: #fff6d8;
   /* The hold position always shows exactly the 0%-50% slice (see the
-     keyframes below), so that slice is a real brown-to-gold gradient rather
-     than one flat colour — the username still reads as gradient text at rest,
-     not solid. It stops at gold, short of the bright cream peak, which lives
-     entirely past 50% — that is what stops the tail of the username sitting
-     on the bright peak while at rest; the peak only exists somewhere the hold
-     position never looks, and only shows up while the sweep is moving. */
-  background-image: linear-gradient(100deg, #92400e 0%, #fbbf24 50%, #fbbf24 62%, #fffbeb 75%, #fbbf24 88%, #92400e 100%);
+     keyframes below), so that slice is a real gradient rather than one flat
+     colour — the username still reads as gradient text at rest, not solid. The
+     peak lives entirely past 50%, so it only shows up while the sweep is
+     moving and never sits on the tail of the username. */
+  background-image: linear-gradient(
+    100deg,
+    var(--shine-from) 0%,
+    var(--shine-to) 50%,
+    var(--shine-to) 62%,
+    var(--shine-peak) 75%,
+    var(--shine-to) 88%,
+    var(--shine-from) 100%
+  );
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
   animation: shiny-username-shine 3s linear infinite;
+}
+
+/* Every card colour we ship is light, where the golds above disappear. */
+.shiny-username.on-light {
+  --shine-from: #92400e;
+  --shine-to: #a85a06;
+  --shine-peak: #f0a92b;
 }
 
 /* Quick pass, then a hold: the sweep itself covers the full 0%-200% travel by

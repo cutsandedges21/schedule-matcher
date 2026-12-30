@@ -6,7 +6,9 @@ import TopBar from './TopBar';
 
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh pb-24 lg:pb-0">
+    // pb-32 clears the floating bar, so the last thing on a page can always be
+    // scrolled out from behind it.
+    <div className="min-h-dvh pb-32 lg:pb-12">
       <DesktopNav />
       <TopBar />
       {/* The max-width keeps the full-week grid and card lists at a readable

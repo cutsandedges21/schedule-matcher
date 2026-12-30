@@ -1,14 +1,13 @@
 // src/components/Field.tsx
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { twMerge } from 'tailwind-merge';
+import { cn } from '@/lib/cn';
 
 /**
- * The input look FriendSearch and Settings already use, in one place. 16px
- * text comes from index.css (iOS zooms the page on focus below that), and the
- * 44px floor from min-h-touch.
+ * The one input look. 16px text comes from index.css (iOS zooms the page on
+ * focus below that).
  */
 export const inputClassName =
-  'min-h-touch w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 disabled:opacity-60 aria-[invalid=true]:border-rose-400';
+  'min-h-[52px] w-full rounded-xl border-2 border-transparent bg-raised px-4 text-ink outline-none transition-colors focus:border-ink disabled:opacity-50 aria-[invalid=true]:border-coral';
 
 interface FieldChrome {
   label: string;
@@ -37,18 +36,18 @@ function Chrome({
   children,
 }: FieldChrome & { id: string; hintId?: string; errorId?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-slate-700'}>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm text-muted'}>
         {label}
       </label>
       {children}
       {hint && (
-        <p id={hintId} className="text-xs text-slate-500">
+        <p id={hintId} className="text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-rose-600">
+        <p id={errorId} className="text-sm text-coral">
           {error}
         </p>
       )}
@@ -71,7 +70,7 @@ export function TextField({
         id={ids.id}
         aria-describedby={ids.describedBy}
         aria-invalid={error ? true : undefined}
-        className={twMerge(inputClassName, className)}
+        className={cn(inputClassName, className)}
         {...input}
       />
     </Chrome>
@@ -94,7 +93,7 @@ export function TextAreaField({
         aria-describedby={ids.describedBy}
         aria-invalid={error ? true : undefined}
         rows={3}
-        className={twMerge(inputClassName, 'py-2', className)}
+        className={cn(inputClassName, 'py-3', className)}
         {...textarea}
       />
     </Chrome>
@@ -118,7 +117,7 @@ export function SelectField({
         id={ids.id}
         aria-describedby={ids.describedBy}
         aria-invalid={error ? true : undefined}
-        className={twMerge(inputClassName, className)}
+        className={cn(inputClassName, 'select-arrow truncate pr-11', className)}
         {...select}
       >
         {options.map((option) => (
@@ -139,11 +138,11 @@ export function CheckboxField({
 }: { label: string; description?: string } & Omit<ComponentProps<'input'>, 'type'>) {
   const id = useId();
   return (
-    <label htmlFor={id} className={twMerge('flex min-h-touch items-start gap-3 py-2', className)}>
-      <input id={id} type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-slate-900" {...input} />
-      <span className="flex flex-col">
-        <span className="text-sm font-medium text-slate-800">{label}</span>
-        {description && <span className="text-xs text-slate-500">{description}</span>}
+    <label htmlFor={id} className={cn('flex min-h-touch cursor-pointer items-center gap-3 py-2', className)}>
+      <input id={id} type="checkbox" {...input} />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-base text-ink">{label}</span>
+        {description && <span className="text-sm text-muted">{description}</span>}
       </span>
     </label>
   );

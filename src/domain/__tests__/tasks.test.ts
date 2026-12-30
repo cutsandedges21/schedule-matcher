@@ -56,9 +56,8 @@ describe('filterTasks', () => {
     expect(ids('mine')).toEqual(['overdue', 'later']);
   });
 
-  it('separates overdue from the coming week', () => {
+  it('shows only what is late under Overdue', () => {
     expect(ids('overdue')).toEqual(['overdue']);
-    expect(ids('upcoming')).toEqual(['soon']);
   });
 
   it('never calls a finished task overdue', () => {

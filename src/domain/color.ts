@@ -8,24 +8,29 @@ export const CLASS_PALETTE = [
 export type ClassColor = (typeof CLASS_PALETTE)[number];
 
 export interface ClassColorStyles {
+  /** The fill. */
   block: string;
+  /** Text on that fill. */
   text: string;
-  accent: string;
 }
 
 /**
+ * Solid pastels with near-black text, all well past 7:1. Lime is missing on
+ * purpose: it means "free", so no class may ever be that colour. The keys are
+ * what the database stores, which is why they still read as Tailwind shades.
+ *
  * Full literal Tailwind classes — never build these by interpolation, the
  * JIT scanner cannot see interpolated names and the styles get dropped.
  */
 export const CLASS_COLORS: Record<string, ClassColorStyles> = {
-  indigo:  { block: 'bg-indigo-100 border-indigo-300',   text: 'text-indigo-900',  accent: 'bg-indigo-500' },
-  emerald: { block: 'bg-emerald-100 border-emerald-300', text: 'text-emerald-900', accent: 'bg-emerald-500' },
-  amber:   { block: 'bg-amber-100 border-amber-300',     text: 'text-amber-900',   accent: 'bg-amber-500' },
-  rose:    { block: 'bg-rose-100 border-rose-300',       text: 'text-rose-900',    accent: 'bg-rose-500' },
-  sky:     { block: 'bg-sky-100 border-sky-300',         text: 'text-sky-900',     accent: 'bg-sky-500' },
-  violet:  { block: 'bg-violet-100 border-violet-300',   text: 'text-violet-900',  accent: 'bg-violet-500' },
-  teal:    { block: 'bg-teal-100 border-teal-300',       text: 'text-teal-900',    accent: 'bg-teal-500' },
-  orange:  { block: 'bg-orange-100 border-orange-300',   text: 'text-orange-900',  accent: 'bg-orange-500' },
+  indigo: { block: 'bg-peri', text: 'text-night' },
+  emerald: { block: 'bg-mint', text: 'text-night' },
+  amber: { block: 'bg-butter', text: 'text-night' },
+  rose: { block: 'bg-pink', text: 'text-night' },
+  sky: { block: 'bg-azure', text: 'text-night' },
+  violet: { block: 'bg-lilac', text: 'text-night' },
+  teal: { block: 'bg-aqua', text: 'text-night' },
+  orange: { block: 'bg-peach', text: 'text-night' },
 };
 
 /**

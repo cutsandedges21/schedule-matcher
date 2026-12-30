@@ -6,14 +6,14 @@ describe('activeNavIndex', () => {
   it('matches each tab exactly', () => {
     expect(activeNavIndex('/')).toBe(0);
     expect(activeNavIndex('/schedule')).toBe(1);
-    expect(activeNavIndex('/spaces')).toBe(2);
-    expect(activeNavIndex('/calendar')).toBe(3);
-    expect(activeNavIndex('/tasks')).toBe(4);
+    expect(activeNavIndex('/compare')).toBe(2);
+    expect(activeNavIndex('/spaces')).toBe(3);
   });
 
   it('matches a subpath of a non-root tab, the same way NavLink without `end` does', () => {
     expect(activeNavIndex('/schedule/availability')).toBe(1);
-    expect(activeNavIndex('/spaces/abc/members')).toBe(2);
+    expect(activeNavIndex('/compare/alice')).toBe(2);
+    expect(activeNavIndex('/spaces/abc/members')).toBe(3);
   });
 
   it('does not match "/" as a prefix of every route', () => {
@@ -29,17 +29,21 @@ describe('activeNavIndex', () => {
 
   it('returns -1 for a route that is not a bottom tab', () => {
     expect(activeNavIndex('/upload')).toBe(-1);
-    expect(activeNavIndex('/compare')).toBe(-1);
     expect(activeNavIndex('/friends')).toBe(-1);
+    // Tiles on Home on a phone, tabs only on desktop.
+    expect(activeNavIndex('/calendar')).toBe(-1);
+    expect(activeNavIndex('/tasks')).toBe(-1);
   });
 
-  it('matches Friends as the extra tab on desktop', () => {
-    expect(activeNavIndex('/friends', DESKTOP_NAV_TABS)).toBe(5);
+  it('matches the extra tabs on desktop', () => {
+    expect(activeNavIndex('/calendar', DESKTOP_NAV_TABS)).toBe(4);
+    expect(activeNavIndex('/tasks', DESKTOP_NAV_TABS)).toBe(5);
+    expect(activeNavIndex('/friends', DESKTOP_NAV_TABS)).toBe(6);
     expect(activeNavIndex('/u/alice', DESKTOP_NAV_TABS)).toBe(-1);
   });
 
   it('lists only built destinations, in nav order', () => {
-    expect(NAV_TABS.map((tab) => tab.to)).toEqual(['/', '/schedule', '/spaces', '/calendar', '/tasks']);
+    expect(NAV_TABS.map((tab) => tab.to)).toEqual(['/', '/schedule', '/compare', '/spaces']);
   });
 
   it('keeps every existing destination one tap away: friends, notifications, settings', () => {

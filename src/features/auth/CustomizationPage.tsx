@@ -15,7 +15,7 @@ import { canPickCosmetics } from '@/domain/beta';
 import CardEffect from '@/features/friends/CardEffect';
 import ProfileCard from '@/features/friends/ProfileCard';
 import BackButton from '@/components/BackButton';
-import EmptyState from '@/components/EmptyState';
+import { PageHeader } from '@/components/Layout';
 import SwatchPicker, { type SwatchOption } from './SwatchPicker';
 import { useAuth } from './AuthProvider';
 import type { Profile } from '@/domain/types';
@@ -55,12 +55,9 @@ export default function CustomizationPage() {
   // still permits the write. See domain/beta.ts.
   if (!canPickCosmetics(session?.user.email, session?.user.id)) {
     return (
-      <main className="flex flex-col gap-6 p-4 pb-6">
+      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-2">
         <BackButton to="/settings" />
-        <EmptyState
-          title="Coming soon"
-          body="Card colours, banners and effects for your friend card aren't open to everyone yet — here's a taste of what's coming."
-        />
+        <PageHeader title="Your friend card" subtitle="Colours, banners and effects are coming soon." />
 
         {/*
           The same ProfileCard everywhere else, fed a real profile and a
@@ -70,7 +67,7 @@ export default function CustomizationPage() {
         */}
         <div className="flex flex-col gap-4">
           <section>
-            <h2 className="text-sm font-semibold text-slate-500">You, right now</h2>
+            <h2 className="text-heading font-medium">You, right now</h2>
             {profile && (
               <div className="mt-2">
                 <ProfileCard profile={profile} />
@@ -79,7 +76,7 @@ export default function CustomizationPage() {
           </section>
 
           <section>
-            <h2 className="text-sm font-semibold text-slate-500">What&rsquo;s coming</h2>
+            <h2 className="text-heading font-medium">What&rsquo;s coming</h2>
             <div className="mt-2">
               <ProfileCard profile={TEASER_PROFILE} />
             </div>
@@ -140,7 +137,7 @@ export default function CustomizationPage() {
       id: null,
       name: 'None',
       preview: (
-        <span className="flex h-full w-full items-center justify-center rounded-[inherit] border border-slate-200 bg-white text-xs font-semibold text-slate-400">
+        <span className="flex h-full w-full items-center justify-center rounded-[inherit] bg-surface text-xs font-semibold text-faint">
           Aa
         </span>
       ),
@@ -170,7 +167,7 @@ export default function CustomizationPage() {
     {
       id: null,
       name: 'None',
-      preview: <span className="block h-full w-full rounded-[inherit] border border-slate-200 bg-white" />,
+      preview: <span className="block h-full w-full rounded-[inherit] bg-surface" />,
     },
     // The swatch animates exactly as the real strip does, so the picker shows
     // the moving thing rather than a still of it.
@@ -205,7 +202,7 @@ export default function CustomizationPage() {
     {
       id: null,
       name: 'None',
-      preview: <span className="block h-full w-full rounded-[inherit] border border-slate-200 bg-white" />,
+      preview: <span className="block h-full w-full rounded-[inherit] bg-surface" />,
     },
     ...EFFECT_SHAPES.map((shape) => {
       const effect = effectForHue(shape, effectHue);
@@ -213,7 +210,7 @@ export default function CustomizationPage() {
         id: effect.id,
         name: `${shape[0].toUpperCase()}${shape.slice(1)}`,
         preview: (
-          <span className="flex h-full w-full items-start overflow-hidden rounded-[inherit] border border-slate-200 bg-white">
+          <span className="flex h-full w-full items-start overflow-hidden rounded-[inherit] bg-surface">
             <span className="relative block w-full" style={{ height: EFFECT_BAND_PX }}>
               <CardEffect banner={null} effect={effect} />
             </span>
@@ -229,7 +226,7 @@ export default function CustomizationPage() {
       id: effect.id,
       name: effect.name,
       preview: (
-        <span className="flex h-full w-full items-center justify-center rounded-[inherit] border border-slate-200 bg-white">
+        <span className="flex h-full w-full items-center justify-center rounded-[inherit] bg-surface">
           <span className="block h-5 w-5 rounded-full" style={{ backgroundColor: effect.colour }} />
         </span>
       ),
@@ -237,11 +234,9 @@ export default function CustomizationPage() {
   });
 
   return (
-    <main className="flex flex-col gap-6 p-4 pb-6">
-      <div>
-        <BackButton to="/settings" />
-        <h1 className="mt-1 text-2xl font-bold">Customization</h1>
-      </div>
+    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 pt-2">
+      <BackButton to="/settings" />
+      <PageHeader title="Your friend card" />
 
       {/*
         The real thing, not a mock-up: the same ProfileCard the Friends page
@@ -253,7 +248,7 @@ export default function CustomizationPage() {
         is not a thing, and a link out of the page you are editing is a trap.
       */}
       <section>
-        <h2 className="text-sm font-semibold text-slate-500">What your friends see</h2>
+        <h2 className="text-heading font-medium">What your friends see</h2>
         {profile && (
           <div className="mt-2">
             <ProfileCard profile={profile} />

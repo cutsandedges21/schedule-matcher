@@ -1,6 +1,7 @@
 // src/features/marketing/WifiPage.tsx
 import { Link } from 'react-router-dom';
 import Button from '@/components/Button';
+import Face from '@/components/Face';
 import { signInWithGoogle } from '@/features/auth/signIn';
 
 /**
@@ -37,54 +38,48 @@ export default function WifiPage() {
   // action a poster-scanner has to go looking for is a call to action that
   // does not get tapped. Taller screens centre the block in the slack, so they
   // lose nothing by it.
+  //
+  // Lime because it is the app's colour for "free", which is what the poster
+  // promised.
   return (
-    <main className="flex min-h-dvh flex-col justify-between gap-6 p-6">
-      <div className="flex flex-1 flex-col justify-center gap-5 text-center">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-4xl font-bold tracking-tight">There is no wifi.</h1>
-          {/* slate-500, not slate-400: this is read on a phone in a bright
-              hallway, and slate-400 on the slate-50 body is 2.45:1 — under the
-              3:1 floor for large text. slate-500 is 4.55:1. */}
-          <p className="text-2xl font-bold tracking-tight text-slate-500">I lied.</p>
+    <main className="flex min-h-dvh flex-col justify-between gap-6 bg-free p-6 text-night">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6">
+        <Face mood="awake" />
+        <div>
+          <h1 className="text-[clamp(3rem,17vw,5.5rem)] font-medium leading-[0.92] tracking-[-0.04em]">There is no wifi.</h1>
+          <p className="mt-2 text-[2rem] font-medium leading-none tracking-[-0.02em]">I lied.</p>
         </div>
 
-        <p className="mx-auto max-w-xs text-balance text-sm leading-relaxed text-slate-600">
-          In my defence: a poster that said &ldquo;check out my app&rdquo; would not have worked
-          on you. This did.
-        </p>
-
-        <div className="mx-auto flex max-w-xs flex-col gap-3 text-balance leading-relaxed text-slate-900">
+        <div className="flex flex-col gap-2 text-base leading-snug min-[360px]:gap-3 min-[360px]:text-lg min-[360px]:leading-snug">
+          <p>
+            In my defence: a poster that said &ldquo;check out my app&rdquo; would not have worked on you. This did.
+          </p>
           <p>You screenshot your class schedule. It reads it for you.</p>
           <p>Then you and your friends can see every hour you&rsquo;re all free at the same time.</p>
-          <p className="text-slate-600">
+          <p className="hidden min-[360px]:block">
             No more sending screenshots to the group chat and doing the math yourself.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-3">
-        <Button onClick={() => void signInWithGoogle()} className="w-full">
-          Okay, show me! &rarr;
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3">
+        <Button onClick={() => void signInWithGoogle()} className="w-full bg-night text-ink active:bg-surface">
+          Okay, show me!
         </Button>
 
-        <p className="text-balance text-center text-xs leading-relaxed text-slate-600">
-          Built by a Vanier student. Completely free. No ads. Nothing to buy.
+        <p className="text-center text-sm">
+          Built by a Vanier student. Completely free. Nothing to buy.
           <br />
-          <Link to="/privacy" className="underline underline-offset-2">
+          <Link to="/privacy" className="underline underline-offset-4">
             privacy
           </Link>
           {' · '}
-          <Link to="/terms" className="underline underline-offset-2">
+          <Link to="/terms" className="underline underline-offset-4">
             terms
           </Link>
         </p>
 
-        {/* One step lighter than the line above it, which keeps the hierarchy
-            the old slate-400 gave — but at 4.55:1 rather than 2.45:1, which
-            matters more at 12px than the half-shade of contrast does. */}
-        <p className="text-center text-xs leading-relaxed text-slate-500">
-          Close it if you want. I&rsquo;m just trying to help people out.
-        </p>
+        <p className="text-center text-sm">Close it if you want. I&rsquo;m just trying to help people out.</p>
       </div>
     </main>
   );

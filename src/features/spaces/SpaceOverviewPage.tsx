@@ -1,26 +1,35 @@
 // src/features/spaces/SpaceOverviewPage.tsx
 import { Link } from 'react-router-dom';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { canInSpace } from '@/domain/spaces';
+import { useNow } from '@/lib/useNow';
+import { canInSpace, SHARE_LEVELS } from '@/domain/spaces';
 import { occurrencesInRange, responseOf } from '@/domain/events';
 import { pollIsOpen } from '@/domain/polls';
-import { assignmentProgress, filterTasks, progressLabel } from '@/domain/tasks';
-import { formatRangeIn } from '@/domain/zonedTime';
+import { filterTasks } from '@/domain/tasks';
+import { epochToZoned, formatDateKey, formatTimeIn } from '@/domain/zonedTime';
 import { buttonClassName } from '@/components/Button';
-import { Badge, Card, InlineEmpty, Notice, Section } from '@/components/Layout';
-import Spinner from '@/components/Spinner';
+import DateChip from '@/components/DateChip';
+import { Badge, MoreLink, Notice, Section, rowClassName } from '@/components/Layout';
+import Tile from '@/components/Tile';
+import TwoLines from '@/components/TwoLines';
 import { listSpaceEvents } from '@/features/events/api';
 import { listPolls, myVotedPollIds } from '@/features/polls/api';
+import { listResources } from '@/features/resources/api';
 import { listSpaceTasks } from '@/features/tasks/api';
 import ActivityList from './ActivityList';
+import ShareAsk from './ShareAsk';
 import { useSpace } from './SpaceLayout';
 import { listActivity } from './api';
 
 const DAY = 86_400_000;
 
+/**
+ * The front page of a space: one big thing to do, then a tile per section with
+ * what is waiting in it. Every section is on screen, so none can be missed.
+ */
 export default function SpaceOverviewPage() {
   const { space, members, me } = useSpace();
-  const now = Date.now();
+  const now = useNow();
   const base = `/spaces/${space.id}`;
   const events = useAsyncData(
     () => listSpaceEvents(space.id, new Date(now).toISOString(), new Date(now + 30 * DAY).toISOString()),
@@ -30,143 +39,110 @@ export default function SpaceOverviewPage() {
   const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load polls.');
   const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.');
   const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load tasks.');
-  const activity = useAsyncData(() => listActivity([space.id], 12), [space.id], 'Could not load recent activity.');
+  const links = useAsyncData(() => listResources(space.id), [space.id], 'Could not load links.');
+  const activity = useAsyncData(() => listActivity([space.id], 5), [space.id], 'Could not load recent activity.');
   const canInvite = canInSpace({ role: me.role, membersCanInvite: space.membersCanInvite }, 'invite');
 
-  const upcoming = occurrencesInRange(events.data ?? [], now, now + 30 * DAY)
-    .filter((o) => o.event.status === 'confirmed')
-    .slice(0, 3);
-  const waiting = (polls.data ?? []).filter((p) => pollIsOpen(p, now) && !(voted.data?.has(p.id) ?? true));
-  const allTasks = tasks.data ?? [];
-  const open = filterTasks(allTasks, 'all', me.userId, now);
-  const overdue = filterTasks(allTasks, 'overdue', me.userId, now);
-  const mine = filterTasks(allTasks, 'mine', me.userId, now);
-  const assignments = allTasks.filter((t) => t.parentId === null && (t.isAssignment || allTasks.some((c) => c.parentId === t.id)));
-  const activeAssignments = assignments.filter((a) => assignmentProgress(a, allTasks).percent < 100).slice(0, 3);
+  const upcoming = occurrencesInRange(events.data ?? [], now, now + 30 * DAY).filter((o) => o.event.status === 'confirmed');
+  const next = upcoming[0];
+  const openPolls = (polls.data ?? []).filter((p) => pollIsOpen(p, now));
+  const toVote = openPolls.filter((p) => !(voted.data?.has(p.id) ?? true)).length;
+  const open = filterTasks(tasks.data ?? [], 'all', me.userId, now).length;
+  const late = filterTasks(tasks.data ?? [], 'overdue', me.userId, now).length;
+  const share = SHARE_LEVELS.find((level) => level.id === me.shareLevel);
 
   return (
-    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
-      <div className="flex flex-col gap-6">
-        {space.description && (
-          <Card>
-            <p className="whitespace-pre-line text-sm text-slate-700">{space.description}</p>
-          </Card>
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <div className="flex flex-col gap-3">
+        <ShareAsk />
+        {members.length === 1 ? (
+          <Notice className="text-base">
+            It&rsquo;s just you so far.{' '}
+            {canInvite ? 'Invite your group, then find a time that works.' : 'Ask the owner to invite the rest of your group.'}
+          </Notice>
+        ) : null}
+
+        {members.length === 1 && canInvite ? (
+          <Link to={`${base}/members`} className={buttonClassName('primary')}>
+            Invite people
+          </Link>
+        ) : (
+          <Link to={`${base}/availability`} className={buttonClassName('primary')}>
+            Find a time
+          </Link>
         )}
 
         <div className="grid grid-cols-2 gap-2">
-          <Link to={`${base}/availability`} className={buttonClassName('primary', 'col-span-2')}>
-            Plan something: find a time
-          </Link>
-          <Link to={`${base}/events/new`} className={buttonClassName('secondary', undefined, 'sm')}>
-            New event
-          </Link>
-          <Link to={`${base}/tasks?new=1`} className={buttonClassName('secondary', undefined, 'sm')}>
-            New task
-          </Link>
-          <Link to={`${base}/polls/new`} className={buttonClassName('secondary', undefined, 'sm')}>
-            New poll
-          </Link>
-          <Link to={`${base}/resources`} className={buttonClassName('secondary', undefined, 'sm')}>
-            Saved links
-          </Link>
+          <Tile
+            to={`${base}/calendar`}
+            icon="calendar"
+            label="Calendar"
+            detail={
+              events.data &&
+              (next
+                ? `${formatDateKey(epochToZoned(next.start, space.timezone).date, 'weekday')} ${formatTimeIn(next.start, space.timezone)}`
+                : 'Nothing yet')
+            }
+          />
+          <Tile
+            to={`${base}/tasks`}
+            icon="tasks"
+            label="Tasks"
+            detail={tasks.data && (open === 0 ? 'All done' : `${open} open`)}
+            badge={late > 0 && <Badge tone="red">{late} late</Badge>}
+          />
+          <Tile
+            to={`${base}/polls`}
+            icon="poll"
+            label="Polls"
+            detail={polls.data && (openPolls.length === 0 ? 'None open' : `${openPolls.length} open`)}
+            badge={toVote > 0 && <Badge tone="blue">Vote</Badge>}
+          />
+          <Tile
+            to={`${base}/resources`}
+            icon="link"
+            label="Links"
+            detail={links.data && (links.data.length === 0 ? 'None yet' : `${links.data.length} saved`)}
+          />
+          <Tile
+            to={`${base}/members`}
+            icon="users"
+            label="Members"
+            detail={`${members.length} ${members.length === 1 ? 'person' : 'people'}`}
+          />
+          <Tile to={`${base}/settings`} icon="settings" label="Settings" detail={share?.label} />
         </div>
+      </div>
 
-        {members.length === 1 && (
-          <Notice tone="info">
-            You are the only member so far.{' '}
-            {canInvite ? (
-              <Link to={`${base}/members`} className="font-semibold underline">
-                Invite your group
-              </Link>
-            ) : (
-              'Ask the owner to invite the rest of your group.'
-            )}{' '}
-            — finding a time needs at least two people.
-          </Notice>
-        )}
-
-        <Section title="Coming up" action={<Link to={`${base}/calendar`} className="text-sm font-medium underline underline-offset-4">Calendar</Link>}>
-          {events.loading && !events.data ? (
-            <Spinner inline />
-          ) : upcoming.length === 0 ? (
-            <InlineEmpty>Nothing scheduled in the next 30 days.</InlineEmpty>
-          ) : (
-            <ul className="flex flex-col gap-1.5">
-              {upcoming.map(({ event, start, end }) => {
+      <div className="flex flex-col gap-6">
+        {upcoming.length > 0 && (
+          <Section title="Coming up" action={upcoming.length > 3 && <MoreLink to={`${base}/calendar`}>All</MoreLink>}>
+            <ul className="flex flex-col gap-2">
+              {upcoming.slice(0, 3).map(({ event, start, end }) => {
                 const response = responseOf(event, me.userId);
                 return (
                   <li key={`${event.id}-${start}`}>
-                    <Link to={`${base}/events/${event.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 active:bg-slate-50">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{event.title}</span>
-                        <span className="block truncate text-xs text-slate-500">{formatRangeIn(start, end, space.timezone)}</span>
-                      </span>
-                      {response === 'pending' && <Badge tone="sky">Reply</Badge>}
-                      {response === 'going' && <Badge tone="emerald">Going</Badge>}
+                    <Link to={`${base}/events/${event.id}`} className={rowClassName}>
+                      <DateChip date={epochToZoned(start, space.timezone).date} />
+                      <TwoLines
+                        title={event.title}
+                        detail={`${formatTimeIn(start, space.timezone)} – ${formatTimeIn(end, space.timezone)}`}
+                      />
+                      {response === 'pending' && <Badge tone="blue">Reply</Badge>}
+                      {response === 'going' && <Badge tone="green">Going</Badge>}
                     </Link>
                   </li>
                 );
               })}
             </ul>
-          )}
-        </Section>
-
-        {waiting.length > 0 && (
-          <Section title="Waiting for your vote">
-            <ul className="flex flex-col gap-1.5">
-              {waiting.map((poll) => (
-                <li key={poll.id}>
-                  <Link to={`${base}/polls/${poll.id}`} className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold">
-                    <span className="truncate">{poll.question}</span>
-                    <span aria-hidden>›</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </Section>
         )}
-      </div>
 
-      <div className="flex flex-col gap-6">
-        <Section title="Tasks" action={<Link to={`${base}/tasks`} className="text-sm font-medium underline underline-offset-4">All tasks</Link>}>
-          <Card className="flex flex-col gap-3">
-            <p className="text-sm text-slate-700">
-              {open.length} open · {mine.length} yours
-              {overdue.length > 0 && <span className="font-semibold text-rose-700"> · {overdue.length} overdue</span>}
-            </p>
-            {activeAssignments.map((assignment) => {
-              const progress = assignmentProgress(assignment, allTasks);
-              return (
-                <div key={assignment.id}>
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate font-medium">{assignment.title}</span>
-                    <span className="shrink-0 text-xs text-slate-500">{progressLabel(progress)}</span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label={`${assignment.title}: ${progressLabel(progress)}`}
-                    aria-valuenow={progress.percent}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200"
-                  >
-                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress.percent}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </Card>
-        </Section>
-
-        <Section title="Recent activity">
-          {activity.loading && !activity.data ? (
-            <Spinner inline label="Loading activity" />
-          ) : activity.error ? (
-            <Notice tone="warning">{activity.error}</Notice>
-          ) : (
+        {(activity.data ?? []).length > 0 && (
+          <Section title="Lately">
             <ActivityList items={activity.data ?? []} viewerId={me.userId} />
-          )}
-        </Section>
+          </Section>
+        )}
       </div>
     </div>
   );

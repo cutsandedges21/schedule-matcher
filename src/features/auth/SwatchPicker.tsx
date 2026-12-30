@@ -30,13 +30,8 @@ interface Props {
  * pickers in Settings so that a colour, a banner and an effect are chosen the
  * same way.
  *
- * The selection ring uses `ring-accent` — the *viewer's* own school. That is
- * correct here and only here: Settings is the one screen where the colours on
- * display belong to the person looking at them. Everywhere a friend's
- * cosmetics are drawn, they go through inline styles instead.
- *
- * `ring-offset-slate-50` matches the page background. Left at its default the
- * offset renders white, which shows as a halo on the slate-50 page.
+ * `ring-offset-ground` matches the page background. Left at its default the
+ * offset renders white, which shows as a halo on the black page.
  */
 export default function SwatchPicker({
   title,
@@ -49,8 +44,8 @@ export default function SwatchPicker({
 }: Props) {
   return (
     <section>
-      <h2 className="text-sm font-semibold text-slate-500">{title}</h2>
-      <p className="mt-1 text-xs text-slate-500">{description}</p>
+      <h2 className="text-heading font-medium">{title}</h2>
+      <p className="mt-1 text-base text-muted">{description}</p>
 
       <ul
         role="radiogroup"
@@ -58,7 +53,7 @@ export default function SwatchPicker({
         // Full literal class names, never interpolated — the JIT scanner
         // cannot see `grid-cols-${n}` and drops it silently (domain/color.ts).
         className={
-          columns === 8 ? 'mt-2 grid grid-cols-8 gap-1.5' : 'mt-2 grid grid-cols-4 gap-2'
+          columns === 8 ? 'mt-3 grid grid-cols-8 gap-1.5' : 'mt-3 grid grid-cols-4 gap-2'
         }
       >
         {options.map((option) => {
@@ -87,8 +82,8 @@ export default function SwatchPicker({
                   className={
                     selected
                       ? columns === 8
-                        ? 'block h-12 w-full overflow-hidden rounded-md ring-2 ring-accent ring-offset-2 ring-offset-slate-50'
-                        : 'block h-12 w-full overflow-hidden rounded-xl ring-2 ring-accent ring-offset-2 ring-offset-slate-50'
+                        ? 'block h-12 w-full overflow-hidden rounded-md ring-2 ring-ink ring-offset-2 ring-offset-ground'
+                        : 'block h-12 w-full overflow-hidden rounded-xl ring-2 ring-ink ring-offset-2 ring-offset-ground'
                       : columns === 8
                         ? 'block h-12 w-full overflow-hidden rounded-md'
                         : 'block h-12 w-full overflow-hidden rounded-xl'
@@ -100,14 +95,14 @@ export default function SwatchPicker({
                     of those is noise, and the swatch already says everything.
                     The button keeps its aria-label, so nothing is lost to a
                     screen reader. */}
-                {columns === 4 && <span className="text-[11px] text-slate-500">{option.name}</span>}
+                {columns === 4 && <span className="text-sm text-muted">{option.name}</span>}
               </button>
             </li>
           );
         })}
       </ul>
 
-      {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-coral">{error}</p>}
     </section>
   );
 }

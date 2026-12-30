@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { DESKTOP_NAV_TABS, UTILITY_LINKS, activeNavIndex } from '@/domain/navTabs';
+import Mark from './Mark';
 import UtilityLinks from './UtilityLinks';
 
 interface PillRect {
@@ -52,17 +53,17 @@ export default function DesktopNav() {
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-20 hidden border-b border-slate-200 bg-white/95 backdrop-blur lg:block">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-8 py-2">
-        <Link to="/" className="text-lg font-bold text-slate-900">
-          Schedule Matcher
+    <header className="sticky top-0 z-20 hidden bg-ground/90 backdrop-blur lg:block">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-10 py-4">
+        <Link to="/" aria-label="Schedule Matcher, home" className="flex min-h-touch items-center">
+          <Mark />
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-4">
-          <ul className="relative flex gap-1">
+        <nav aria-label="Main" className="flex items-center gap-3">
+          <ul className="relative flex rounded-full bg-surface p-1">
             {pill && (
               <span
                 aria-hidden
-                className="absolute inset-y-0 rounded-full bg-accent transition-all duration-200 ease-out motion-reduce:transition-none"
+                className="absolute inset-y-1 rounded-full bg-ink transition-all duration-200 ease-out motion-reduce:transition-none"
                 style={{ left: pill.left, width: pill.width }}
               />
             )}
@@ -85,8 +86,8 @@ export default function DesktopNav() {
                   to={tab.to}
                   end={tab.to === '/'}
                   className={({ isActive }) =>
-                    `block rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                      isActive ? 'text-accent-fg' : 'text-slate-600'
+                    `flex min-h-touch items-center rounded-full px-4 text-[15px] font-semibold transition-colors ${
+                      isActive ? 'text-night' : 'text-muted hover:text-ink'
                     }`
                   }
                 >

@@ -1,30 +1,30 @@
 import type { ComponentProps } from 'react';
-import { twMerge } from 'tailwind-merge';
+import { cn } from '@/lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'md' | 'sm';
 
 /**
- * `primary` follows the student's school (src/domain/schools.ts) via the
- * accent custom properties. `disabled` stays slate deliberately: a disabled
- * button tinted with the school colour reads as enabled-but-odd rather than
- * as unavailable.
+ * White is the one thing to press on a screen, so aim for a single `primary`
+ * per view. `danger` is for the button that deletes; a quiet "Remove" in a
+ * list is a `ghost` with `text-coral`.
  */
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-fg active:bg-accent-strong disabled:bg-slate-400',
-  secondary: 'bg-white text-slate-900 border border-slate-300 active:bg-slate-100',
-  ghost: 'bg-transparent text-slate-600 active:bg-slate-100',
+  primary: 'bg-ink text-night active:bg-[#DCDCE1]',
+  secondary: 'bg-raised text-ink active:bg-high',
+  ghost: 'bg-transparent text-muted active:bg-raised',
+  danger: 'bg-coral text-night active:opacity-85',
 };
 
 /**
- * `sm` narrows the padding and type, never the height: two side-by-side
- * actions in a list row (Accept / Decline) have to fit next to a username on a
- * 320px screen, but shrinking below the 44px touch target to buy that space
- * would trade a layout problem for a tap-accuracy one.
+ * `sm` never drops below the 44px touch target: two side-by-side actions in a
+ * list row (Accept / Decline) have to fit next to a username on a 320px
+ * screen, but shrinking the height to buy that space would trade a layout
+ * problem for a tap-accuracy one.
  */
 const SIZES: Record<Size, string> = {
-  md: 'px-4 text-base',
-  sm: 'px-3 text-sm',
+  md: 'min-h-[52px] px-6 text-base',
+  sm: 'min-h-touch px-4 text-sm',
 };
 
 /**
@@ -39,8 +39,8 @@ export function buttonClassName(
   className?: string,
   size: Size = 'md'
 ): string {
-  return twMerge(
-    'min-h-touch inline-flex items-center justify-center rounded-xl font-semibold transition-colors disabled:cursor-not-allowed',
+  return cn(
+    'inline-flex items-center justify-center rounded-full font-semibold transition-[background-color,opacity,transform] active:scale-[0.98] motion-reduce:transform-none disabled:pointer-events-none disabled:opacity-40',
     SIZES[size],
     VARIANTS[variant],
     className

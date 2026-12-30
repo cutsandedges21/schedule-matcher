@@ -1,11 +1,11 @@
 // src/components/Layout.tsx
 //
-// The page furniture the original screens write out by hand — a bold page
-// title, small grey section headings, white rounded cards, a tinted notice —
-// as components, so the new screens match them without re-deriving the
-// classes each time.
+// Page furniture, so every screen has the same big title, section headings,
+// cards and notices without re-deriving the classes each time.
 import type { ReactNode } from 'react';
-import { twMerge } from 'tailwind-merge';
+import { Link } from 'react-router-dom';
+import { cn } from '@/lib/cn';
+import Icon from './Icon';
 
 export function PageHeader({
   title,
@@ -17,10 +17,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex items-start justify-between gap-3">
+    <header className="flex min-h-touch items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+        <h1 className="break-words text-title font-medium">{title}</h1>
+        {subtitle && <p className="mt-2 text-base text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
@@ -40,24 +40,38 @@ export function Section({
 }) {
   return (
     <section className={className}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-500">{title}</h2>
+      <div className="flex min-h-touch items-center justify-between gap-3">
+        <h2 className="text-heading font-medium">{title}</h2>
         {action}
       </div>
-      <div className="mt-2">{children}</div>
+      <div className="mt-1">{children}</div>
     </section>
   );
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={twMerge('rounded-2xl border border-slate-200 bg-white p-4', className)}>{children}</div>;
+/** The "see all of these" link on the right of a Section heading. */
+export function MoreLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="flex min-h-touch shrink-0 items-center gap-1 text-sm font-medium text-muted">
+      {children}
+      <Icon name="chevron-right" className="h-4 w-4" />
+    </Link>
+  );
 }
 
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('rounded-2xl bg-surface p-5', className)}>{children}</div>;
+}
+
+/** One tappable line in a list. Use with `rowClassName` on a Link or a button. */
+export const rowClassName =
+  'flex min-h-[64px] w-full items-center gap-3 rounded-xl bg-surface px-4 py-3 text-left active:bg-raised';
+
 const NOTICE_TONES = {
-  warning: 'border-amber-200 bg-amber-50 text-amber-900',
-  error: 'border-rose-200 bg-rose-50 text-rose-800',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-  info: 'border-slate-200 bg-slate-100 text-slate-700',
+  warning: 'bg-butter-dim text-butter',
+  error: 'bg-coral-dim text-coral',
+  success: 'bg-surface text-ink',
+  info: 'bg-surface text-muted',
 } as const;
 
 export function Notice({
@@ -72,7 +86,7 @@ export function Notice({
   return (
     <div
       role={tone === 'error' ? 'alert' : undefined}
-      className={twMerge('rounded-xl border p-3 text-sm', NOTICE_TONES[tone], className)}
+      className={cn('rounded-xl px-4 py-3 text-sm leading-relaxed', NOTICE_TONES[tone], className)}
     >
       {children}
     </div>
@@ -81,26 +95,26 @@ export function Notice({
 
 /** A quiet "nothing here yet" inside a card or section — EmptyState is the full-page version. */
 export function InlineEmpty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{children}</p>;
+  return <p className="rounded-xl bg-surface px-4 py-4 text-base text-muted">{children}</p>;
 }
 
-export function Badge({
-  children,
-  tone = 'slate',
-}: {
-  children: ReactNode;
-  tone?: 'slate' | 'amber' | 'rose' | 'emerald' | 'sky' | 'violet';
-}) {
-  const tones = {
-    slate: 'bg-slate-100 text-slate-700',
-    amber: 'bg-amber-100 text-amber-900',
-    rose: 'bg-rose-100 text-rose-800',
-    emerald: 'bg-emerald-100 text-emerald-900',
-    sky: 'bg-sky-100 text-sky-900',
-    violet: 'bg-violet-100 text-violet-900',
-  } as const;
+/** Full literal classes, never interpolated: see src/domain/color.ts. */
+const BADGE_TONES = {
+  grey: 'bg-raised text-ink',
+  yellow: 'bg-butter text-night',
+  red: 'bg-coral text-night',
+  green: 'bg-mint text-night',
+  blue: 'bg-azure text-night',
+  purple: 'bg-lilac text-night',
+} as const;
+
+export type BadgeTone = keyof typeof BADGE_TONES;
+
+export function Badge({ children, tone = 'grey' }: { children: ReactNode; tone?: BadgeTone }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>
+    <span
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${BADGE_TONES[tone]}`}
+    >
       {children}
     </span>
   );

@@ -142,21 +142,23 @@ to the browser console.
 
 ## Comparing
 
-Two entry points, on purpose:
+One screen, `src/features/compare/ComparePage.tsx`, behind two addresses:
 
-- `/compare/:username` — the original 1:1 view. Two lanes, full class names,
-  shared classes spanning the full width.
-- `/compare?with=alice,bob` — up to `MAX_GROUP_FRIENDS` (5) friends plus you.
-  The selection lives in the query string so back steps through it and a group
-  is shareable as a link. Usernames in `with=` that are not accepted friends
-  are dropped: their classes come back empty under RLS, which would make the
-  group look freer than it is.
+- `/compare?with=alice,bob` holds up to `MAX_GROUP_FRIENDS` (5) friends plus
+  you. The selection lives in the query string, so back steps through it and a
+  group is shareable as a link. Usernames that are not accepted friends are
+  dropped: their classes come back empty under RLS, which would make the group
+  look freer than it is.
+- `/compare/:username` is the same screen with one friend picked, kept because
+  the links are out there.
 
-Six lanes on a phone leaves ~50px each, so the group grid leads with the
-summary — everyone-free windows and classes in common — and treats the grid as
-a shape you tap into rather than read. Anyone in the group with no saved
-schedule is called out explicitly, because "no classes" and "free all week"
-are the same thing to `computeGroupFree` and only one of them is true.
+Opened with nobody picked, it goes back to the last group (`lastGroup.ts`, in
+localStorage, on this device only).
+
+It answers in this order: who is free right now, which gaps the group shares on
+the day you tapped, then everyone's day side by side. Anyone with no saved
+schedule is called out by name, because "no classes" and "free all week" are the
+same thing to `computeGroupFree` and only one of them is true.
 
 ## Spaces
 
@@ -172,9 +174,101 @@ time, a calendar, tasks, polls, saved links and notifications. Design:
   and RPCs as a signed-in student. Change a policy, run the suite.
 - **Availability privacy** is per space: hidden, free/busy only (default), or
   full details. Other spaces only ever see you as busy.
-- **Reminders have no background job.** `sync_my_reminders()` runs when the
-  app is open, so a reminder shows the next time the student opens it. No
-  email or push.
+- **Members can invite by default** in spaces created after migration 0020.
+
+### Public spaces
+
+A space is private unless its owner makes it public (migration 0023). Public ones
+are listed for every student under Spaces, Public, and joined with one tap.
+`school` says which college one is for, as a label to filter by: anybody can join
+either.
+
+Sign-in is any Google account and nobody checks the college, so a public space
+has to be safe with a stranger in it. Three things hold that up, and all three
+are enforced in Postgres:
+
+- **From outside** you see a name, a description, a head count and when they next
+  meet. Never who is in it, and never where. Only `public_spaces()` can look.
+- **Your schedule starts hidden** in one, class names can never be shown there,
+  and making a space public hides everybody's again.
+- **Whoever is removed stays out** (`space_bans`), by tap or by link, until an
+  admin invites them.
+
+**Reports** are in `space_reports`, and the official account gets a notice for
+each. A public space that three different students report leaves the list by
+itself until you look:
+
+```sql
+-- what is open
+select created_at, space_name, reason, space_id from public.space_reports
+where resolved_at is null order by created_at desc;
+
+-- nothing wrong with it: back on the list
+update public.space_reports set resolved_at = now() where space_id = '<space id>';
+
+-- take it down for good. The report keeps its name and who owned it
+delete from public.spaces where id = '<space id>';
+```
+
+## Term dates
+
+`school_terms` and `school_days` (migration 0020) say when each college has
+classes. Picking a college in the app is all a student does; outside those dates
+their classes stop counting as busy in Find a time and in event warnings.
+
+**Add each new term before it starts.** Without it, classes count as busy again
+once the last term's `break_until` passes, which is the safe way to be wrong:
+
+```sql
+insert into public.school_terms (school, term, name, first_day, last_day, break_until)
+values ('vanier', 'fall-2027', 'Fall 2027', '2027-08-23', '2027-12-09', null);
+-- weekday 1-7 when classes run on another day's schedule, null when there are none
+insert into public.school_days (school, day, reason, follows_weekday)
+values ('vanier', '2027-10-11', 'Thanksgiving', null);
+```
+
+(Those dates are examples. Copy the real ones from the college's calendar.)
+
+## Push and email
+
+Off until configured; the app then behaves as before. To switch push on:
+
+1. Apply migration 0021.
+2. `npx web-push generate-vapid-keys`
+3. Set the function's secrets and deploy it. `CRON_SECRET` is any long random string:
+
+   ```bash
+   npx supabase secrets set --project-ref <ref> CRON_SECRET=... VAPID_PUBLIC_KEY=... \
+     VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:schedulematcher.info@gmail.com \
+     APP_URL=https://www.schedulematcher.app
+   npx supabase functions deploy deliver-notifications --no-verify-jwt --project-ref <ref>
+   ```
+4. Fill in and run `supabase/setup/notifications_cron.sql` in the SQL Editor.
+5. In Vercel, set `VITE_VAPID_PUBLIC_KEY` to the same public key and redeploy.
+
+Email needs a Resend account with a verified domain: add `RESEND_API_KEY` and
+`EMAIL_FROM` to the secrets, and `VITE_EMAIL_NOTIFICATIONS=true` in Vercel. It is
+only sent when no push got through.
+
+iPhones allow push only from the home-screen app, on iOS 16.4 or later.
+
+## Sponsors
+
+"Where to meet" (`src/features/sponsors/WhereToMeet.tsx`) suggests local
+businesses that pay for the spot: under Find a time, under Compare when the day
+has a shared gap, and on an event that is still ahead. With none live for the
+campus it renders nothing. How to add, pause and report on one:
+[SPONSORS.md](SPONSORS.md).
+
+- **One card per category, drawn on every load** (`pickSponsors` in
+  `src/domain/sponsors.ts`). Sponsors in the same category share that card. One
+  with `priority` is drawn three times as often and comes first.
+- **Every card says Sponsored,** and the privacy policy (3.7 and 5.4) says what
+  is counted. Change what is stored or sent and those clauses change with it.
+- **A sponsor gets totals, never names.** `sponsor_events` follows `app_events`
+  below: students write their own rows and read none.
+- **Logos come from us** (`sponsors_logo_hosted_by_us` in migration 0022). An
+  image on the sponsor's server would give them every viewer's IP address.
 
 ## Phase 0 analytics
 
@@ -217,40 +311,50 @@ fall Aug–Dec) and are duplicated in `phase0.sql`, which cannot import them.
 read Montreal local time, not UTC — a term ticks over at midnight where the
 student is.
 
-## School themes
+## The look
 
-Students pick their college in Settings and the app's accent colour follows —
-Vanier red, Dawson blue, and so on. The table lives in `src/domain/schools.ts`
-and is the only place to touch when adding a college; the id format check in
-migration `0006_school.sql` is duplicated there as `SCHOOL_ID_PATTERN`, and
-`schools.test.ts` asserts they agree, so the picker can never offer an id the
-database refuses.
+One dark theme. Every colour, size and corner radius is named in
+`tailwind.config.js`, with the reason next to it. The rules that are easy to
+undo by accident:
 
-The colour reaches the UI as CSS custom properties (`--accent`,
-`--accent-strong`, `--accent-soft`, `--accent-fg`) written onto `:root` by
-`SchoolThemeEffect`, which Tailwind exposes as the `accent` colour family
-(`bg-accent`, `text-accent-fg`, …). Never build these class names by
-interpolation — the JIT scanner cannot see them and silently drops the styles,
-which is the same trap documented in `src/domain/color.ts`.
+- **Lime means "free" and nothing else.** Not buttons, not badges, not
+  decoration. A student should be able to find free time without reading.
+- **White is the button.** One white pill per screen, the thing most people came
+  to do. Everything else is grey or plain text.
+- **Pastels belong to things**: a class, a person, a space. `colorForClass()` in
+  `src/domain/color.ts` hashes the name, so the same course is the same colour
+  for every student, which is what makes a shared class obvious side by side.
+- **Never build a class name by interpolation.** Tailwind only sees whole
+  strings and drops the rest without a word.
+- **Join class names with `cn` from `src/lib/cn.ts`,** not a bare `twMerge`: the
+  custom sizes are registered there, and without that `text-title` disappears
+  next to a text colour.
 
-Two colours are deliberately darker than the colleges' real brand values:
-Champlain's teal and LaSalle's orange both fail (or barely scrape) WCAG AA
-against white button text. `schools.test.ts` enforces 4.5:1 for every school,
-so a new college with a pretty-but-illegible hex fails the suite.
+The shape is a capsule, because that is what a class looks like on the grid. The
+logo is a week of them with one free slot, in lime. Students can swap it for two
+others: see "App icon" below.
 
-**Class blocks in the schedule grid are not themed.** Their colours come from
-`colorForClass()`, a hash of the class name, so the same course is the same
-colour for every student — which is the whole mechanism that makes shared
-classes obvious in the compare view. Theming them would break comparison.
+The font is Gabarito (Open Font License, `src/assets/fonts/OFL.txt`), served
+from the app so nothing loads from Google.
 
-Accent-only, by design: primary buttons, the active nav tab, the intro
-progress bar, and the Settings swatches. A friend's school shows as a chip in
-*their* colours (`SchoolChip`), while the app chrome stays on yours.
+## Schools
+
+Students pick Vanier or Dawson in onboarding or Settings. The table lives in
+`src/domain/schools.ts` and is the only place to touch when adding a college;
+the id format check in migration `0006_school.sql` is duplicated there as
+`SCHOOL_ID_PATTERN`, and `schools.test.ts` asserts they agree, so the picker can
+never offer an id the database refuses. Term dates and days off are separate,
+under "Term dates" above.
+
+A college no longer tints the app. Its colour shows on a small chip
+(`SchoolChip`) next to the student's name, with inline styles because it comes
+from data. `schools.test.ts` holds every school to 4.5:1, so a new college with
+a pretty but illegible hex fails the suite.
 
 ## Profile cosmetics
 
 Students pick a card colour in Settings and it paints **their** card on their
-friends' Friends page — the plain white box otherwise. The presets live in
+friends' Friends page, which is plain dark grey otherwise. The presets live in
 `src/domain/cosmetics.ts`, the only place to touch when adding one; the id
 format check in migration `0007_cosmetic.sql` is duplicated there as
 `COSMETIC_ID_PATTERN`, and `cosmetics.test.ts` asserts they agree, exactly as
@@ -281,11 +385,9 @@ admits `hue-360`, `hue-007` and `hue--1`, so `parseHueId` is strict and returns
 null for all of them — a hand-edited or stale row degrades to no cosmetic
 instead of rendering an arbitrary colour.
 
-Applied with **inline styles** in `FriendCard.tsx`, for the same two reasons as
-`SchoolChip` — the `accent` Tailwind family holds the *viewer's* school, and a
-friend's colours must not repaint the viewer's chrome; and class names are
+Applied with **inline styles** in `ProfileCard.tsx`, because class names are
 never built by interpolation. A friend with no cosmetic, or one storing a
-preset since retired, renders today's plain card unchanged.
+preset since retired, renders the plain card.
 
 Backgrounds are all deliberately **light**. A friend card carries a `SchoolChip`
 too — dark `accentStrong` text on a light `accentSoft` tint — and the two tints
@@ -463,10 +565,11 @@ renders at every width.
 The switch is Tailwind's default `lg` (1024px), and it changes layout only —
 nothing is hidden or refused at any size:
 
-- **Below `lg`**, `BottomNav` is fixed to the bottom of the screen and
-  `AppShell` reserves `pb-20` beneath the content for it.
-- **At `lg` and up**, `BottomNav` hides, `DesktopNav` puts the same three
-  destinations in a sticky top bar, and content is centred in `max-w-5xl`. A
+- **Below `lg`**, `BottomNav` floats at the bottom with four words: Home,
+  Schedule, Compare, Spaces. Calendar and Tasks are tiles on Home, and Friends,
+  notifications and Settings sit in `TopBar`.
+- **At `lg` and up**, `BottomNav` hides, `DesktopNav` puts all of it in a sticky
+  top bar, and content is centred in `max-w-5xl`. A
   tab bar pinned to the bottom of a 1440px window reads as a mistake rather
   than a choice, and a schedule grid stretched edge to edge on a monitor is
   unreadable.
@@ -501,16 +604,36 @@ Leading with install means they see it once, in the right place. The step says
 the sign-in is coming in as many words rather than letting it read as a bug.
 Android shares storage with Chrome, so it does not happen there.
 
+The iPhone steps depend on which Safari is reading them. Apple moved Share off
+the bar in Safari 26 and to the other side of the address in 27, so
+`safariVersion()` in `src/domain/platform.ts` picks the wording. Check it again
+every September.
+
 On Android, Chrome fires `beforeinstallprompt` when the page qualifies as
 installable. `src/lib/installPrompt.ts` catches that event at startup — before
 onboarding mounts, since it only fires once — and onboarding turns it into a
 one-tap install button. Qualifying needs all of `public/manifest.webmanifest`,
-the PNG icons, and HTTPS; iOS ignores the manifest entirely and reads the
-`apple-*` tags in `index.html` instead.
+the PNG icons, and HTTPS. iPhones have no such event, and take the icon from
+`apple-touch-icon` in `index.html` rather than from the manifest.
 
-The icons are drawn by `npm run icons` (no image dependency — it writes PNGs
-straight from `node:zlib`) and the output is committed, so builds never need
-to run it.
+## App icon
+
+Three drawings: One free slot is the default, Peek and u free? are picked in
+Settings. The list is `src/domain/appIcons.ts`. Each drawing is one SVG in
+`public/` and nothing else, so a change is: edit the SVG, run `npm run icons`
+(it redraws every PNG with `node:zlib`, no image library), commit both.
+
+The choice stays on the device and changes the logo and the browser tab at once
+(`src/lib/appIcon.ts`). It cannot change an icon that is already on a home
+screen: a phone copies it when the app is added, and an iPhone never looks
+again. So Settings links to `/icon/<id>`, which points the page at the picked
+icon and walks through adding the app again. That page is public because an
+iPhone opens it in Safari, where nobody is signed in. The new copy starts at
+`/?icon=<id>`, which is how it knows its own logo with empty storage.
+
+To add a fourth: draw `public/icons/<id>.svg`, copy a `.webmanifest` beside it,
+add a line to `scripts/generate-icons.mjs` and one to the list. `appIcons.test.ts`
+fails if a file is missing or the wrong size.
 
 ## Docs
 

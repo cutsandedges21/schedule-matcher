@@ -28,9 +28,8 @@ describe('BottomNav', () => {
   it('slides the pill one slot per tab', () => {
     const cases: Array<[string, string]> = [
       ['/schedule', 'translateX(100%)'],
-      ['/spaces', 'translateX(200%)'],
-      ['/calendar', 'translateX(300%)'],
-      ['/tasks', 'translateX(400%)'],
+      ['/compare', 'translateX(200%)'],
+      ['/spaces', 'translateX(300%)'],
     ];
     for (const [path, transform] of cases) {
       const { unmount } = renderAt(path);
@@ -41,7 +40,7 @@ describe('BottomNav', () => {
 
   it('follows a subpath of a tab, same as the tab itself', () => {
     renderAt('/spaces/abc/members');
-    expect(pillTransform()).toBe('translateX(200%)');
+    expect(pillTransform()).toBe('translateX(300%)');
   });
 
   it('renders no pill at all on a route that is not a tab', () => {
@@ -49,18 +48,23 @@ describe('BottomNav', () => {
     expect(pillTransform()).toBeNull();
   });
 
-  it('renders no pill for Friends and Settings, which live in the top bar on a phone', () => {
-    const { unmount } = renderAt('/friends');
-    expect(pillTransform()).toBeNull();
-    unmount();
+  it('renders no pill for what lives in the top bar or on Home on a phone', () => {
+    for (const path of ['/friends', '/settings', '/calendar', '/tasks']) {
+      const { unmount } = renderAt(path);
+      expect(pillTransform()).toBeNull();
+      unmount();
+    }
+  });
 
-    renderAt('/settings');
-    expect(pillTransform()).toBeNull();
+  // The pill is a quarter of the bar wide, so a fifth tab would leave it adrift.
+  it('has exactly as many tabs as the pill has slots', () => {
+    renderAt('/');
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('renders every tab label', () => {
     renderAt('/');
-    for (const label of ['Home', 'Schedule', 'Spaces', 'Calendar', 'Tasks']) {
+    for (const label of ['Home', 'Schedule', 'Compare', 'Spaces']) {
       expect(screen.getByText(label)).toBeDefined();
     }
   });

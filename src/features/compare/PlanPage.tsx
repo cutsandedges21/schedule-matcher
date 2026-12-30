@@ -7,16 +7,35 @@ import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useFriends } from '@/features/friends/useFriends';
+import { useClassCalendar } from '@/features/school/useClassCalendar';
 import { createSpace, inviteByUsername, listMySpaces } from '@/features/spaces/api';
 import { spaceColor } from '@/features/spaces/spaceColor';
+import { friendDays, myDays, type ClassCalendar } from '@/domain/classDays';
 import { WEEKDAY_NAMES } from '@/domain/constants';
 import { EVENT_TITLE_MAX } from '@/domain/events';
-import { durationsWithin, joinNames, parsePlanParams, startTimesWithin, upcomingDates, type PlanParams } from '@/domain/plan';
+import {
+  durationsWithin,
+  joinNames,
+  parsePlanParams,
+  startTimesWithin,
+  timeLeft,
+  upcomingDates,
+  type PlanParams,
+} from '@/domain/plan';
 import { SPACE_NAME_MAX } from '@/domain/spaces';
 import type { MySpace } from '@/domain/spaceMappers';
 import { formatDuration, formatMinuteRange, formatMinutes } from '@/domain/time';
-import { DEFAULT_TIME_ZONE, epochToZoned, formatDateKey, zonedToEpoch, MINUTE_MS } from '@/domain/zonedTime';
-import type { Profile } from '@/domain/types';
+import {
+  browserTimeZone,
+  DEFAULT_TIME_ZONE,
+  epochToZoned,
+  formatDateKey,
+  MINUTE_MS,
+  todayIn,
+  zonedToEpoch,
+  type DateKey,
+} from '@/domain/zonedTime';
+import type { Interval, Profile } from '@/domain/types';
 import AvatarStack from '@/components/AvatarStack';
 import BackButton from '@/components/BackButton';
 import Button, { buttonClassName } from '@/components/Button';
@@ -27,6 +46,7 @@ import Icon from '@/components/Icon';
 import { Notice, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
+import { useNow } from '@/lib/useNow';
 
 interface PlanContext {
   /** My spaces that already contain every friend in the plan, smallest first. */
@@ -65,6 +85,7 @@ export default function PlanPage() {
   const plan = useMemo(() => parsePlanParams(params), [params]);
   const { session } = useAuth();
   const { friends, loading, error } = useFriends(session?.user.id);
+  const { calendar, loading: calendarLoading } = useClassCalendar(todayIn(browserTimeZone(), useNow()));
 
   if (!plan) {
     return (
@@ -75,7 +96,7 @@ export default function PlanPage() {
       />
     );
   }
-  if (loading) return <Spinner label="Loading friends" />;
+  if (loading || calendarLoading) return <Spinner label="Loading friends" />;
   if (error) return <EmptyState title="Something went wrong" body={error} />;
 
   const people = plan.usernames
@@ -91,16 +112,21 @@ export default function PlanPage() {
     );
   }
 
-  return <PlanForm plan={plan} people={people} viewerId={session!.user.id} />;
+  return <PlanForm plan={plan} people={people} calendar={calendar} viewerId={session!.user.id} />;
 }
+
+/** "Dec 29", for where the weekday has already been said. */
+const dayOfMonth = (date: DateKey) => formatDateKey(date).replace(/^\w+, /, '');
 
 function PlanForm({
   plan,
   people,
+  calendar,
   viewerId,
 }: {
   plan: PlanParams;
-  people: Pick<Profile, 'id' | 'username'>[];
+  people: Pick<Profile, 'id' | 'username' | 'school'>[];
+  calendar: ClassCalendar;
   viewerId: string;
 }) {
   const navigate = useNavigate();
@@ -113,17 +139,31 @@ function PlanForm({
     'Could not load your spaces.'
   );
 
-  const durations = durationsWithin(plan.window);
+  const zone = context.data?.zone ?? DEFAULT_TIME_ZONE;
+  const now = epochToZoned(Date.now(), zone);
+  // A window found in this very week is for that one date, and part of today
+  // may be gone. One from the usual week holds on every ordinary week.
+  const left: Interval | null = plan.date ? timeLeft(plan.window, plan.date, now) : plan.window;
+  const window = left ?? plan.window;
+  const changed = useMemo(
+    () =>
+      new Set([myDays(calendar), ...people.map((p) => friendDays(calendar, p.school))].flatMap((p) => p.days.map((d) => d.date))),
+    [calendar, people]
+  );
+
+  const durations = durationsWithin(window);
   const [title, setTitle] = useState('');
-  const [duration, setDuration] = useState(durations.includes(60) ? 60 : durations[durations.length - 1]);
-  const starts = startTimesWithin(plan.window, duration);
+  const [chosenDuration, setDuration] = useState(60);
+  const duration = durations.includes(chosenDuration) ? chosenDuration : durations[durations.length - 1];
+  const starts = startTimesWithin(window, duration);
   const [chosenStart, setStart] = useState(starts[0]);
   const start = starts.includes(chosenStart) ? chosenStart : starts[0];
-  const zone = context.data?.zone ?? DEFAULT_TIME_ZONE;
-  const dates = upcomingDates(plan.weekday, epochToZoned(Date.now(), zone), start);
+  const dates = plan.date ? [plan.date] : upcomingDates(plan.weekday, now, start, { changed, until: calendar.to });
   const [chosenDate, setDate] = useState(dates[0]);
   const date = dates.includes(chosenDate) ? chosenDate : dates[0];
   const names = joinNames(people.map((p) => `@${p.username}`));
+
+  const compareLink = `/compare?with=${plan.usernames.join(',')}`;
 
   function openEventForm(spaceId: string) {
     const startsAt = zonedToEpoch(date, start, zone);
@@ -162,13 +202,29 @@ function PlanForm({
 
   const spaces = context.data?.spaces ?? [];
 
+  if (!left || !date) {
+    return (
+      <EmptyState
+        title={left ? 'No date for this yet' : 'That time has passed'}
+        body={left ? 'Nobody’s classes look like their usual week any time soon.' : 'Go back and pick another one.'}
+        action={<Link to={compareLink} className={buttonClassName()}>Compare</Link>}
+      />
+    );
+  }
+
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-7 px-4 pt-2">
-      <BackButton to={`/compare?with=${plan.usernames.join(',')}`} />
+      <BackButton to={compareLink} />
 
       <section className="rounded-3xl bg-free p-6 text-night">
         <h1 className="text-title font-medium">
-          {WEEKDAY_NAMES[plan.weekday]}
+          {plan.date ? (
+            <span className="whitespace-nowrap text-[clamp(1.5rem,7.6vw,2.5rem)]">
+              {WEEKDAY_NAMES[plan.weekday]}, {dayOfMonth(plan.date)}
+            </span>
+          ) : (
+            WEEKDAY_NAMES[plan.weekday]
+          )}
           <br />
           {/* A step smaller, so the longest range still fits on one line of a phone. */}
           <span className="whitespace-nowrap text-[clamp(1.5rem,7.6vw,2.5rem)] tabular-nums">
@@ -189,10 +245,12 @@ function PlanForm({
         onChange={(e) => setTitle(e.target.value)}
       />
 
-      <div>
-        <p className="mb-2 text-sm text-muted">Which {WEEKDAY_NAMES[plan.weekday]}?</p>
-        <Chips label="Which day" value={date} onChange={setDate} options={dates.map((d) => ({ value: d, label: formatDateKey(d).replace(/^\w+, /, '') }))} />
-      </div>
+      {!plan.date && (
+        <div>
+          <p className="mb-2 text-sm text-muted">Which {WEEKDAY_NAMES[plan.weekday]}?</p>
+          <Chips label="Which day" value={date} onChange={setDate} options={dates.map((d) => ({ value: d, label: dayOfMonth(d) }))} />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <SelectField

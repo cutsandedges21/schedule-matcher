@@ -79,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex max-w-sm items-center gap-2 rounded-full py-1 pl-5 pr-2 text-base font-medium shadow-[0_8px_30px_rgba(0,0,0,0.6)] ${TONES[toast.tone]}`}
+            className={`pointer-events-auto flex max-w-sm items-center gap-2 rounded-full py-1 pl-5 pr-2 text-base font-medium shadow-toast ${TONES[toast.tone]}`}
           >
             <span className="flex-1">{toast.message}</span>
             <button

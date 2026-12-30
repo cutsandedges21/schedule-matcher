@@ -7,7 +7,7 @@
 //
 // The shim below stands in for what a Supabase project provides before any
 // migration runs: the anon/authenticated/service_role roles, an `auth` schema
-// with `users` and `uid()`, and Supabase's default grants (every role gets ALL
+// with `users` and `uid()`, a `storage` schema, and Supabase's default grants (every role gets ALL
 // on new public tables and EXECUTE on new functions, and RLS is what actually
 // restricts them). Get those defaults wrong and a missing policy would pass
 // here and fail in production, so they mirror the real ones rather than being
@@ -58,6 +58,52 @@ const SUPABASE_SHIM = `
   $$;
 
   grant execute on function auth.uid() to anon, authenticated, service_role;
+
+  -- Supabase Storage: uploads are rows in storage.objects, and its policies
+  -- are the only thing standing between a student and somebody else's file.
+  create schema storage;
+  grant usage on schema storage to anon, authenticated, service_role;
+
+  create table storage.buckets (
+    id                  text primary key,
+    name                text not null unique,
+    owner               uuid,
+    public              boolean default false,
+    file_size_limit     bigint,
+    allowed_mime_types  text[],
+    created_at          timestamptz default now(),
+    updated_at          timestamptz default now()
+  );
+
+  create table storage.objects (
+    id                uuid primary key default gen_random_uuid(),
+    bucket_id         text references storage.buckets(id),
+    name              text,
+    owner             uuid,
+    owner_id          text,
+    metadata          jsonb,
+    user_metadata     jsonb,
+    created_at        timestamptz default now(),
+    updated_at        timestamptz default now(),
+    last_accessed_at  timestamptz default now(),
+    unique (bucket_id, name)
+  );
+
+  alter table storage.buckets enable row level security;
+  alter table storage.objects enable row level security;
+  grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
+
+  create function storage.foldername(name text) returns text[]
+  language sql immutable
+  as $$
+    select (string_to_array(name, '/'))[1 : array_length(string_to_array(name, '/'), 1) - 1]
+  $$;
+
+  create function storage.filename(name text) returns text
+  language sql immutable
+  as $$
+    select (string_to_array(name, '/'))[array_length(string_to_array(name, '/'), 1)]
+  $$;
 `;
 
 export type Row = Record<string, unknown>;

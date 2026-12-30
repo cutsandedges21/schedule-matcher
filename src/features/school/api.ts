@@ -3,7 +3,8 @@
 // College calendars and a student's own term dates (migration 0020).
 import { supabase } from '@/lib/supabase';
 import { throwIfError } from '@/lib/supabaseErrors';
-import { schoolDayFor, type ClassDay, type SchoolTerm, type TermSettings } from '@/domain/schoolCalendar';
+import { buildCalendar, type ClassCalendar } from '@/domain/classDays';
+import type { ClassDay, SchoolTerm, TermSettings } from '@/domain/schoolCalendar';
 import type { DateKey } from '@/domain/zonedTime';
 
 export async function saveSchool(userId: string, school: string | null): Promise<void> {
@@ -53,29 +54,37 @@ export async function listMyClassDays(from: DateKey, to: DateKey): Promise<Class
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** The day's exception at each of these colleges. A college with an ordinary day is left out. */
-export async function listSchoolExceptions(schools: string[], date: DateKey): Promise<Map<string, ClassDay>> {
-  const out = new Map<string, ClassDay>();
-  if (schools.length === 0) return out;
-
-  const [terms, days] = await Promise.all([
-    supabase.from('school_terms').select('school, first_day, last_day, break_until').in('school', schools),
-    supabase.from('school_days').select('school, follows_weekday, reason').in('school', schools).eq('day', date),
+/**
+ * Who has classes on which dates: mine as the database works them out, and
+ * every college's published dates for friends. All of it or none: half a
+ * calendar would call one person off and another in class on the same holiday.
+ */
+export async function loadClassCalendar(viewerSchool: string | null, from: DateKey, to: DateKey): Promise<ClassCalendar> {
+  const [terms, days, mine] = await Promise.all([
+    supabase.from('school_terms').select('school, first_day, last_day, break_until'),
+    supabase.from('school_days').select('school, day, follows_weekday, reason').gte('day', from).lte('day', to),
+    listMyClassDays(from, to),
   ]);
   throwIfError(terms.error ?? days.error, 'Could not load college dates.');
 
   type TermRow = { school: string; first_day: string; last_day: string; break_until: string | null };
-  type DayRow = { school: string; follows_weekday: number | null; reason: string };
-  for (const school of schools) {
-    const row = ((days.data ?? []) as DayRow[]).find((d) => d.school === school);
-    const found = schoolDayFor(
-      date,
-      ((terms.data ?? []) as TermRow[])
-        .filter((t) => t.school === school)
-        .map((t) => ({ firstDay: t.first_day, lastDay: t.last_day, breakUntil: t.break_until })),
-      row ? { date, weekday: row.follows_weekday, reason: row.reason } : null
-    );
-    if (found) out.set(school, found);
-  }
-  return out;
+  type DayRow = { school: string; day: string; follows_weekday: number | null; reason: string };
+  return buildCalendar({
+    from,
+    to,
+    viewerSchool,
+    mine,
+    terms: ((terms.data ?? []) as TermRow[]).map((t) => ({
+      school: t.school,
+      firstDay: t.first_day,
+      lastDay: t.last_day,
+      breakUntil: t.break_until,
+    })),
+    listed: ((days.data ?? []) as DayRow[]).map((d) => ({
+      school: d.school,
+      date: d.day,
+      weekday: d.follows_weekday,
+      reason: d.reason,
+    })),
+  });
 }

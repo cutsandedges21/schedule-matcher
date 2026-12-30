@@ -1,5 +1,6 @@
 // src/features/auth/deleteAccount.ts
 import { rememberGroup } from '@/features/compare/lastGroup';
+import { deletePhotos } from '@/features/profile/api';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -14,6 +15,11 @@ import { supabase } from '@/lib/supabase';
  * Falling through to the second keeps the button working whichever one has
  * been set up, instead of hard-failing on a project that has the other.
  *
+ * The profile photo goes first, while there is still a student to do it as.
+ * It is a file, not a row, so nothing in the database takes it away with the
+ * account. If it cannot be deleted the account stays: better to try again than
+ * to leave a face behind with no owner.
+ *
  * The sign-out is deliberately local-scope and deliberately swallowed: by the
  * time it runs the user no longer exists, so a server-side sign-out has
  * nothing to revoke and returns an error. Letting that error surface would
@@ -21,6 +27,19 @@ import { supabase } from '@/lib/supabase';
  * localStorage — the worst of both.
  */
 export async function deleteAccount(): Promise<void> {
+  const failed = 'We could not delete your account. Check your connection and try again.';
+
+  // Read from this device, not the server: the delete below checks who it is.
+  const { data } = await supabase.auth.getSession();
+  if (data.session) {
+    try {
+      await deletePhotos(data.session.user.id);
+    } catch (caught) {
+      console.error('Profile photo not deleted, so the account was kept:', caught);
+      throw new Error(failed);
+    }
+  }
+
   const viaRpc = await supabase.rpc('delete_account');
 
   if (viaRpc.error) {
@@ -33,7 +52,7 @@ export async function deleteAccount(): Promise<void> {
     const viaFunction = await supabase.functions.invoke('delete-account', { body: {} });
     if (viaFunction.error) {
       console.error('delete-account Edge Function failed:', viaFunction.error);
-      throw new Error('We could not delete your account. Check your connection and try again.');
+      throw new Error(failed);
     }
   }
 

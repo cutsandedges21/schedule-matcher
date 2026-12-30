@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // src/features/schedule/__tests__/SchedulePage.test.tsx
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { buildWeek, type Break } from '@/domain/schoolWeek';
 import type { ClassMeeting } from '@/domain/types';
 
 /**
@@ -19,6 +20,9 @@ import type { ClassMeeting } from '@/domain/types';
 const saveSchedule = vi.fn();
 const reload = vi.fn();
 let currentClasses: ClassMeeting[] = [];
+let loadError: string | null = null;
+let onBreak: Break | null = null;
+let calendarLoading = false;
 
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({
@@ -28,8 +32,18 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 }));
 
 vi.mock('../useSchedule', () => ({
-  useSchedule: () => ({ classes: currentClasses, loading: false, error: null, reload }),
+  useSchedule: () => ({ classes: currentClasses, loading: false, error: loadError, reload }),
   saveSchedule: (next: unknown) => saveSchedule(next),
+}));
+
+// An ordinary week, so these tests see every class unless they set a break.
+vi.mock('../useSchoolWeek', () => ({
+  useSchoolWeek: () => ({
+    today: '2027-02-01',
+    week: buildWeek('2027-02-01', []),
+    onBreak,
+    loading: calendarLoading,
+  }),
 }));
 
 const { default: SchedulePage } = await import('../SchedulePage');
@@ -50,12 +64,16 @@ function meeting(over: Partial<ClassMeeting> = {}): ClassMeeting {
   };
 }
 
-function renderPage() {
-  return render(
-    <MemoryRouter>
+function page(state?: { showClasses: boolean }) {
+  return (
+    <MemoryRouter initialEntries={[{ pathname: '/schedule', state }]}>
       <SchedulePage />
     </MemoryRouter>
   );
+}
+
+function renderPage(state?: { showClasses: boolean }) {
+  return render(page(state));
 }
 
 /**
@@ -79,6 +97,9 @@ beforeEach(() => {
   }));
 
   currentClasses = [meeting()];
+  loadError = null;
+  onBreak = null;
+  calendarLoading = false;
   saveSchedule.mockReset().mockResolvedValue(undefined);
   reload.mockReset().mockResolvedValue(undefined);
 });
@@ -259,5 +280,129 @@ describe('SchedulePage unsaved-changes warning', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(unloadWouldWarn()).toBe(false);
+  });
+});
+
+const WINTER: Break = {
+  from: '2026-12-11',
+  to: '2027-01-18',
+  reason: 'Winter break',
+  backOn: '2027-01-19',
+};
+
+const breakCard = () => screen.queryByRole('heading', { name: 'Winter break' });
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('SchedulePage on a break', () => {
+  beforeEach(() => {
+    onBreak = WINTER;
+  });
+
+  it('shows the break instead of the timetable', () => {
+    renderPage();
+    expect(breakCard()).not.toBeNull();
+    expect(desktopBlockNames()).toEqual([]);
+  });
+
+  it('shows the usual classes when asked, and goes back', () => {
+    renderPage();
+    fireEvent.click(button('See my classes'));
+    expect(breakCard()).toBeNull();
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+    expect(screen.getByText('No classes until Tue, Jan 19.')).toBeDefined();
+
+    fireEvent.click(button('Back to break'));
+    expect(breakCard()).not.toBeNull();
+    expect(desktopBlockNames()).toEqual([]);
+  });
+
+  it('edits the full timetable, and cancelling returns to the break', () => {
+    renderPage();
+    fireEvent.click(button('Edit'));
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+
+    fireEvent.click(button('Cancel'));
+    expect(breakCard()).not.toBeNull();
+  });
+
+  it('lands on the classes after an edit is saved', async () => {
+    renderPage();
+    fireEvent.click(button('Edit'));
+    fireEvent.click(button('Save changes'));
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'My schedule' })).toBeDefined());
+    expect(breakCard()).toBeNull();
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+  });
+
+  it('lands on the classes after an upload', () => {
+    renderPage({ showClasses: true });
+    expect(breakCard()).toBeNull();
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+    expect(button('Back to break')).toBeDefined();
+  });
+
+  it('still asks for classes when there are none', () => {
+    currentClasses = [];
+    renderPage();
+    expect(breakCard()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Add your classes' })).toBeDefined();
+  });
+});
+
+describe('SchedulePage while the calendar loads', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    calendarLoading = true;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const wait = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  it('holds the classes back, so a break does not start with a flash of them', () => {
+    const { rerender } = renderPage();
+    expect(screen.getByText('Loading your schedule')).toBeDefined();
+    expect(desktopBlockNames()).toEqual([]);
+
+    calendarLoading = false;
+    onBreak = WINTER;
+    rerender(page());
+    expect(breakCard()).not.toBeNull();
+  });
+
+  it('shows the classes after two seconds, and a late answer leaves them there', () => {
+    const { rerender } = renderPage();
+    wait(1999);
+    expect(desktopBlockNames()).toEqual([]);
+    wait(1);
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+
+    calendarLoading = false;
+    onBreak = WINTER;
+    rerender(page());
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+    expect(breakCard()).toBeNull();
+    expect(button('Back to break')).toBeDefined();
+  });
+
+  it('does not wait when there are no classes to hold back', () => {
+    currentClasses = [];
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Add your classes' })).toBeDefined();
+  });
+});
+
+describe('SchedulePage when the classes fail to load', () => {
+  it('says so, without inviting the student to add them again', () => {
+    currentClasses = [];
+    loadError = 'Could not load your schedule.';
+    renderPage();
+    expect(screen.getByText('Could not load your schedule.')).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Add your classes' })).toBeNull();
   });
 });

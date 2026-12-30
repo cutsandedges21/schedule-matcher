@@ -1,6 +1,7 @@
 // src/domain/__tests__/layout.test.ts
 import { describe, it, expect } from 'vitest';
-import { computeAxis, computeLayout } from '../layout';
+import { computeAxis, computeLayout, dayOffSpans } from '../layout';
+import { buildWeek } from '../schoolWeek';
 import { DAY_START_MINUTE, DAY_END_MINUTE } from '../constants';
 import type { ClassMeeting } from '../types';
 
@@ -110,5 +111,25 @@ describe('computeLayout', () => {
     expect(block).toBeDefined();
     expect(block.topPct).toBeGreaterThan(0);
     expect(block.topPct + block.heightPct).toBeLessThanOrEqual(100.0001);
+  });
+});
+
+describe('dayOffSpans', () => {
+  const off = (date: string, reason: string) => ({ date, weekday: null, reason });
+  const spans = (...exceptions: Parameters<typeof buildWeek>[1][number][]) =>
+    dayOffSpans(buildWeek('2027-03-22', exceptions).slice(0, 5)).map(({ first, days, reason }) => [first, days.length, reason]);
+
+  it('is empty in an ordinary week, and on a day that only runs another schedule', () => {
+    expect(spans()).toEqual([]);
+    expect(spans({ date: '2027-03-25', weekday: 5, reason: 'Friday schedule' })).toEqual([]);
+  });
+
+  it('joins neighbours that are off for the same reason', () => {
+    expect(spans(off('2027-03-22', 'Break'), off('2027-03-23', 'Break'), off('2027-03-24', 'Break'))).toEqual([[0, 3, 'Break']]);
+  });
+
+  it('keeps apart two reasons, and two days with a class day between them', () => {
+    expect(spans(off('2027-03-25', 'Study day'), off('2027-03-26', 'Good Friday'))).toEqual([[3, 1, 'Study day'], [4, 1, 'Good Friday']]);
+    expect(spans(off('2027-03-22', 'Exams'), off('2027-03-24', 'Exams'))).toEqual([[0, 1, 'Exams'], [2, 1, 'Exams']]);
   });
 });

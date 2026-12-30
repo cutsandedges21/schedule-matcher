@@ -53,6 +53,9 @@ export default function PolicyNotice() {
         <p className="mt-2 text-base text-muted">
           Spaces can be public too. Your schedule stays hidden in those until you turn it on.
         </p>
+        <p className="mt-2 text-base text-muted">
+          You can add a profile photo. Anyone signed in can see it, and you can remove it any time.
+        </p>
       </div>
       <div className="flex gap-2">
         <Button size="sm" variant="secondary" className="flex-1" onClick={dismiss}>

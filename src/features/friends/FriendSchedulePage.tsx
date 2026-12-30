@@ -11,7 +11,12 @@ import {
   type ClassRow,
   type ProfileRow,
 } from '@/domain/mappers';
+import { friendDays, myDays, weekFor } from '@/domain/classDays';
+import { browserTimeZone, todayIn } from '@/domain/zonedTime';
+import { shortName } from '@/features/compare/people';
+import BreakCard, { UsualWeekNote } from '@/features/schedule/BreakCard';
 import ScheduleGrid from '@/features/schedule/ScheduleGrid';
+import { useClassCalendar } from '@/features/school/useClassCalendar';
 import Spinner from '@/components/Spinner';
 import EmptyState from '@/components/EmptyState';
 import SchoolChip from '@/features/theme/SchoolChip';
@@ -20,6 +25,7 @@ import Button, { buttonClassName } from '@/components/Button';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useBusyAction } from '@/lib/useBusyAction';
+import { useNow } from '@/lib/useNow';
 import BackButton from '@/components/BackButton';
 import type { ClassMeeting, Profile } from '@/domain/types';
 
@@ -35,6 +41,10 @@ export default function FriendSchedulePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<ClassMeeting[]>([]);
   const [status, setStatus] = useState<Status>('loading');
+  /** Whose usual week was asked for during a break. By id, so the next friend starts at their own. */
+  const [usualFor, setUsualFor] = useState<string | null>(null);
+  const today = todayIn(browserTimeZone(), useNow());
+  const { calendar, loading: calendarLoading } = useClassCalendar(today);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +97,7 @@ export default function FriendSchedulePage() {
     return () => { cancelled = true; };
   }, [username, session]);
 
-  if (status === 'loading') return <Spinner label="Loading schedule" />;
+  if (status === 'loading' || (status === 'ready' && classes.length > 0 && calendarLoading)) return <Spinner label="Loading schedule" />;
   if (status === 'not-found') {
     return <EmptyState title="Not found" body="No student with that username." />;
   }
@@ -111,6 +121,8 @@ export default function FriendSchedulePage() {
 
   const who = profile!;
   const mine = who.id === session!.user.id;
+  const { week, onBreak } = weekFor(classes, mine ? myDays(calendar) : friendDays(calendar, who.school), today, calendar);
+  const usual = usualFor === who.id;
 
   async function remove() {
     const ok = await confirm({
@@ -154,9 +166,20 @@ export default function FriendSchedulePage() {
 
       {classes.length === 0 ? (
         <p className="mx-4 rounded-xl bg-surface px-5 py-4 text-base text-muted">No schedule yet.</p>
+      ) : onBreak && !usual ? (
+        <div className="px-4">
+          <BreakCard onBreak={onBreak} name={mine ? undefined : shortName(who)} onShowClasses={() => setUsualFor(who.id)} />
+        </div>
+      ) : onBreak ? (
+        <div>
+          <div className="px-4">
+            <UsualWeekNote onBreak={onBreak} onBack={() => setUsualFor(null)} />
+          </div>
+          <ScheduleGrid classes={classes} showDetails showNow={false} />
+        </div>
       ) : (
         <div>
-          <ScheduleGrid classes={classes} showDetails />
+          <ScheduleGrid classes={classes} week={week} showDetails />
         </div>
       )}
 

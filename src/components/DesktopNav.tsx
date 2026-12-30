@@ -2,7 +2,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { DESKTOP_NAV_TABS, UTILITY_LINKS, activeNavIndex } from '@/domain/navTabs';
+import { usesSettingsNav } from '@/domain/settingsNav';
 import Mark from './Mark';
+import SettingsTabs from './SettingsTabs';
 import UtilityLinks from './UtilityLinks';
 
 interface PillRect {
@@ -59,43 +61,47 @@ export default function DesktopNav() {
           <Mark />
         </Link>
         <nav aria-label="Main" className="flex items-center gap-3">
-          <ul className="relative flex rounded-full bg-surface p-1">
-            {pill && (
-              <span
-                aria-hidden
-                className="absolute inset-y-1 rounded-full bg-ink transition-all duration-200 ease-out motion-reduce:transition-none"
-                style={{ left: pill.left, width: pill.width }}
-              />
-            )}
+          {usesSettingsNav(pathname) ? (
+            <SettingsTabs />
+          ) : (
+            <ul className="relative flex rounded-full bg-surface p-1">
+              {pill && (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-1 rounded-full bg-ink transition-all duration-200 ease-out motion-reduce:transition-none"
+                  style={{ left: pill.left, width: pill.width }}
+                />
+              )}
 
-            {/*
-              No hover background on an inactive tab — the pill is the only
-              background this nav ever shows, on purpose, so it always reads
-              as "the one true indicator" rather than one of several
-              backgrounds that happen to coincide when it lands on a tab.
-            */}
-            {DESKTOP_NAV_TABS.map((tab, i) => (
-              <li
-                key={tab.to}
-                ref={(el) => {
-                  itemRefs.current[i] = el;
-                }}
-                className="relative z-10"
-              >
-                <NavLink
-                  to={tab.to}
-                  end={tab.to === '/'}
-                  className={({ isActive }) =>
-                    `flex min-h-touch items-center rounded-full px-4 text-[15px] font-semibold transition-colors ${
-                      isActive ? 'text-night' : 'text-muted hover:text-ink'
-                    }`
-                  }
+              {/*
+                No hover background on an inactive tab — the pill is the only
+                background this nav ever shows, on purpose, so it always reads
+                as "the one true indicator" rather than one of several
+                backgrounds that happen to coincide when it lands on a tab.
+              */}
+              {DESKTOP_NAV_TABS.map((tab, i) => (
+                <li
+                  key={tab.to}
+                  ref={(el) => {
+                    itemRefs.current[i] = el;
+                  }}
+                  className="relative z-10"
                 >
-                  {tab.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+                  <NavLink
+                    to={tab.to}
+                    end={tab.to === '/'}
+                    className={({ isActive }) =>
+                      `flex min-h-touch items-center rounded-full px-4 text-[15px] font-semibold transition-colors ${
+                        isActive ? 'text-night' : 'text-muted hover:text-ink'
+                      }`
+                    }
+                  >
+                    {tab.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          )}
           <UtilityLinks links={HEADER_UTILITY_LINKS} />
         </nav>
       </div>

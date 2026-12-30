@@ -113,9 +113,8 @@ describe('parseHueId', () => {
     }
   );
 
-  it('does not confuse one prefix for another', () => {
-    expect(parseHueId('rain-210', 'bubbles-')).toBeNull();
-    expect(parseHueId('rain-210', 'rain-')).toBe(210);
+  it('ignores an id with another prefix', () => {
+    expect(parseHueId('rain-210', 'hue-')).toBeNull();
   });
 });
 

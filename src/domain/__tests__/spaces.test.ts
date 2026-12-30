@@ -91,7 +91,7 @@ describe('inviteLinkState', () => {
 });
 
 describe('validateSpaceDraft', () => {
-  const ok = { name: 'Psychology — Group 04', description: '', timezone: 'America/Toronto' };
+  const ok = { name: 'Psychology — Group 04', description: '' };
 
   it('accepts a normal draft', () => {
     expect(validateSpaceDraft(ok)).toEqual({});
@@ -102,7 +102,6 @@ describe('validateSpaceDraft', () => {
     expect(validateSpaceDraft({ ...ok, name: 'x'.repeat(81) }).name).toMatch(/80/);
     expect(validateSpaceDraft({ ...ok, name: 'x'.repeat(80) }).name).toBeUndefined();
     expect(validateSpaceDraft({ ...ok, description: 'x'.repeat(501) }).description).toMatch(/500/);
-    expect(validateSpaceDraft({ ...ok, timezone: 'Mars/Base' }).timezone).toBeDefined();
   });
 });
 

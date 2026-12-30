@@ -122,8 +122,9 @@ function TermsEn() {
         <Clause n="6.2">
           You grant us a non-exclusive, royalty-free, worldwide licence to host, store, reproduce and
           transmit your User Content solely to the extent necessary to operate and provide the
-          Service to you and to display it to your Connections in accordance with your settings. This
-          licence terminates upon deletion of the User Content or destruction of your account, save
+          Service to you, to display it to your Connections in accordance with your settings, and to
+          display your profile information, including any profile picture, to other users of the
+          Service. This licence terminates upon deletion of the User Content or destruction of your account, save
           in respect of copies retained in routine backup media pending their scheduled expiry.
         </Clause>
         <Clause n="6.3">
@@ -134,6 +135,8 @@ function TermsEn() {
         <Clause n="6.4">
           We do not systematically review User Content. We reserve the right, without obligation, to
           remove User Content which we consider in our reasonable judgment to contravene these Terms.
+          User Content of another user, including a profile picture, may be reported to{' '}
+          {CONTACT_EMAIL}.
         </Clause>
       </Section>
 
@@ -160,8 +163,8 @@ function TermsEn() {
             accounts;
           </li>
           <li>
-            submit content which is unlawful, defamatory, harassing, hateful, obscene, or which
-            infringes the rights of any person;
+            submit content, including a profile picture, which is unlawful, defamatory, harassing,
+            hateful, obscene, or which infringes the rights of any person;
           </li>
           <li>
             impose an unreasonable or disproportionate load upon the infrastructure of the Service;
@@ -484,7 +487,9 @@ function TermsFr() {
           Vous nous accordez une licence non exclusive, libre de redevances et mondiale nous
           permettant d&rsquo;héberger, de conserver, de reproduire et de transmettre votre Contenu
           utilisateur, dans la seule mesure nécessaire pour exploiter et vous fournir le Service,
-          ainsi que pour l&rsquo;afficher à vos Contacts conformément à vos paramètres. Cette licence
+          pour l&rsquo;afficher à vos Contacts conformément à vos paramètres, et pour afficher vos
+          renseignements de profil, y compris toute photo de profil, aux autres utilisateurs du
+          Service. Cette licence
           prend fin dès la suppression du Contenu utilisateur ou la suppression de votre compte, sous
           réserve des copies conservées dans les supports de sauvegarde courants jusqu&rsquo;à leur
           péremption prévue.
@@ -498,7 +503,8 @@ function TermsFr() {
         <Clause n="6.4">
           Nous ne révisons pas systématiquement le Contenu utilisateur. Nous nous réservons le droit,
           sans y être tenus, de retirer tout Contenu utilisateur que nous jugeons raisonnablement
-          contraire aux présentes Conditions.
+          contraire aux présentes Conditions. Le Contenu utilisateur d&rsquo;un autre utilisateur, y
+          compris une photo de profil, peut être signalé à {CONTACT_EMAIL}.
         </Clause>
       </Section>
 
@@ -527,8 +533,8 @@ function TermsFr() {
             comptes;
           </li>
           <li>
-            soumettre un contenu illégal, diffamatoire, harcelant, haineux, obscène ou qui porte
-            atteinte aux droits d&rsquo;une personne;
+            soumettre un contenu, y compris une photo de profil, illégal, diffamatoire, harcelant,
+            haineux, obscène ou qui porte atteinte aux droits d&rsquo;une personne;
           </li>
           <li>imposer une charge déraisonnable ou disproportionnée à l&rsquo;infrastructure du Service; ou</li>
           <li>utiliser le Service à des fins commerciales sans notre consentement écrit préalable.</li>

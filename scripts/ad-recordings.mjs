@@ -119,7 +119,8 @@ async function tap(p, loc, { after = 900, before = 620 } = {}) {
     await p.evaluate(() => window.__cursorTap());
     await p.waitForTimeout(200);
   }
-  await loc.click();
+  // A radio is hidden behind its swatch, so the click has to be forced through.
+  await loc.click({ force: true });
   await p.waitForTimeout(after);
 }
 
@@ -138,15 +139,11 @@ async function glideToHour(p, hour, { settle = 1300 } = {}) {
   await p.waitForTimeout(settle);
 }
 
-const readCosmetics = (p) =>
-  appFrame(p).evaluate(() =>
-    Object.fromEntries(
-      [...document.querySelectorAll('[role="radiogroup"]')].map((group) => [
-        group.getAttribute('aria-label'),
-        group.querySelector('[aria-checked="true"]')?.getAttribute('aria-label') ?? null,
-      ])
-    )
-  );
+const banners = (p) => app(p).getByRole('group', { name: 'Banner' }).getByRole('radio');
+
+/** The name of the banner that is picked. */
+const readBanner = (p) =>
+  appFrame(p).evaluate(() => document.querySelector('input[name="banner"]:checked')?.getAttribute('aria-label') ?? null);
 
   const browser = page.context().browser();
   const out = {};
@@ -255,7 +252,7 @@ const readCosmetics = (p) =>
   }
 
   // ===================================================================
-  // Clip 3 — make the card yours. Writes cosmetics; restored below.
+  // Clip 3 — make the card yours. Writes the banner; restored below.
   // ===================================================================
   let original = null;
   {
@@ -263,20 +260,14 @@ const readCosmetics = (p) =>
     const video = p.video();
 
     await go(p, '/settings/customization', { settle: 2800 });
-    original = await readCosmetics(p);
+    original = await readBanner(p);
 
-    const group = (label) => app(p).locator(`[role="radiogroup"][aria-label="${label}"]`);
     await p.waitForTimeout(1300);
 
-    // Two hues, so the live card visibly re-tints under the finger.
-    await tap(p, group('Card colour').getByRole('radio').nth(6), { after: 1200 });
-    await tap(p, group('Card colour').getByRole('radio').nth(17), { after: 1500 });
-
-    await glide(p, 380, { settle: 1300 });
-    await tap(p, group('Banner').getByRole('radio').nth(11), { after: 1600 });
-
-    await glide(p, 760, { settle: 1300 });
-    await tap(p, group('Effect').getByRole('radio').nth(3), { after: 1600 });
+    // Three hues, so the live card visibly changes under the finger.
+    await tap(p, banners(p).nth(6), { after: 1500 });
+    await tap(p, banners(p).nth(17), { after: 1500 });
+    await tap(p, banners(p).nth(11), { after: 1600 });
 
     // Back up to the live preview so the clip ends on the finished card.
     await glide(p, 0, { settle: 1900 });
@@ -295,19 +286,13 @@ const readCosmetics = (p) =>
     await p.goto(STAGE);
     await go(p, '/settings/customization', { settle: 2600 });
 
-    for (const [groupLabel, optionLabel] of Object.entries(original ?? {})) {
-      if (!optionLabel) continue;
-      const target = app(p).locator(`[role="radiogroup"][aria-label="${groupLabel}"]`)
-        .getByRole('radio', { name: optionLabel, exact: true });
-      if (await target.count()) {
-        await target.first().click().catch(() => {});
-        await p.waitForTimeout(750);
-      }
+    if (original) {
+      await app(p).getByRole('group', { name: 'Banner' }).getByRole('radio', { name: original, exact: true }).click({ force: true });
     }
     await p.waitForTimeout(1500);
     await go(p, '/settings/customization', { settle: 2600 });
-    notes.push(`cosmetics before: ${JSON.stringify(original)}`);
-    notes.push(`cosmetics after restore: ${JSON.stringify(await readCosmetics(p))}`);
+    notes.push(`banner before: ${original}`);
+    notes.push(`banner after restore: ${await readBanner(p)}`);
     await c.close();
   }
 

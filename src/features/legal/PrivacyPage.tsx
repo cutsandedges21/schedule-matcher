@@ -133,8 +133,8 @@ function PrivacyEn() {
           processing of that request by Google is governed by the terms applicable to that interface.
         </Clause>
         <Clause n="4.3">
-          The Service does not operate image storage. No uploaded image is written to any database or
-          storage bucket under our control.
+          No screenshot of a course schedule is written to any database or storage bucket under our
+          control. Profile pictures, described in clause 4.5, are the only images we store.
         </Clause>
         <Clause n="4.4">
           <strong>Automated processing.</strong> Text extraction is performed by optical character
@@ -142,6 +142,16 @@ function PrivacyEn() {
           transcription only. It is presented to you for review and correction before it is recorded,
           and it does not render any decision producing legal effects concerning you or otherwise
           significantly affecting you.
+        </Clause>
+        <Clause n="4.5">
+          <strong>Profile pictures.</strong> You may choose to add a profile picture. It is cropped
+          and converted on your device, which removes the location and other data recorded by the
+          camera, and only the resulting picture is transmitted to us and stored with Supabase. It is
+          displayed to every authenticated user of the Service, and may be opened by any person
+          holding its web address, which cannot be guessed. You may replace or remove it at any time
+          in the settings. The stored file is then deleted, and temporary copies held by browsers and
+          delivery networks expire, ordinarily within one hour. The image associated with your Google
+          account is not displayed.
         </Clause>
       </Section>
 
@@ -179,6 +189,7 @@ function PrivacyEn() {
             enable you to establish connections with other users and to compare schedules with those
             users who have accepted a connection;
           </li>
+          <li>display your profile, including any profile picture you add, to other users;</li>
           <li>enforce usage limits and protect the integrity and security of the Service;</li>
           <li>measure aggregate usage as described in clause 5;</li>
           <li>count the display and opening of sponsored listings as described in clause 5.4;</li>
@@ -238,9 +249,9 @@ function PrivacyEn() {
       <Section title="8. Service Providers and Transfers Outside Quebec">
         <Clause n="8.1">
           We engage the following service providers, each of which processes personal information on
-          our behalf and on our instructions: Supabase (database hosting and authentication), Vercel
-          (application hosting and delivery), and Google (identity provision and, where clause 4.2
-          applies, text extraction). Where you turn on notifications, their encrypted contents are
+          our behalf and on our instructions: Supabase (database hosting, authentication and storage
+          of profile pictures), Vercel (application hosting and delivery), and Google (identity
+          provision and, where clause 4.2 applies, text extraction). Where you turn on notifications, their encrypted contents are
           delivered through the push service of your browser or device maker (Apple, Google, Mozilla
           or Microsoft). Where a notification is sent by email, your email address and its contents
           are processed by Resend (email delivery).
@@ -273,8 +284,8 @@ function PrivacyEn() {
           period.
         </Clause>
         <Clause n="9.4">
-          Upon destruction of your account, your profile, course schedule, connection records and
-          authentication record are deleted, together with all records referencing them by way of
+          Upon destruction of your account, your profile, profile picture, course schedule,
+          connection records and authentication record are deleted, together with all records referencing them by way of
           cascading deletion, save for the records described in clause 5.4 and reports concerning
           groups, from which your account identifier is removed. Destruction is irreversible and we
           are unable to restore deleted information.
@@ -541,9 +552,9 @@ function PrivacyFr() {
           Google est régi par les conditions applicables à cette interface.
         </Clause>
         <Clause n="4.3">
-          Le Service n&rsquo;exploite aucun espace de stockage d&rsquo;images. Aucune image téléversée
-          n&rsquo;est enregistrée dans une base de données ou un espace de stockage sous notre
-          contrôle.
+          Aucune capture d&rsquo;écran d&rsquo;un horaire de cours n&rsquo;est enregistrée dans une
+          base de données ou un espace de stockage sous notre contrôle. Les photos de profil, décrites
+          à la clause 4.5, sont les seules images que nous conservons.
         </Clause>
         <Clause n="4.4">
           <strong>Traitement automatisé.</strong> L&rsquo;extraction de texte est effectuée par
@@ -552,6 +563,17 @@ function PrivacyFr() {
           fins de révision et de correction avant d&rsquo;être enregistrée, et ne donne lieu à aucune
           décision produisant des effets juridiques à votre égard ou vous affectant de façon
           importante.
+        </Clause>
+        <Clause n="4.5">
+          <strong>Photos de profil.</strong> Vous pouvez choisir d&rsquo;ajouter une photo de profil.
+          Elle est recadrée et convertie sur votre appareil, ce qui en retire la localisation et les
+          autres données inscrites par l&rsquo;appareil photo, et seule l&rsquo;image qui en résulte
+          nous est transmise et est conservée auprès de Supabase. Elle est affichée à tout utilisateur
+          authentifié du Service et peut être ouverte par toute personne détenant son adresse Web,
+          laquelle ne peut être devinée. Vous pouvez la remplacer ou la retirer en tout temps dans les
+          paramètres. Le fichier conservé est alors supprimé, et les copies temporaires détenues par
+          les navigateurs et les réseaux de diffusion expirent, normalement dans un délai d&rsquo;une
+          heure. L&rsquo;image associée à votre compte Google n&rsquo;est pas affichée.
         </Clause>
       </Section>
 
@@ -592,6 +614,7 @@ function PrivacyFr() {
             vous permettre d&rsquo;établir des contacts avec d&rsquo;autres utilisateurs et de
             comparer les horaires avec les utilisateurs ayant accepté une mise en relation;
           </li>
+          <li>afficher votre profil, y compris toute photo de profil que vous ajoutez, aux autres utilisateurs;</li>
           <li>faire respecter les limites d&rsquo;utilisation et protéger l&rsquo;intégrité et la sécurité du Service;</li>
           <li>mesurer l&rsquo;utilisation agrégée, tel que décrit à la clause 5;</li>
           <li>compter l&rsquo;affichage et l&rsquo;ouverture des annonces commanditées, tel que décrit à la clause 5.4;</li>
@@ -660,8 +683,8 @@ function PrivacyFr() {
         <Clause n="8.1">
           Nous faisons appel aux prestataires de services suivants, chacun traitant des renseignements
           personnels pour notre compte et selon nos instructions : Supabase (hébergement de la base de
-          données et authentification), Vercel (hébergement et diffusion de l&rsquo;application), et
-          Google (fourniture d&rsquo;identité et, lorsque la clause 4.2 s&rsquo;applique, extraction de
+          données, authentification et conservation des photos de profil), Vercel (hébergement et
+          diffusion de l&rsquo;application), et Google (fourniture d&rsquo;identité et, lorsque la clause 4.2 s&rsquo;applique, extraction de
           texte). Lorsque vous activez les notifications, leur contenu chiffré est acheminé par le
           service de notifications du fabricant de votre navigateur ou de votre appareil (Apple,
           Google, Mozilla ou Microsoft). Lorsqu&rsquo;une notification est envoyée par courriel, votre
@@ -697,7 +720,7 @@ function PrivacyFr() {
           l&rsquo;expiration de la période de limitation applicable.
         </Clause>
         <Clause n="9.4">
-          Dès la destruction de votre compte, votre profil, votre horaire de cours, vos registres de
+          Dès la destruction de votre compte, votre profil, votre photo de profil, votre horaire de cours, vos registres de
           Contacts et votre registre d&rsquo;authentification sont supprimés, de même que tous les
           registres qui y font référence, par suppression en cascade, à l&rsquo;exception des
           registres décrits à la clause 5.4 et des signalements visant des groupes, desquels votre

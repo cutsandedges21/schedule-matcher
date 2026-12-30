@@ -7,7 +7,6 @@
 // offers actions that will succeed — it hides a button, it never grants a
 // permission. If the two ever disagree the server wins and the student sees
 // its error message, which is the safe direction for a mismatch to fail in.
-import { isValidTimeZone } from './zonedTime';
 
 export type SpaceRole = 'owner' | 'admin' | 'member';
 export type ShareLevel = 'hidden' | 'busy' | 'details';
@@ -162,7 +161,6 @@ export function compareMembers(
 export interface SpaceDraftFields {
   name: string;
   description: string;
-  timezone: string;
 }
 
 export type SpaceDraftErrors = Partial<Record<keyof SpaceDraftFields, string>>;
@@ -180,7 +178,6 @@ export function validateSpaceDraft(draft: SpaceDraftFields): SpaceDraftErrors {
   if (draft.description.trim().length > SPACE_DESCRIPTION_MAX) {
     errors.description = `At most ${SPACE_DESCRIPTION_MAX} characters.`;
   }
-  if (!isValidTimeZone(draft.timezone)) errors.timezone = 'Pick a time zone from the list.';
   return errors;
 }
 

@@ -102,7 +102,9 @@ export type NotificationKind =
   | 'event_changed'
   | 'event_reminder'
   | 'poll_open'
-  | 'poll_closed';
+  | 'poll_closed'
+  | 'friend_request'
+  | 'friend_accepted';
 
 export interface AppNotification {
   id: string;

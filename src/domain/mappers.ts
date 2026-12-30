@@ -23,9 +23,7 @@ export interface ProfileRow {
   avatar_url: string | null;
   invite_code: string;
   school: string | null;
-  cosmetic: string | null;
   banner: string | null;
-  effect: string | null;
   shiny_username: boolean;
   pinned: boolean;
 }
@@ -38,9 +36,13 @@ export interface ProfileRow {
  * column is added fails silently: that screen just sees `undefined` for the
  * new field, with no error anywhere. Keep this next to ProfileRow — they are
  * the same fact stated twice, and they have to change together.
+ *
+ * `cosmetic` and `effect` are left out on purpose. The table still has them,
+ * from when a card could also have a colour and an effect; nothing reads or
+ * writes them now.
  */
 export const PROFILE_COLUMNS =
-  'id, username, display_name, avatar_url, invite_code, school, cosmetic, banner, effect, shiny_username, pinned';
+  'id, username, display_name, avatar_url, invite_code, school, banner, shiny_username, pinned';
 
 export function rowToMeeting(row: ClassRow): ClassMeeting {
   return {
@@ -65,9 +67,7 @@ export function rowToProfile(row: ProfileRow): Profile {
     avatarUrl: row.avatar_url,
     inviteCode: row.invite_code,
     school: row.school,
-    cosmetic: row.cosmetic,
     banner: row.banner,
-    effect: row.effect,
     shinyUsername: row.shiny_username,
     pinned: row.pinned,
   };

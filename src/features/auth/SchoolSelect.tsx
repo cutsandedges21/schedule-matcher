@@ -79,7 +79,7 @@ export default function SchoolSelect({ selectedId, onChoose }: Props) {
         <ul
           role="listbox"
           aria-label="School"
-          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto overscroll-contain rounded-2xl bg-raised p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.7)]"
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto overscroll-contain rounded-2xl bg-raised p-1.5 shadow-menu"
         >
           {PICKABLE_SCHOOLS.map((school) => {
             const isSelected = school.id === selectedId;

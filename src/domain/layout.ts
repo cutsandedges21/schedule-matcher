@@ -1,5 +1,6 @@
 // src/domain/layout.ts
 import { DAY_START_MINUTE, DAY_END_MINUTE } from './constants';
+import type { WeekDay } from './schoolWeek';
 import type { AxisRange, ClassMeeting } from './types';
 
 export interface PositionedBlock {
@@ -97,6 +98,29 @@ export function computeLayout(
   }
 
   return blocks;
+}
+
+export interface DayOffSpan {
+  /** Position of its first column. */
+  first: number;
+  days: WeekDay[];
+  reason: string;
+}
+
+/**
+ * The days off among the columns on screen. Neighbours off for the same reason
+ * are one span, so a break says its name once rather than five times.
+ */
+export function dayOffSpans(columns: readonly WeekDay[]): DayOffSpan[] {
+  const spans: DayOffSpan[] = [];
+  columns.forEach((day, i) => {
+    if (day.exception?.weekday !== null) return;
+    const { reason } = day.exception;
+    const last = spans[spans.length - 1];
+    if (last && last.reason === reason && last.first + last.days.length === i) last.days.push(day);
+    else spans.push({ first: i, days: [day], reason });
+  });
+  return spans;
 }
 
 /** Hour marks for the axis gutter, inclusive of both ends. */

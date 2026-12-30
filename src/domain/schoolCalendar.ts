@@ -3,7 +3,8 @@
 // Shapes and wording for term dates. Which dates have classes is decided in
 // Postgres (migration 0020, private.class_day_exceptions). The one thing worked
 // out here is `schoolDayFor`, for a friend: the database only answers for you.
-import { addDays, daysBetween, formatDateKey, type DateKey } from './zonedTime';
+// Whose college a friend goes by is in classDays.ts.
+import { addDays, daysBetween, formatDateKey, parseDateKey, type DateKey } from './zonedTime';
 
 export interface SchoolTerm {
   name: string;
@@ -42,9 +43,8 @@ export interface TermDates {
 /**
  * What a college's calendar says about one date: null for an ordinary day.
  *
- * The school half of `private.class_day_exceptions`, for showing which friends
- * are in class right now. A friend's own break switch is private, so it is not
- * counted here.
+ * The school half of `private.class_day_exceptions`, down to the reasons it
+ * gives. A friend's own break switch is private, so it is not counted here.
  */
 export function schoolDayFor(date: DateKey, terms: readonly TermDates[], listed: ClassDay | null): ClassDay | null {
   const inTerm = terms.some((t) => t.firstDay <= date && date <= t.lastDay);
@@ -53,8 +53,9 @@ export function schoolDayFor(date: DateKey, terms: readonly TermDates[], listed:
     terms.some(
       (t) => t.lastDay < date && ((t.breakUntil !== null && date <= t.breakUntil) || terms.some((n) => n.firstDay > date))
     );
-  if (between) return { date, weekday: null, reason: 'Break' };
-  return listed;
+  if (!between) return listed;
+  const { month } = parseDateKey(date);
+  return { date, weekday: null, reason: month === 12 || month === 1 ? 'Winter break' : 'Classes are over' };
 }
 
 export interface DayRun {

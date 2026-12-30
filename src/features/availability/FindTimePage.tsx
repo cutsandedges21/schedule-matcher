@@ -17,13 +17,11 @@ import { joinNames } from '@/domain/plan';
 import { formatMinuteRange } from '@/domain/time';
 import {
   addDays,
-  browserTimeZone,
   daysBetween,
   epochToZoned,
   formatDateKey,
   formatSpanIn,
   parseTimeInput,
-  timeZoneCity,
   todayIn,
   toTimeInput,
   zonedToEpoch,
@@ -35,6 +33,7 @@ import { Notice, Section } from '@/components/Layout';
 import MoreOptions from '@/components/MoreOptions';
 import PeoplePicker from '@/components/PeoplePicker';
 import SegmentedControl from '@/components/SegmentedControl';
+import ZoneNote from '@/components/ZoneNote';
 import { useSpace } from '@/features/spaces/SpaceLayout';
 import WhereToMeet from '@/features/sponsors/WhereToMeet';
 import AvailabilityHeatmap from './AvailabilityHeatmap';
@@ -236,11 +235,7 @@ export default function FindTimePage() {
             <p className="mb-1.5 text-sm text-muted">Has to work for</p>
             <SegmentedControl label="Has to work for" options={MODES} value={mode} onChange={setMode} />
           </div>
-          {zone !== browserTimeZone() && (
-            <p className="text-sm text-muted">
-              Times are in {timeZoneCity(zone)} time. Everyone is matched on their own clock.
-            </p>
-          )}
+          <ZoneNote zone={zone}>Everyone is matched on their own clock.</ZoneNote>
         </MoreOptions>
 
         {error && <Notice tone="error">{error}</Notice>}
@@ -265,6 +260,7 @@ export default function FindTimePage() {
 
           {result.suggestions.length > 0 && (
             <Section title={result.fellBack ? 'Closest times' : 'These work'}>
+              <ZoneNote zone={zone} className="mb-3" />
               <ul className="flex flex-col gap-2">
                 {result.suggestions.map((slot) => (
                   <li key={slot.start}>
@@ -304,6 +300,7 @@ export default function FindTimePage() {
 
           {counted > 0 && (
             <MoreOptions label="See every hour">
+              <ZoneNote zone={zone} />
               <AvailabilityHeatmap
                 grid={result.grid}
                 countedTotal={counted}

@@ -94,20 +94,20 @@ export function normaliseHue(hue: number): number {
 }
 
 /**
- * Hues offered in the pickers. A wheel rather than a continuum: 24 steps is
- * enough that no two neighbours look alike on a phone, and few enough to tap
+ * Hues offered in the banner picker. A wheel rather than a continuum: 24 steps
+ * is enough that no two neighbours look alike on a phone, and few enough to tap
  * accurately at 44px. A slider would offer 360 values a student cannot
  * distinguish and cannot hit twice.
  */
 export const HUE_STEPS: readonly number[] = Array.from({ length: 24 }, (_, i) => i * 15);
 
 /**
- * Reads the hue out of an id like `hue-210` or `rain-210`.
+ * Reads the hue out of an id like `hue-210`.
  *
  * Strict on purpose. These ids come back from the database, where the only
  * guarantee is the `^[a-z0-9-]{2,32}$` check constraint — which happily admits
  * `hue-999`, `hue-007` and `hue--1`. Anything not an exact canonical integer in
- * 0..359 returns null, and callers fall back to no cosmetic rather than
+ * 0..359 returns null, and callers fall back to no banner rather than
  * rendering something arbitrary.
  */
 export function parseHueId(id: string, prefix: string): number | null {

@@ -14,7 +14,7 @@ import { useNotifications } from './NotificationsProvider';
 import { dismissNotification, listNotifications, markAllRead, markRead } from './api';
 
 /** Full literal classes, never interpolated: see src/domain/color.ts. */
-const LOOKS: Record<NotificationKind, { icon: IconName; fill: string }> = {
+const LOOKS: Record<NotificationKind | 'friend_request' | 'friend_accepted', { icon: IconName; fill: string }> = {
   space_invite: { icon: 'users', fill: 'bg-mint' },
   space_update: { icon: 'users', fill: 'bg-peri' },
   task_assigned: { icon: 'tasks', fill: 'bg-butter' },
@@ -24,6 +24,8 @@ const LOOKS: Record<NotificationKind, { icon: IconName; fill: string }> = {
   event_reminder: { icon: 'clock', fill: 'bg-lilac' },
   poll_open: { icon: 'poll', fill: 'bg-azure' },
   poll_closed: { icon: 'poll', fill: 'bg-azure' },
+  friend_request: { icon: 'friends', fill: 'bg-pink' },
+  friend_accepted: { icon: 'friends', fill: 'bg-pink' },
 };
 
 export default function NotificationsPage() {
@@ -93,7 +95,7 @@ export default function NotificationsPage() {
       {list.error && <Notice tone="warning">{list.error}</Notice>}
 
       {items.length === 0 && !list.error ? (
-        <EmptyState level={2} className="mx-0 mt-0" title="All caught up" body="Invites, plans, polls and tasks show up here." />
+        <EmptyState level={2} className="mx-0 mt-0" title="All caught up" body="Friend requests, plans, polls and tasks show up here." />
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((notification) => {

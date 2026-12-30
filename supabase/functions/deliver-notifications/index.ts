@@ -8,18 +8,20 @@
 //
 // Secrets:
 //   CRON_SECRET                          shared with the cron job
-//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  npx web-push generate-vapid-keys
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  who the pushes come from
 //   VAPID_SUBJECT                        mailto: address push services can reach
 //   APP_URL                              https://www.schedulematcher.app
 //   RESEND_API_KEY, EMAIL_FROM           optional; without them no email is sent
+//
+// scripts/turn-on-push.mjs makes and sets all but the last two, and deploys this.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import webpush from 'npm:web-push@3.6.7';
 import { emailContent, pushPayload, shouldEmail, type Notice } from './message.ts';
+import { sendPush, type Subscription } from './webpush.ts';
 
 interface Claimed extends Notice {
   want_email: boolean;
   email: string | null;
-  subscriptions: { endpoint: string; p256dh: string; auth: string }[];
+  subscriptions: Subscription[];
 }
 
 const env = (name: string) => Deno.env.get(name) ?? '';
@@ -36,26 +38,28 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
 
 async function push(notice: Claimed): Promise<number> {
-  if (!env('VAPID_PRIVATE_KEY')) return 0;
+  const keys = {
+    publicKey: env('VAPID_PUBLIC_KEY'),
+    privateKey: env('VAPID_PRIVATE_KEY'),
+    subject: env('VAPID_SUBJECT'),
+  };
+  if (!keys.publicKey || !keys.privateKey) return 0;
+  const message = pushPayload(notice, env('APP_URL'));
   const results = await Promise.all(
     notice.subscriptions.map(async (s) => {
       try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          pushPayload(notice),
-          { TTL: 12 * 60 * 60, urgency: 'high', timeout: 10_000 }
-        );
-        return true;
-      } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode;
+        const status = await sendPush(s, message, keys, { ttlSeconds: 12 * 60 * 60, urgency: 'high' });
+        if (status >= 200 && status < 300) return true;
         // The browser unsubscribed or the app was removed. It never comes back.
         if (status === 404 || status === 410) {
           await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
         } else {
-          console.error('push failed', status ?? (error as Error).message);
+          console.error('push failed', new URL(s.endpoint).host, status);
         }
-        return false;
+      } catch (error) {
+        console.error('push failed', (error as Error).message);
       }
+      return false;
     })
   );
   return results.filter(Boolean).length;
@@ -77,9 +81,6 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   if (!env('CRON_SECRET') || !(await sameSecret(req.headers.get('x-cron-secret') ?? '', env('CRON_SECRET')))) {
     return json({ error: 'UNAUTHORIZED' }, 401);
-  }
-  if (env('VAPID_PRIVATE_KEY')) {
-    webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
   }
 
   const { data, error } = await admin.rpc('claim_notifications', { p_limit: 100 });

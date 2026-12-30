@@ -3,14 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { DEFAULT_SCHOOL_ID } from '@/domain/schools';
 import { messageOf } from '@/lib/supabaseErrors';
 import IconPicker from '@/features/appIcon/IconPicker';
+import ProfilePhoto from '@/features/profile/ProfilePhoto';
 import { saveSchool } from '@/features/school/api';
+import ThemePicker from '@/features/theme/ThemePicker';
 import { useAuth } from './AuthProvider';
 import { deleteAccount } from './deleteAccount';
 import SchoolSelect from './SchoolSelect';
-import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
 import { inputClassName } from '@/components/Field';
-import Icon from '@/components/Icon';
 import { Notice, PageHeader } from '@/components/Layout';
 import NavRow from '@/components/NavRow';
 
@@ -69,7 +69,7 @@ export default function SettingsPage() {
 
       {profile && (
         <div className="flex items-center gap-4 rounded-2xl bg-surface p-5">
-          <Avatar username={username} size="lg" />
+          <ProfilePhoto />
           <div className="min-w-0 flex-1">
             <p className="truncate text-heading font-medium">@{username}</p>
             {profile.displayName && <p className="truncate text-base text-muted">{profile.displayName}</p>}
@@ -90,39 +90,9 @@ export default function SettingsPage() {
         {schoolError && <p className="mt-2 text-sm text-coral">{schoolError}</p>}
       </section>
 
+      <ThemePicker />
+
       <IconPicker />
-
-      <a
-        href="https://www.instagram.com/schedulematcher.app/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center justify-between gap-3 rounded-2xl bg-pink p-5 text-night active:opacity-90"
-      >
-        <span>
-          <span className="block text-lg font-medium leading-tight">Follow us on Instagram</span>
-          <span className="block text-base">@schedulematcher.app</span>
-        </span>
-        <Icon name="external" className="h-6 w-6 shrink-0" />
-      </a>
-
-      {/* Not ready to ask people for money yet. Guarded by `import.meta.env.DEV`
-          so the section — and the Buy Me a Coffee link with it — is dropped from
-          the production bundle rather than merely hidden; drop the guard to
-          launch it. */}
-      {import.meta.env.DEV && (
-        <a
-          href="https://buymeacoffee.com/schedulematcher"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between gap-3 rounded-2xl bg-butter p-5 text-night active:opacity-90"
-        >
-          <span>
-            <span className="block text-lg font-medium leading-tight">Buy me a coffee</span>
-            <span className="block text-base">It&rsquo;s a one-person project. Entirely optional.</span>
-          </span>
-          <Icon name="external" className="h-6 w-6 shrink-0" />
-        </a>
-      )}
 
       <Group>
         <NavRow to="/privacy" label="Privacy Policy" />

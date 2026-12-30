@@ -8,7 +8,6 @@ import {
   daysBetween,
   epochToZoned,
   isDateKey,
-  isValidTimeZone,
   zonedToEpoch,
   DAY_MS,
   MINUTE_MS,
@@ -209,10 +208,9 @@ export function validateEventDraft(draft: EventDraft, nowMs: number): EventDraft
   if (draft.location.trim().length > EVENT_LOCATION_MAX) errors.location = `At most ${EVENT_LOCATION_MAX} characters.`;
   if (draft.meetingUrl.trim() && !isWebUrl(draft.meetingUrl)) errors.meetingUrl = 'Paste a full link starting with https://';
   if (!isDateKey(draft.date)) errors.date = 'Pick a date.';
-  if (!isValidTimeZone(draft.timezone)) errors.timezone = 'Pick a time zone from the list.';
   if (draft.startMinute === draft.endMinute) errors.endMinute = 'The event has to end after it starts.';
 
-  if (!errors.date && !errors.timezone && !errors.endMinute) {
+  if (!errors.date && !errors.endMinute) {
     const { startsAt, endsAt } = draftToInstants(draft);
     if (endsAt - startsAt > MAX_EVENT_DAYS * DAY_MS) errors.endMinute = `An event can last ${MAX_EVENT_DAYS} days at most.`;
     if (endsAt <= nowMs - 5 * MINUTE_MS) errors.date = 'That time has already passed.';

@@ -1,0 +1,28 @@
+/**
+ * The navigation bar changing hands between the main tabs and the Settings ones
+ * (SettingsTabs.tsx, which marks the bar the first time it is in one). The bar
+ * and the Home at its start hold still, so only what comes after Home arrives.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-nav-changes] > ul:first-child > li:not(:first-of-type) {
+    animation: nav-arrive 200ms ease-out;
+  }
+  /* The white pill behind the current tab. It keeps its own transform. */
+  [data-nav-changes] > ul:first-child > span {
+    animation: nav-pill-arrive 200ms ease-out;
+  }
+}
+
+/* Not from nothing: the old ones are already gone, and an empty bar would blink. */
+@keyframes nav-arrive {
+  from {
+    opacity: 0.3;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes nav-pill-arrive {
+  from {
+    scale: 0.85;
+  }
+}

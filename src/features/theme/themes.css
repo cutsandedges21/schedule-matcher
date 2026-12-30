@@ -1,0 +1,372 @@
+/**
+ * What the colour names in tailwind.config.js mean in each theme. src/lib/theme.ts
+ * puts the choice on <html>, and index.html does the same before the first paint.
+ *
+ *   data-theme     dark | light | colour
+ *   data-backdrop  deep | black | full | pale, only with the colour theme
+ *   data-page      which page's colour the colour theme wears
+ *
+ * Values are RGB channels, so `bg-ground/90` still works. One name can need two
+ * values: `bg-ink` is the accent under dark words and `text-ink` is the reading
+ * colour, which are both white only in the dark theme.
+ *
+ *   --ink, --body, --muted, --faint   words on ground, surface, raised and high
+ *   --night          words on a filled colour
+ *   --accent         `bg-ink`: the navigation pill, main buttons, what is picked
+ *   --on-accent      `text-night` on that
+ *   --mark           `ring-ink` and `border-ink`: the outline of what is picked
+ *   --focus          the keyboard outline, which sits outside its element
+ *   --rule           `border-surface`: hour lines and trays
+ *   --free-text and friends   the same colour as a word, dark on a light page
+ *
+ * themes.test.ts measures every pair of words and background the app uses.
+ */
+
+/**
+ * Known to the browser as numbers, so that it can glide: moving to another page
+ * in the colour theme changes the background along with the navigation pill.
+ * Everything that wears `ground` reads it from <html> and moves with it.
+ */
+@property --ground {
+  syntax: '<integer>+';
+  inherits: true;
+  initial-value: 0 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme='colour'] {
+    transition: --ground 200ms ease-out;
+  }
+}
+
+/* A `bg-night` patch is dark in every theme, so what is in it is too. */
+:root,
+[data-theme='dark'],
+[data-theme='colour'],
+.bg-night {
+  --ground: 0 0 0;
+  --surface: 24 24 27;
+  --raised: 40 40 45;
+  --high: 61 61 69;
+  --line: 48 48 55;
+  --ink: 255 255 255;
+  --body: 214 214 220;
+  --muted: 180 180 190;
+  --faint: 146 146 160;
+  --night: 11 11 12;
+  --accent: 255 255 255;
+  --accent-press: 220 220 225;
+  --on-accent: 11 11 12;
+  --free-text: 221 244 91;
+  --free-dim: 52 60 20;
+  --coral-text: 255 132 104;
+  --coral-dim: 59 29 22;
+  --butter-text: 255 213 107;
+  --butter-dim: 51 41 13;
+  --mint-text: 134 227 190;
+}
+:root,
+[data-theme='dark'],
+[data-theme='colour'] {
+  color-scheme: dark;
+  --night-fill: 11 11 12;
+  --mark: 255 255 255;
+  --focus: 255 255 255;
+  --rule: 24 24 27;
+  --box: 106 106 118;
+  --shade: 0.6;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B0B0C' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B4B4BE' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Off-white paper, white cards, and the lime of the "u free?" icon. */
+[data-theme='light'],
+[data-theme='colour'][data-backdrop='pale'] {
+  color-scheme: light;
+  --ground: 247 245 236;
+  --surface: 255 255 255;
+  --raised: 236 232 219;
+  --high: 221 216 199;
+  --line: 227 223 209;
+  --ink: 11 11 12;
+  --body: 38 38 43;
+  --muted: 85 85 84;
+  --faint: 98 97 92;
+  --night: 11 11 12;
+  --accent: 221 244 91;
+  --accent-press: 203 226 66;
+  --on-accent: 11 11 12;
+  --free-text: 74 91 0;
+  --free-dim: 236 246 178;
+  --coral-text: 168 46 20;
+  --coral-dim: 255 226 217;
+  --butter-text: 115 81 0;
+  --butter-dim: 255 238 192;
+  --mint-text: 14 107 74;
+  --mark: 11 11 12;
+  --focus: 11 11 12;
+  --rule: 227 223 209;
+  --box: 132 130 121;
+  --shade: 0.12;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555554' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/**
+ * The colour theme. Every page has its own colour, out of the Peek icon and the
+ * class pastels, and four backgrounds are made from it. On the main four the
+ * colours are as far apart as they go, because those sit side by side in the bar.
+ */
+[data-page='home'] {
+  --page: 255 163 196;
+  --page-press: 224 143 172;
+  --deep: 58 14 38;
+  --deep-surface: 85 26 58;
+  --deep-raised: 110 41 77;
+  --deep-high: 127 67 98;
+  --pale: 255 241 246;
+  --pale-raised: 255 221 233;
+  --pale-high: 235 203 214;
+}
+[data-page='schedule'] {
+  --page: 210 179 255;
+  --page-press: 185 158 224;
+  --deep: 36 16 72;
+  --deep-surface: 55 28 102;
+  --deep-raised: 74 43 130;
+  --deep-high: 96 68 145;
+  --pale: 246 240 255;
+  --pale-raised: 232 218 255;
+  --pale-high: 213 201 235;
+}
+[data-page='compare'] {
+  --page: 221 244 91;
+  --page-press: 194 215 80;
+  --deep: 11 46 30;
+  --deep-surface: 20 69 46;
+  --deep-raised: 31 92 63;
+  --deep-high: 58 112 86;
+  --pale: 248 252 227;
+  --pale-raised: 235 247 175;
+  --pale-high: 216 227 161;
+}
+[data-page='spaces'] {
+  --page: 143 203 255;
+  --page-press: 126 179 224;
+  --deep: 7 39 77;
+  --deep-surface: 15 58 107;
+  --deep-raised: 27 77 135;
+  --deep-high: 54 98 149;
+  --pale: 238 247 255;
+  --pale-raised: 210 234 255;
+  --pale-high: 193 215 235;
+}
+[data-page='friends'] {
+  --page: 171 181 255;
+  --page-press: 150 159 224;
+  --deep: 20 26 74;
+  --deep-surface: 33 42 107;
+  --deep-raised: 47 58 137;
+  --deep-high: 72 82 151;
+  --pale: 241 242 255;
+  --pale-raised: 220 224 255;
+  --pale-high: 202 206 235;
+}
+[data-page='calendar'] {
+  --page: 255 177 132;
+  --page-press: 224 156 116;
+  --deep: 58 26 8;
+  --deep-surface: 85 42 18;
+  --deep-raised: 113 58 28;
+  --deep-high: 130 82 55;
+  --pale: 255 244 236;
+  --pale-raised: 255 225 205;
+  --pale-high: 235 207 189;
+}
+[data-page='tasks'] {
+  --page: 134 227 190;
+  --page-press: 118 200 167;
+  --deep: 10 47 42;
+  --deep-surface: 18 71 63;
+  --deep-raised: 28 94 84;
+  --deep-high: 55 113 105;
+  --pale: 236 251 244;
+  --pale-raised: 207 243 228;
+  --pale-high: 190 224 210;
+}
+[data-page='notifications'] {
+  --page: 255 213 107;
+  --page-press: 224 187 94;
+  --deep: 51 36 6;
+  --deep-surface: 76 55 13;
+  --deep-raised: 101 74 23;
+  --deep-high: 119 96 51;
+  --pale: 255 248 230;
+  --pale-raised: 255 235 184;
+  --pale-high: 235 216 169;
+}
+[data-page='settings'] {
+  --page: 127 224 230;
+  --page-press: 112 197 202;
+  --deep: 6 44 56;
+  --deep-surface: 13 67 83;
+  --deep-raised: 21 90 110;
+  --deep-high: 49 110 127;
+  --pale: 234 251 252;
+  --pale-raised: 198 241 244;
+  --pale-high: 182 222 224;
+}
+
+/* Black: the dark theme, with the page's colour where that has white. */
+[data-theme='colour'] {
+  --accent: var(--page);
+  --accent-press: var(--page-press);
+  --mark: var(--page);
+}
+
+/* Deep: a dark version of the page's own colour. */
+[data-theme='colour'][data-backdrop='deep'] {
+  --ground: var(--deep);
+  --surface: var(--deep-surface);
+  --raised: var(--deep-raised);
+  --high: var(--deep-high);
+  --line: var(--deep-raised);
+  --rule: var(--deep-surface);
+  --body: 236 232 241;
+  --muted: 217 210 224;
+  --faint: 207 199 215;
+  --coral-text: 255 186 168;
+  --box: 170 162 180;
+}
+
+/* Pale: the light theme on a tint of the page's colour. */
+[data-theme='colour'][data-backdrop='pale'] {
+  --ground: var(--pale);
+  --raised: var(--pale-raised);
+  --high: var(--pale-high);
+  --line: var(--pale-raised);
+  --rule: var(--pale-high);
+  --accent: var(--page);
+  --accent-press: var(--page-press);
+}
+
+/**
+ * Full: the page is the colour itself and the cards on it are black. So words
+ * are dark on the page and white on a card, and the accent is black on the page
+ * and the page's colour on a card.
+ */
+[data-theme='colour'][data-backdrop='full'] {
+  --ground: var(--page);
+  --surface: 11 11 12;
+  --raised: 11 11 12;
+  --high: 40 40 45;
+  --line: 42 42 48;
+  --rule: var(--page-press);
+  --ink: 11 11 12;
+  --body: 38 38 43;
+  --muted: 44 44 51;
+  --faint: 56 56 64;
+  --accent: 11 11 12;
+  --accent-press: 40 40 45;
+  --on-accent: var(--page);
+  --free-text: 11 11 12;
+  --coral-text: 122 20 4;
+  --butter-text: 74 48 0;
+  --mint-text: 0 66 44;
+  --mark: 11 11 12;
+  --focus: 11 11 12;
+  --box: 44 44 51;
+  --edge: rgb(11 11 12);
+}
+
+/**
+ * Things that carry their own surroundings with them. `:where` keeps each of
+ * these as weak as one class, so a text class on the same element still wins.
+ */
+
+/* A gap drawn in the card's own colour has to stay that colour. */
+.bg-surface {
+  --rule: var(--surface);
+}
+
+/* Words on the accent, whatever the accent is. */
+.bg-ink {
+  --night: var(--on-accent);
+  --mark: var(--accent);
+}
+.bg-free,
+.bg-coral,
+.bg-butter,
+.bg-peri,
+.bg-mint,
+.bg-pink,
+.bg-azure,
+.bg-lilac,
+.bg-aqua,
+.bg-peach,
+.bg-paper {
+  --night: 11 11 12;
+}
+
+/* A picked class can be the page's own colour, so its ring is dark. */
+:where([data-theme='colour']) [data-class-block] {
+  --mark: 11 11 12;
+}
+
+/* How many are free, from few to most. Lime over a light page barely shows. */
+:where([data-theme='light'], [data-backdrop='pale']) .bg-free\/15 {
+  --free: 226 232 176;
+}
+
+/* Full: a black card, or a row turning black under a finger. */
+:where([data-backdrop='full'])
+  :is(.bg-surface, .bg-raised, .bg-high, .bg-free-dim, .bg-coral-dim, .bg-butter-dim, :where(.active\:bg-raised:active)) {
+  color: rgb(var(--ink));
+  --ink: 255 255 255;
+  --body: 214 214 220;
+  --muted: 180 180 190;
+  --faint: 156 156 169;
+  --accent: var(--page);
+  --accent-press: var(--page-press);
+  --on-accent: 11 11 12;
+  --free-text: var(--page);
+  --coral-text: 255 132 104;
+  --butter-text: 255 213 107;
+  --mint-text: 134 227 190;
+  --mark: 255 255 255;
+  --box: 120 120 132;
+  --edge: transparent;
+}
+/* A day off is lime in every look. */
+:where([data-backdrop='full']) .bg-free-dim {
+  --free-text: 221 244 91;
+}
+/* A control on a card is a step up from it. */
+:where([data-backdrop='full']) .bg-surface {
+  --raised: 40 40 45;
+  --high: 61 61 69;
+}
+:where([data-backdrop='full']) :is(.bg-surface, .bg-raised, .bg-high) * {
+  --focus: 255 255 255;
+}
+/* A chip that is picked is white, because the others are already black. */
+:where([data-backdrop='full'])
+  .bg-ink:is([aria-pressed='true'], [aria-current='page'], :has(:checked)):not(:is(.bg-surface, .bg-raised) *) {
+  --accent: 255 255 255;
+  --accent-press: 220 220 225;
+  --on-accent: 11 11 12;
+}
+:where([data-backdrop='full']) .bg-ink {
+  --night-fill: 40 40 45;
+}
+/* A block in the page's own colour would melt into it. */
+[data-backdrop='full'][data-page='home'] .bg-pink,
+[data-backdrop='full'][data-page='schedule'] .bg-lilac,
+[data-backdrop='full'][data-page='compare'] .bg-free,
+[data-backdrop='full'][data-page='spaces'] .bg-azure,
+[data-backdrop='full'][data-page='friends'] .bg-peri,
+[data-backdrop='full'][data-page='calendar'] .bg-peach,
+[data-backdrop='full'][data-page='tasks'] .bg-mint,
+[data-backdrop='full'][data-page='notifications'] .bg-butter,
+[data-backdrop='full'][data-page='settings'] .bg-aqua {
+  outline: 2px solid var(--edge);
+  outline-offset: -2px;
+}

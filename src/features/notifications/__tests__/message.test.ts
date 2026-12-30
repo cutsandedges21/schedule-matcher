@@ -30,8 +30,18 @@ describe('emailContent', () => {
   });
 });
 
-it('push payload carries the in-app path', () => {
-  expect(JSON.parse(pushPayload({ ...notice, body: null, link: null }))).toMatchObject({ body: '', link: '/notifications', tag: 'n1' });
+describe('pushPayload', () => {
+  it('has what an iPhone needs to show it and open the right page by itself', () => {
+    expect(JSON.parse(pushPayload({ ...notice, body: null }, APP))).toEqual({
+      web_push: 8030,
+      notification: { title: notice.title, body: '', navigate: `${APP}/spaces`, tag: 'n1' },
+    });
+  });
+  it('fits in one push message at its longest', () => {
+    const longest = { ...notice, title: '日'.repeat(200), body: '日'.repeat(500), link: `/spaces/${'a'.repeat(36)}/tasks?task=${'b'.repeat(36)}` };
+    // 4096 is the limit, and encryption adds 103.
+    expect(new TextEncoder().encode(pushPayload(longest, APP)).length).toBeLessThan(4096 - 103);
+  });
 });
 
 describe('shouldEmail', () => {
@@ -40,5 +50,6 @@ describe('shouldEmail', () => {
     expect(shouldEmail('space_invite', true, 1)).toBe(false);
     expect(shouldEmail('space_invite', false, 0)).toBe(false);
     expect(shouldEmail('poll_open', true, 0)).toBe(false);
+    expect(shouldEmail('friend_request', true, 0)).toBe(false);
   });
 });

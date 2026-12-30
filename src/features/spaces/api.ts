@@ -83,13 +83,12 @@ export async function createSpace(draft: SpaceDraft): Promise<string> {
 
 export async function updateSpace(
   spaceId: string,
-  patch: Partial<SpaceDraft & { membersCanInvite: boolean }>
+  patch: Partial<Omit<SpaceDraft, 'timezone'> & { membersCanInvite: boolean }>
 ): Promise<Space> {
   const row: Record<string, unknown> = {};
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.kind !== undefined) row.kind = patch.kind;
   if (patch.description !== undefined) row.description = patch.description.trim() || null;
-  if (patch.timezone !== undefined) row.timezone = patch.timezone;
   if (patch.membersCanInvite !== undefined) row.members_can_invite = patch.membersCanInvite;
 
   const { data, error } = await supabase.from('spaces').update(row).eq('id', spaceId).select(SPACE_COLUMNS);

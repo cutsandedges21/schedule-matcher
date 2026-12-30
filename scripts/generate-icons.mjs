@@ -203,6 +203,14 @@ function encodePng(size, rgba) {
   ]);
 }
 
+/** Android draws a notification's small icon from its transparency alone, so this is the drawing cut out in white. */
+function renderBadge({ shapes }, size) {
+  const white = shapes.map(({ outlines }) => ({ color: [255, 255, 255], outlines }));
+  const rgba = renderIcon({ background: [0, 0, 0], shapes: white }, size, 1.2);
+  for (let at = 0; at < rgba.length; at += 4) rgba.set([255, 255, 255, rgba[at]], at);
+  return rgba;
+}
+
 for (const { svg, prefix, touch, safe } of ICONS) {
   const drawing = readSvg(svg);
   const targets = [
@@ -217,3 +225,6 @@ for (const { svg, prefix, touch, safe } of ICONS) {
     console.log(`wrote public/${file} (${size}x${size})`);
   }
 }
+
+writeFileSync(path.join(PUBLIC, 'badge-96.png'), encodePng(96, renderBadge(readSvg('icon.svg'), 96)));
+console.log('wrote public/badge-96.png (96x96)');

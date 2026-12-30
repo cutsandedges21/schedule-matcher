@@ -1,0 +1,136 @@
+/**
+ * A friend card's banner (src/domain/banners.ts) and the shiny-gold username.
+ *
+ * A banner's colours are never written here: they belong to one student and
+ * arrive as an inline style, `--banner`. This is geometry and timing only.
+ */
+
+/* `isolation` keeps the banner under the text without lifting the card over the
+   page. It is also what makes Safari round the corners of a layer that moves. */
+.card-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/**
+ * Copies of the gradient side by side, each twice as wide as the card, sliding
+ * by exactly one copy. banners.test.ts asserts first stop === last stop, so
+ * nobody sees where one ends.
+ *
+ * It slides with a transform, not `background-position`, because it fills the
+ * card: moving the background would make the phone paint every card, text and
+ * all, on every frame. A transform moves a picture it has already painted.
+ *
+ * The slant is a skew because a slanted gradient does not tile. It leaves a
+ * visible edge between the copies. The skew uncovers a corner on the left,
+ * which is what the extra 1rem is for.
+ */
+.card-banner::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 -1rem;
+  width: 400%;
+  background-image: var(--banner);
+  background-size: 50% 100%;
+  transform: skewX(-10deg);
+  animation: card-banner-drift 6s linear infinite;
+}
+
+@keyframes card-banner-drift {
+  from {
+    transform: skewX(-10deg) translateX(0);
+  }
+  to {
+    transform: skewX(-10deg) translateX(-50%);
+  }
+}
+
+/* The app's focus ring follows the theme, and a banner does not. */
+.card-banner :focus-visible {
+  outline-color: #fff;
+}
+
+/**
+ * The shiny-gold username (src/features/friends/ProfileCard.tsx), awarded for
+ * purchasing a cosmetic. A gradient sweeping across the text via
+ * `background-clip: text`. The 200% size and 200% travel are what make the wrap
+ * seamless: it only tiles cleanly when the position sweep covers exactly one
+ * background-size width, and the first and last gradient stops match.
+ * `color: transparent` plus the `-webkit-*` pair is what actually clips the
+ * gradient to the glyphs in Safari/iOS, which this app's install base skews
+ * heavily toward.
+ */
+.shiny-username {
+  /* Three golds: the start, the rest of the word, and the glint. These are for
+     a plain dark card. On a banner ProfileCard sets lighter ones inline. */
+  --shine-from: #f0a92b;
+  --shine-to: #ffd56b;
+  --shine-peak: #fff6d8;
+  /* The hold position always shows exactly the 0%-50% slice (see the
+     keyframes below), so that slice is a real gradient rather than one flat
+     colour — the username still reads as gradient text at rest, not solid. The
+     peak lives entirely past 50%, so it only shows up while the sweep is
+     moving and never sits on the tail of the username. */
+  background-image: linear-gradient(
+    100deg,
+    var(--shine-from) 0%,
+    var(--shine-to) 50%,
+    var(--shine-to) 62%,
+    var(--shine-peak) 75%,
+    var(--shine-to) 88%,
+    var(--shine-from) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: shiny-username-shine 3s linear infinite;
+}
+
+/* The same three on a plain card in a light theme, where the ones above fade
+   into it. The peak passes in a moment, so it can stay bright. */
+[data-theme='light'] .shiny-username,
+[data-theme='colour'][data-backdrop='pale'] .shiny-username {
+  --shine-from: #92400e;
+  --shine-to: #a85a06;
+  --shine-peak: #f0a92b;
+}
+
+/* Quick pass, then a hold: the sweep itself covers the full 0%-200% travel by
+   the ~2s mark (66.6667% of the 3s cycle) and sits still for the remainder, so the gap
+   between sweeps stays the same 3s cadence while the sweep itself is snappier
+   than a sweep stretched across the whole cycle. The hold sits at 200% rather
+   than back at 0%, so nothing jumps when the next cycle's 0% picks up exactly
+   where this one's hold left off. */
+@keyframes shiny-username-shine {
+  0% {
+    background-position: 0% 50%;
+  }
+  66.6667% {
+    background-position: 200% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+/**
+ * Reduced motion stops both dead rather than slowing them down. Unlike the
+ * intro's progress bar these convey nothing — they are decoration a student
+ * chose — so no information is lost by freezing them, and a friends list with
+ * four animating cards is exactly the screen the preference exists to calm.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .card-banner::before,
+  .shiny-username {
+    animation: none;
+  }
+  /* Same 0% position the sweep holds at — the resting gold slice, short of the
+     bright peak — not the 50% mark, which would freeze on the peak itself. */
+  .shiny-username {
+    background-position: 0% 50%;
+  }
+}

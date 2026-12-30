@@ -205,7 +205,9 @@ export default function UploadPage() {
     setSaving(true);
     try {
       await saveSchedule(classes);
-      navigate('/schedule', { replace: true });
+      // Straight to the classes, even on a break: a schedule that was just
+      // saved must not look lost.
+      navigate('/schedule', { replace: true, state: { showClasses: true } });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not save your schedule.');
     } finally {

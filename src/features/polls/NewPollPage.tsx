@@ -26,6 +26,7 @@ import MoreOptions from '@/components/MoreOptions';
 import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
+import ZoneNote from '@/components/ZoneNote';
 import { useSpace } from '@/features/spaces/SpaceLayout';
 import { createPoll, getPoll } from './api';
 
@@ -220,6 +221,7 @@ function PollForm({ seed }: { seed: Seed }) {
               }}
             />
           </div>
+          <ZoneNote zone={zone} className="-mt-2" />
           <Button variant="secondary" size="sm" className="self-start" onClick={addSlot}>
             Add this time
           </Button>
@@ -239,18 +241,21 @@ function PollForm({ seed }: { seed: Seed }) {
         <TextAreaField label="Details" value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} error={errors.description} />
         <CheckboxField label="Close it automatically" checked={hasDeadline} onChange={(e) => setHasDeadline(e.target.checked)} />
         {hasDeadline && (
-          <div className="grid grid-cols-2 gap-2">
-            <TextField label="Closes" type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} error={errors.deadline} />
-            <TextField
-              label="At"
-              type="time"
-              value={toTimeInput(deadlineMinute)}
-              onChange={(e) => {
-                const minute = parseTimeInput(e.target.value);
-                if (minute !== null) setDeadlineMinute(minute);
-              }}
-            />
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <TextField label="Closes" type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} error={errors.deadline} />
+              <TextField
+                label="At"
+                type="time"
+                value={toTimeInput(deadlineMinute)}
+                onChange={(e) => {
+                  const minute = parseTimeInput(e.target.value);
+                  if (minute !== null) setDeadlineMinute(minute);
+                }}
+              />
+            </div>
+            <ZoneNote zone={zone} className="-mt-2" />
+          </>
         )}
       </MoreOptions>
 

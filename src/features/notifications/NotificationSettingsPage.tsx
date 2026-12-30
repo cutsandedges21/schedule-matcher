@@ -21,7 +21,7 @@ import { PUSH_CONFIGURED } from '@/lib/push';
 const EMAIL_ON = import.meta.env.VITE_EMAIL_NOTIFICATIONS === 'true';
 
 const CATEGORIES: { key: keyof NotificationPreferences; label: string; description: string }[] = [
-  { key: 'invites', label: 'Invitations', description: 'Someone invites you to a space' },
+  { key: 'invites', label: 'Invitations', description: 'A friend request, or a space you’re invited to' },
   { key: 'tasks', label: 'New tasks', description: 'Someone gives you one' },
   { key: 'deadlines', label: 'Reminders', description: 'A task is due or a plan starts within 24 hours' },
   { key: 'events', label: 'Plans', description: 'You’re invited, or something changes' },

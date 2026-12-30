@@ -5,9 +5,12 @@
 // Hence an Edge Function: it re-derives the caller's id from their own JWT and
 // deletes exactly that user, never an id supplied in the request body.
 //
-// Everything else follows by cascade, so there is nothing to clean up by hand:
+// The database follows by cascade:
 //   auth.users -> profiles -> classes, friendships (both sides)
 //   auth.users -> extraction_log
+// Files do not. The student's photos are deleted here first (0025), so a face
+// is never left behind with no owner. The app does this too before it calls;
+// this copy is for anyone who calls the function another way.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // Mirrors the SDK's canonical header list, byte for byte. supabase.functions
@@ -47,6 +50,21 @@ Deno.serve(async (req) => {
   // The id comes from the verified token, never from the request body. A body
   // parameter here would be a trivial "delete any account you can name" hole.
   const userId = userData.user.id;
+
+  const photos = admin.storage.from('avatars');
+  const { data: files, error: listError } = await photos.list(userId, { limit: 1000 });
+  // No bucket means 0025 has not been run, so there are no photos either.
+  if (listError && !/bucket not found/i.test(listError.message)) {
+    console.error('delete-account could not list photos:', listError.message);
+    return json({ error: 'DELETE_FAILED' }, 500);
+  }
+  if (files?.length) {
+    const { error: removeError } = await photos.remove(files.map((file) => `${userId}/${file.name}`));
+    if (removeError) {
+      console.error('delete-account could not delete photos:', removeError.message);
+      return json({ error: 'DELETE_FAILED' }, 500);
+    }
+  }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
 

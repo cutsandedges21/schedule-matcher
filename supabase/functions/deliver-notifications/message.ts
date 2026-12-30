@@ -18,12 +18,21 @@ export function absoluteLink(appUrl: string, link: string | null): string {
   return link && /^\/(?!\/)/.test(link) ? base + link : `${base}/notifications`;
 }
 
-export function pushPayload(notice: Notice): string {
+/**
+ * Written the way "Declarative Web Push" asks (8030 is its marker). An iPhone
+ * on iOS 18.4 or later then shows it and opens `navigate` by itself, without
+ * our service worker: from there a tap on a closed app often opened the front
+ * page, or nothing. Every other browser hands the same words to public/sw.js.
+ */
+export function pushPayload(notice: Notice, appUrl: string): string {
   return JSON.stringify({
-    title: notice.title,
-    body: notice.body ?? '',
-    link: notice.link ?? '/notifications',
-    tag: notice.id,
+    web_push: 8030,
+    notification: {
+      title: notice.title,
+      body: notice.body ?? '',
+      navigate: absoluteLink(appUrl, notice.link),
+      tag: notice.id,
+    },
   });
 }
 
@@ -49,7 +58,10 @@ export function emailContent(notice: Notice, appUrl: string) {
   };
 }
 
-/** What earns an email when no push got through. Polls and role changes can wait in the app. */
+/**
+ * What earns an email when no push got through. Polls and role changes can wait
+ * in the app. Friend requests stay out: anyone can send one, to anyone.
+ */
 const EMAIL_KINDS = new Set(['space_invite', 'event_invite', 'event_changed', 'event_reminder', 'task_due']);
 
 export function shouldEmail(kind: string, wantEmail: boolean, pushesDelivered: number): boolean {

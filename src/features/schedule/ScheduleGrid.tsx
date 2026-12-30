@@ -1,9 +1,11 @@
 // src/features/schedule/ScheduleGrid.tsx
 import { useRef, useState } from 'react';
-import { computeAxis, computeLayout, axisHours } from '@/domain/layout';
+import { computeAxis, computeLayout, axisHours, dayOffSpans } from '@/domain/layout';
 import { formatHourLabel } from '@/domain/time';
-import { WEEKDAYS, WEEKDAY_LABELS } from '@/domain/constants';
+import { WEEKDAYS, WEEKDAY_LABELS, WEEKDAY_NAMES } from '@/domain/constants';
 import { HOUR_HEIGHT_PX, HourLabels, HourRules } from '@/components/HourGrid';
+import { classesInWeek, type SchoolWeek } from '@/domain/schoolWeek';
+import { browserTimeZone, parseDateKey, todayIn } from '@/domain/zonedTime';
 import type { ClassMeeting } from '@/domain/types';
 import { minuteFromOffset } from '@/domain/gridTime';
 import { useNow } from '@/lib/useNow';
@@ -11,6 +13,7 @@ import DaySelector from './DaySelector';
 import ViewToggle from './ViewToggle';
 import ClassBlock from './ClassBlock';
 import ClassDetails from './ClassDetails';
+import { DayOff, DayOffColumns } from './DayOff';
 import { useLongPress } from './useLongPress';
 import { useScheduleView, type ScheduleView } from './useScheduleView';
 
@@ -39,10 +42,22 @@ interface Props {
    * Ignored in edit mode, where a tap opens the editor.
    */
   showDetails?: boolean;
+  /**
+   * The dates on screen and what the college calendar says about them. Classes
+   * are left out on a day off. Without it the grid is the usual week, no dates,
+   * which is what editing works on.
+   */
+  week?: SchoolWeek;
+  /**
+   * The line at the time it is now. Turn it off for a week that is not this
+   * one, such as the usual classes during a break, where it would say a class
+   * is on.
+   */
+  showNow?: boolean;
 }
 
 export default function ScheduleGrid({
-  classes, onSelectClass, onCreateAt, onDayChange, showDetails = false,
+  classes, onSelectClass, onCreateAt, onDayChange, showDetails = false, week, showNow = true,
 }: Props) {
   const [detailId, setDetailId] = useState<string | null>(null);
   const inspecting = showDetails && !onSelectClass;
@@ -58,14 +73,21 @@ export default function ScheduleGrid({
     };
   }
 
-  const clock = new Date(useNow());
-  const today = clock.getDay() || 7;
+  const now = useNow();
+  const clock = new Date(now);
+  const todayKey = todayIn(browserTimeZone(), now);
+  /** By date where there are dates: on a weekend the week shown is the next one. */
+  const isToday = (day: number) => (week ? week[day - 1].date === todayKey : day === (clock.getDay() || 7));
+  /** Why there are no classes that day, or null when there are. */
+  const reasonOff = (day: number) => {
+    const exception = week?.[day - 1].exception;
+    return exception?.weekday === null ? exception.reason : null;
+  };
 
   const weekendDays = [6, 7].filter((d) => classes.some((c) => c.days.includes(d)));
   const days = [...WEEKDAYS, ...weekendDays];
 
-  const initial = days.includes(today) ? today : days[0];
-  const [selectedDay, setSelectedDay] = useState(initial);
+  const [selectedDay, setSelectedDay] = useState(() => days.find(isToday) ?? days[0]);
 
   // Phones only. At `lg` the week always fits, so the desktop layout below
   // ignores this and renders every day regardless.
@@ -78,15 +100,23 @@ export default function ScheduleGrid({
 
   const minuteNow = clock.getHours() * 60 + clock.getMinutes();
   const nowTop =
-    minuteNow > axis.startMinute && minuteNow < axis.endMinute
+    showNow && minuteNow > axis.startMinute && minuteNow < axis.endMinute
       ? ((minuteNow - axis.startMinute) / 60) * HOUR_HEIGHT_PX
       : null;
 
-  const dayBlocks = computeLayout(classes, [selectedDay], axis);
-  const weekBlocks = computeLayout(classes, days, axis);
+  // Only the blocks follow the calendar. The hours down the side, the weekend
+  // columns and the details card keep reading the whole timetable, so a day off
+  // does not make the grid change shape.
+  const running = week ? classesInWeek(classes, week) : classes;
+  const dayBlocks = computeLayout(running, [selectedDay], axis);
+  const weekBlocks = computeLayout(running, days, axis);
+  const columns = week ? days.map((day) => week[day - 1]) : [];
+  const selectedOff = reasonOff(selectedDay);
 
   function selectDay(day: number) {
     setSelectedDay(day);
+    // The card would float over "No classes", about a class that is not there.
+    if (!running.some((c) => c.id === detailId && c.days.includes(day))) setDetailId(null);
     onDayChange?.(day);
   }
 
@@ -137,8 +167,19 @@ export default function ScheduleGrid({
         <ViewToggle value={view} onChange={selectView} />
       </div>
 
+      {/* Said all week, not only on the day: that keeps the grid from jumping
+          as days are picked, and it is worth knowing before Thursday. */}
+      {columns.map(
+        ({ date, weekday, exception }) =>
+          exception?.weekday != null && (
+            <p key={date} className="px-4 pt-3 text-center text-sm lg:text-base">
+              {WEEKDAY_NAMES[weekday]} follows {WEEKDAY_NAMES[exception.weekday]}’s schedule.
+            </p>
+          )
+      )}
+
       {/* Nothing to pick between when every day is already on screen. */}
-      {!weekView && <DaySelector days={days} selected={selectedDay} onSelect={selectDay} />}
+      {!weekView && <DaySelector days={days} selected={selectedDay} onSelect={selectDay} week={week} />}
 
       {/* Weekday headers, in a row of their own with a `w-12` spacer matching
           HourLabels so each name sits over its own column. They are not simply
@@ -162,6 +203,11 @@ export default function ScheduleGrid({
             <div key={day} className="min-w-0 flex-1">
               <p className="truncate text-center text-sm font-medium text-muted lg:text-base">
                 {WEEKDAY_LABELS[day]}
+                {week && (
+                  <span className="block text-xs tabular-nums lg:ml-1.5 lg:inline lg:text-base">
+                    {parseDateKey(week[day - 1].date).day}
+                  </span>
+                )}
               </p>
             </div>
           ))}
@@ -183,8 +229,14 @@ export default function ScheduleGrid({
             style={{ height: gridHeight }}
             {...createHandlers(selectedDay)}
           >
-            <HourRules hours={hours} />
-            {nowTop !== null && selectedDay === today && <NowLine top={nowTop} />}
+            {week && selectedOff !== null ? (
+              <DayOff reason={selectedOff} date={week[selectedDay - 1].date} />
+            ) : (
+              <>
+                <HourRules hours={hours} />
+                {nowTop !== null && isToday(selectedDay) && <NowLine top={nowTop} />}
+              </>
+            )}
             <div className="absolute inset-0">
               {dayBlocks.map((block) => (
                 <ClassBlock
@@ -202,7 +254,7 @@ export default function ScheduleGrid({
             The two panes are mutually exclusive on a phone — rendering both and
             hiding one in CSS would put a second, invisible copy of every block
             in the accessibility tree, and two buttons per class in edit mode. */}
-        <div className={`flex-1 ${weekView ? 'flex' : 'hidden lg:flex'}`}>
+        <div className={`relative flex-1 ${weekView ? 'flex' : 'hidden lg:flex'}`}>
           {days.map((day) => (
             <div
               key={day}
@@ -210,8 +262,12 @@ export default function ScheduleGrid({
               style={{ height: gridHeight }}
               {...(weekView ? createHandlers(day) : {})}
             >
-              <HourRules hours={hours} />
-              {nowTop !== null && day === today && <NowLine top={nowTop} />}
+              {reasonOff(day) === null && (
+                <>
+                  <HourRules hours={hours} />
+                  {nowTop !== null && isToday(day) && <NowLine top={nowTop} />}
+                </>
+              )}
               <div className="absolute inset-0">
                 {weekBlocks
                   .filter((b) => b.day === day)
@@ -232,6 +288,9 @@ export default function ScheduleGrid({
               </div>
             </div>
           ))}
+          {dayOffSpans(columns).map((span) => (
+            <DayOffColumns key={span.first} span={span} columnCount={days.length} />
+          ))}
         </div>
       </div>
 
@@ -249,9 +308,9 @@ export default function ScheduleGrid({
 /** Where today is up to. Behind the classes, so it never crosses their text. */
 function NowLine({ top }: { top: number }) {
   return (
-    <div aria-hidden className="absolute inset-x-0 flex -translate-y-1/2 items-center" style={{ top }}>
-      <span className="h-2.5 w-2.5 rounded-full bg-ink" />
-      <span className="h-0.5 flex-1 bg-ink" />
+    <div aria-hidden className="absolute inset-x-0 flex -translate-y-1/2 items-center text-ink" style={{ top }}>
+      <span className="h-2.5 w-2.5 rounded-full bg-current" />
+      <span className="h-0.5 flex-1 bg-current" />
     </div>
   );
 }

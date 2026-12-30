@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { logCompareGroup, logComparePair } from '@/lib/analytics';
-import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useFriends } from '@/features/friends/useFriends';
-import { listSchoolExceptions } from '@/features/school/api';
+import { useClassCalendar } from '@/features/school/useClassCalendar';
 import WhereToMeet from '@/features/sponsors/WhereToMeet';
+import { breakFor, friendDays, myDays, type ClassCalendar, type PersonDays } from '@/domain/classDays';
 import { computeGroupFree, findGroupSharedClasses } from '@/domain/compare';
 import {
   ALL_WEEKDAYS,
@@ -17,13 +17,15 @@ import {
   WEEKDAY_NAMES,
   WEEKDAYS,
 } from '@/domain/constants';
+import { groupWeek } from '@/domain/groupWeek';
 import { joinNames } from '@/domain/plan';
 import { classItems, dayStatus } from '@/domain/today';
-import { browserTimeZone, epochToZoned } from '@/domain/zonedTime';
+import { addDays, browserTimeZone, epochToZoned, type ZonedParts } from '@/domain/zonedTime';
 import type { Interval, Profile } from '@/domain/types';
 import { buttonClassName } from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import { Notice, PageHeader, Section } from '@/components/Layout';
+import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
 import FreeList from './FreeList';
 import FriendRow from './FriendRow';
@@ -83,22 +85,19 @@ export default function ComparePage() {
   const schedules = useGroupSchedules(ids);
 
   const now = epochToZoned(useNow(), browserTimeZone());
-  const schools = useMemo(
-    () => [...new Set(friends.map((f) => f.school).filter((s): s is string => Boolean(s)))].sort(),
-    [friends]
-  );
-  // Quietly absent on failure: today then reads as an ordinary weekday.
-  const exceptions = useAsyncData(() => listSchoolExceptions(schools, now.date), [schools.join(','), now.date], '');
+  const { calendar, loading: calendarLoading } = useClassCalendar(now.date);
 
   // At 2 AM everybody is "free". Say nothing outside the hours we compare.
   const daytime = now.minute >= DAY_START_MINUTE && now.minute < FREE_END_MINUTE;
   const friendsNow: FriendNow[] = friends
     .map((friend) => {
       const classes = schedules.byUser[friend.id] ?? [];
-      const exception = (friend.school && exceptions.data?.get(friend.school)) || null;
+      const theirs = friendDays(calendar, friend.school);
+      const exception = theirs.days.find((d) => d.date === now.date) ?? null;
       return {
         friend,
         status: classes.length === 0 ? null : dayStatus(classItems(classes, now.weekday, exception), now.minute),
+        onBreak: breakFor(theirs, now.date, calendar)?.reason ?? null,
       };
     })
     // Free first, then in class, then no schedule to go by.
@@ -107,7 +106,7 @@ export default function ComparePage() {
 
   const [day, setDay] = useState(now.weekday);
 
-  if (loading || (schedules.loading && friends.length > 0)) return <Spinner label="Checking who’s free" />;
+  if (loading || ((schedules.loading || calendarLoading) && friends.length > 0)) return <Spinner label="Checking who’s free" />;
   if (error) return <EmptyState title="Something went wrong" body={error} />;
   if (schedules.error) return <EmptyState title="Something went wrong" body={schedules.error} />;
   if (friends.length === 0) {
@@ -139,9 +138,21 @@ export default function ComparePage() {
     else setParams(next.length > 0 ? { with: next.join(',') } : {}, { replace: true });
   }
 
-  const people: ComparePerson[] = [
-    { id: viewerId ?? 'me', name: 'You', username: profile?.username ?? 'you', classes: schedules.byUser[viewerId ?? ''] ?? [] },
-    ...selected.map((f) => ({ id: f.id, name: shortName(f), username: f.username, classes: schedules.byUser[f.id] ?? [] })),
+  const people: PersonInWeek[] = [
+    {
+      id: viewerId ?? 'me',
+      name: 'You',
+      username: profile?.username ?? 'you',
+      classes: schedules.byUser[viewerId ?? ''] ?? [],
+      calendar: myDays(calendar),
+    },
+    ...selected.map((f) => ({
+      id: f.id,
+      name: shortName(f),
+      username: f.username,
+      classes: schedules.byUser[f.id] ?? [],
+      calendar: friendDays(calendar, f.school),
+    })),
   ];
 
   return (
@@ -181,6 +192,8 @@ export default function ComparePage() {
         <Results
           key={viewerId}
           people={people}
+          range={calendar}
+          now={now}
           usernames={usernames}
           schools={selected.map((f) => f.school)}
           day={day}
@@ -195,8 +208,12 @@ export default function ComparePage() {
 
 const rank = ({ status }: FriendNow) => (status === null ? 2 : status.kind === 'free' ? 0 : 1);
 
+type PersonInWeek = ComparePerson & { calendar: PersonDays };
+
 function Results({
   people,
+  range,
+  now,
   usernames,
   schools,
   day,
@@ -204,7 +221,11 @@ function Results({
   viewerId,
   pair,
 }: {
-  people: ComparePerson[];
+  /** You first, everybody with their usual week. */
+  people: PersonInWeek[];
+  /** The dates the calendar was read for. */
+  range: Pick<ClassCalendar, 'from' | 'to'>;
+  now: ZonedParts;
   usernames: string[];
   /** The friends' schools, which decide whose sponsors show if the viewer has none. */
   schools: (string | null)[];
@@ -234,11 +255,22 @@ function Results({
     return () => clearTimeout(timer);
   }, [viewerId, pair, size]);
 
-  const everyClass = people.flatMap((p) => p.classes);
+  // The week as it really runs. The usual one is a tap away, but only when the
+  // calendar makes them different.
+  const { monday, running, note } = groupWeek(
+    people.map((p) => ({ ...p, name: p.id === viewerId ? 'you' : p.name })),
+    now.date,
+    range
+  );
+  const [view, setView] = useState<'real' | 'usual'>('real');
+  const dated = note !== null && view === 'real';
+  const shownPeople: ComparePerson[] = dated ? people.map((p, i) => ({ ...p, classes: running[i] })) : people;
+
+  const everyClass = [...people, ...shownPeople].flatMap((p) => p.classes);
   const days = ALL_WEEKDAYS.filter((d) => d <= WEEKDAYS.length || everyClass.some((c) => c.days.includes(d)));
   const shownDay = days.some((d) => d === day) ? day : days[0];
   const freeByDay: Record<number, Interval[]> = {};
-  for (const d of days) freeByDay[d] = computeGroupFree(people.map((p) => p.classes), d);
+  for (const d of days) freeByDay[d] = computeGroupFree(shownPeople.map((p) => p.classes), d);
 
   const shared = findGroupSharedClasses(people);
   const together = [...new Map(shared.map((s) => [`${s.name}|${s.memberIds.join()}`, s])).values()];
@@ -268,10 +300,32 @@ function Results({
           </Notice>
         )}
 
+        {note && (
+          <div className="flex flex-col gap-3">
+            <p className="text-base text-muted">{note}</p>
+            <SegmentedControl
+              label="Which week"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'real', label: monday > now.date ? 'Next week' : 'This week' },
+                { value: 'usual', label: 'Usual week' },
+              ]}
+            />
+          </div>
+        )}
+
         <WeekStrip days={days} freeByDay={freeByDay} selected={shownDay} onSelect={onDay} />
 
         <Section title={people.length === 2 ? `Both free ${WEEKDAY_NAMES[shownDay]}` : `All free ${WEEKDAY_NAMES[shownDay]}`}>
-          <FreeList day={shownDay} windows={freeByDay[shownDay]} usernames={usernames} count={people.length} />
+          <FreeList
+            day={shownDay}
+            windows={freeByDay[shownDay]}
+            usernames={usernames}
+            count={people.length}
+            date={dated ? addDays(monday, shownDay - 1) : null}
+            now={now}
+          />
         </Section>
 
         <WhereToMeet group={schools} show={freeByDay[shownDay].length > 0} />
@@ -280,7 +334,8 @@ function Results({
       <div className="flex flex-col gap-6">
         <Section title={`Everyone’s ${WEEKDAY_NAMES[shownDay]}`}>
           <div className="mt-2">
-            <Lanes people={people} day={shownDay} windows={freeByDay[shownDay]} />
+            {/* A class tapped open in one week may not run in the other. */}
+            <Lanes key={dated ? 'real' : 'usual'} people={shownPeople} day={shownDay} windows={freeByDay[shownDay]} />
           </div>
         </Section>
 

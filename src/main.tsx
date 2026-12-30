@@ -4,6 +4,7 @@ import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { startAppIcon } from './lib/appIcon';
 import { configError } from './lib/supabase';
+import { startTheme } from './lib/theme';
 // Side effect only: catches Chrome's `beforeinstallprompt` before it is lost,
 // so onboarding can offer a real install button. Must run at startup — the
 // event fires long before the onboarding screen mounts.
@@ -31,6 +32,7 @@ function ConfigError({ message }: { message: string }) {
   );
 }
 
+startTheme();
 startAppIcon();
 
 createRoot(document.getElementById('root')!).render(

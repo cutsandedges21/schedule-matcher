@@ -1,5 +1,6 @@
 // src/features/notifications/NotificationsProvider.tsx
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { refreshPush } from '@/lib/push';
 import { countUnread, syncReminders } from './api';
@@ -39,6 +40,8 @@ const REMINDER_SYNC_MS = 5 * 60_000;
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { session, profile } = useAuth();
   const ready = Boolean(session && profile);
+  const userId = session?.user.id;
+  const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
   const lastSync = useRef(0);
 
@@ -66,7 +69,6 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       await refresh();
     }
 
-    void refreshPush();
     void tick();
     const timer = setInterval(() => void tick(), POLL_MS);
     const onVisible = () => void tick();
@@ -79,6 +81,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', onVisible);
     };
   }, [ready, refresh]);
+
+  // Not on every tab focus: once per open is enough for a subscription to stay fresh.
+  useEffect(() => {
+    if (ready && userId) void refreshPush(userId);
+  }, [ready, userId]);
+
+  // A tapped notification while the app is open: public/sw.js sends the page
+  // here, so it opens like any link instead of loading the whole app again.
+  useEffect(() => {
+    if (!ready || !('serviceWorker' in navigator)) return;
+    const worker = navigator.serviceWorker;
+    function onMessage(event: MessageEvent) {
+      const path: unknown = event.data?.open;
+      if (typeof path === 'string' && /^\/(?!\/)/.test(path)) navigate(path);
+    }
+    worker.addEventListener('message', onMessage);
+    return () => worker.removeEventListener('message', onMessage);
+  }, [ready, navigate]);
 
   return (
     <NotificationsContext.Provider value={{ unread, refresh }}>{children}</NotificationsContext.Provider>

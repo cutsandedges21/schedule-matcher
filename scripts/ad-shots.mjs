@@ -173,7 +173,7 @@ async function frameFromYouLabel(p) {
     done.push(await shot(p, name, { settle: 700 }));
   }
 
-  // ---- Customization: card colour, banner, effect. ----
+  // ---- Customization: the banner. ----
   await open(p, '/settings/customization');
   done.push(await shot(p, '16-customization'));
   await p.evaluate(() => window.scrollTo(0, 380));

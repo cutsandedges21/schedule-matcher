@@ -22,8 +22,8 @@ import { Notice, PageHeader } from '@/components/Layout';
 import MoreOptions from '@/components/MoreOptions';
 import PeoplePicker from '@/components/PeoplePicker';
 import Spinner from '@/components/Spinner';
-import TimeZoneSelect from '@/components/TimeZoneSelect';
 import { useToast } from '@/components/Toast';
+import ZoneNote from '@/components/ZoneNote';
 import { useSpace } from '@/features/spaces/SpaceLayout';
 import { createEvent, getEvent, updateEvent } from './api';
 import { useConflicts } from './useConflicts';
@@ -233,6 +233,7 @@ function EventForm({
         />
       </div>
       {draft.endMinute < draft.startMinute && <p className="-mt-3 text-sm text-muted">Ends the next day.</p>}
+      <ZoneNote zone={draft.timezone} className="-mt-3" />
 
       {conflicts && (conflicts.busy.length > 0 || conflicts.unknown.length > 0) ? (
         <Notice tone={conflicts.busy.length > 0 ? 'warning' : 'info'}>
@@ -266,7 +267,7 @@ function EventForm({
 
       <MoreOptions
         summary="Link, notes, repeat weekly"
-        open={Boolean(draft.meetingUrl || draft.description || draft.repeatWeekly || errors.meetingUrl || errors.description || errors.repeatUntil || errors.timezone)}
+        open={Boolean(draft.meetingUrl || draft.description || draft.repeatWeekly || errors.meetingUrl || errors.description || errors.repeatUntil)}
       >
         <TextField
           label="Meeting link"
@@ -294,7 +295,6 @@ function EventForm({
             error={errors.repeatUntil}
           />
         )}
-        <TimeZoneSelect value={draft.timezone} onChange={(zone) => set({ timezone: zone })} error={errors.timezone} />
       </MoreOptions>
 
       {serverError && <Notice tone="error">{serverError}</Notice>}

@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ReactNode } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useLayoutEffect, type ReactNode } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { showColourPage } from '@/lib/theme';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import RequireAuth from '@/features/auth/RequireAuth';
 import AppShell from '@/components/AppShell';
@@ -114,6 +115,13 @@ function AppRoutes() {
   );
 }
 
+/** Tells the colour theme which page this is. Here, so the pages without a navigation bar are told too. */
+function PageColour() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => showColourPage(pathname), [pathname]);
+  return null;
+}
+
 export default function App() {
   // The legal pages are deliberately outside AuthProvider: a privacy policy
   // or a set of terms has to be readable before you have an account, or it
@@ -124,6 +132,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <PageColour />
       <Suspense fallback={<Spinner />}>
         <Routes>
           <Route path="/wifi" element={<WifiPage />} />

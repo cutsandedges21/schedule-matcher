@@ -24,7 +24,7 @@ import { listMyTasks } from '@/features/tasks/api';
 import { listOpenPolls, myVotedPollIds } from '@/features/polls/api';
 import SchoolPrompt from '@/features/school/SchoolPrompt';
 import { listMyClassDays } from '@/features/school/api';
-import PushCard from '@/features/notifications/PushCard';
+import PushOffer from '@/features/notifications/PushOffer';
 import PolicyNotice from '@/features/legal/PolicyNotice';
 import NowCard, { AddScheduleCard } from './NowCard';
 
@@ -141,12 +141,19 @@ export default function HomePage() {
   const hasSchedule = schedule.classes.length > 0;
   // Everyone is friends with the official (pinned) account from day one.
   const noFriends = !friends.loading && !friends.error && friends.friends.every((f) => f.pinned);
+  // Somebody who could send them something. Never on day one.
+  const inTouch =
+    friends.friends.some((f) => !f.pinned) ||
+    friends.requests.length > 0 ||
+    (spaces.data ?? []).length > 0 ||
+    (invitations.data ?? []).length > 0;
 
   return (
     <main className="flex flex-col gap-6 px-4 pt-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
       <div className="flex flex-col gap-3">
         {schedule.loading ? (
-          <div className="rounded-3xl bg-surface">
+          // As tall as the card that replaces it, so nothing below jumps.
+          <div className="flex min-h-[18rem] items-center justify-center rounded-3xl bg-surface">
             <Spinner inline />
           </div>
         ) : schedule.error ? (
@@ -174,8 +181,7 @@ export default function HomePage() {
 
         <PolicyNotice />
         <SchoolPrompt />
-        {/* Asked once there is a group to hear from, never on day one. */}
-        {(spaces.data ?? []).length > 0 && profile?.school && <PushCard prompt />}
+        <PushOffer ready={inTouch} />
       </div>
 
       <div className="flex flex-col gap-6">

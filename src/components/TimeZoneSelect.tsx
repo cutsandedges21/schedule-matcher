@@ -11,17 +11,11 @@ import { SelectField } from './Field';
 export default function TimeZoneSelect({
   value,
   onChange,
-  label = 'Time zone',
-  hint,
-  error,
-  disabled,
+  label,
 }: {
   value: string;
   onChange: (zone: string) => void;
-  label?: string;
-  hint?: string;
-  error?: string | null;
-  disabled?: boolean;
+  label: string;
 }) {
   const options = useMemo(() => {
     const device = browserTimeZone();
@@ -32,15 +26,5 @@ export default function TimeZoneSelect({
     }));
   }, [value]);
 
-  return (
-    <SelectField
-      label={label}
-      hint={hint}
-      error={error}
-      disabled={disabled}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      options={options}
-    />
-  );
+  return <SelectField label={label} value={value} onChange={(event) => onChange(event.target.value)} options={options} />;
 }

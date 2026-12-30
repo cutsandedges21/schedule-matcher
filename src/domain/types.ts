@@ -42,16 +42,12 @@ export interface Profile {
   inviteCode: string;
   /** School id from `domain/schools`, or null for the default theme. */
   school: string | null;
-  /** Cosmetic id from `domain/cosmetics`, or null for the plain friend card. */
-  cosmetic: string | null;
-  /** Banner id from `domain/banners`, or null for no strip. */
+  /** Banner id from `domain/banners`, or null for the plain friend card. */
   banner: string | null;
-  /** Effect id from `domain/effects`, or null for no effect band. */
-  effect: string | null;
   /**
    * Looped shiny-gold username animation, awarded for purchasing a cosmetic.
-   * Not client-settable — see migration 0011 — so unlike cosmetic/banner/
-   * effect there is no matching "null means default" picker state here.
+   * Not client-settable — see migration 0011 — so unlike `banner` there is no
+   * matching "null means default" picker state here.
    */
   shinyUsername: boolean;
   /**

@@ -1,9 +1,11 @@
 // src/features/schedule/SchedulePage.tsx
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useSchedule, saveSchedule } from './useSchedule';
+import { useSchoolWeek } from './useSchoolWeek';
 import ScheduleGrid from './ScheduleGrid';
+import BreakCard, { UsualWeekNote } from './BreakCard';
 import EditPanel from './EditPanel';
 import MobileEditor from './MobileEditor';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -16,9 +18,14 @@ import { meetingToExtracted, extractedToPreviewMeetings } from '@/domain/mappers
 import { hasUnsavedChanges } from '@/domain/scheduleEdit';
 import type { ExtractedClass } from '@/domain/types';
 
+/** How long the calendar may hold up the timetable. */
+const CALENDAR_WAIT_MS = 2000;
+
 export default function SchedulePage() {
   const { session } = useAuth();
   const { classes, loading, error, reload } = useSchedule(session?.user.id);
+  const { today, week, onBreak, loading: calendarLoading } = useSchoolWeek(classes);
+  const { state } = useLocation();
 
   // Every hook stays above the `loading` early return below — a hook declared
   // after it would only run on some renders, which React treats as an error.
@@ -27,6 +34,14 @@ export default function SchedulePage() {
   const [baseline, setBaseline] = useState<ExtractedClass[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // The usual timetable instead of the break. UploadPage asks for it, so
+  // classes somebody just saved are there to see.
+  const [showClasses, setShowClasses] = useState(
+    () => (state as { showClasses?: boolean } | null)?.showClasses === true
+  );
+  const [waited, setWaited] = useState(false);
+  const waiting = classes.length > 0 && calendarLoading && !waited;
 
   // Desktop and mobile render structurally different editors — a panel of every
   // class versus a sheet holding one — so this branch cannot be pure CSS.
@@ -51,6 +66,18 @@ export default function SchedulePage() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+
+  // Drawing the classes before the calendar answers would flash them at
+  // somebody on a break, so wait, but not for long. Once they are up, a late
+  // answer adds the note above them and does not take them away.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setWaited(true);
+      setShowClasses(true);
+    }, CALENDAR_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
 
   function startEditing() {
     // `draft` and `baseline` start as the same array. Safe because every edit
@@ -78,6 +105,7 @@ export default function SchedulePage() {
       // database rows with real ids, not preview meetings keyed by position.
       await reload();
       setEditing(false);
+      setShowClasses(true);
     } catch (caught) {
       // `replace_schedule` is transactional, so a failed save changed nothing.
       // Keep the draft and let them retry.
@@ -87,7 +115,7 @@ export default function SchedulePage() {
     }
   }
 
-  if (loading) return <Spinner label="Loading your schedule" />;
+  if (loading || waiting) return <Spinner label="Loading your schedule" />;
 
   if (editing && !isDesktop) {
     return (
@@ -148,15 +176,30 @@ export default function SchedulePage() {
       {error && <Notice tone="error" className="mx-4 mt-3">{error}</Notice>}
 
       {classes.length === 0 ? (
-        <EmptyState
-          level={2}
-          className="mt-4"
-          title="Add your classes"
-          body="Screenshot your schedule and we’ll read it. It takes a minute."
-          action={<Link to="/upload" className={buttonClassName('primary')}>Upload a screenshot</Link>}
-        />
+        // Classes that failed to load are not missing, so no invite to add them.
+        !error && (
+          <EmptyState
+            level={2}
+            className="mt-4"
+            title="Add your classes"
+            body="Screenshot your schedule and we’ll read it. It takes a minute."
+            action={<Link to="/upload" className={buttonClassName('primary')}>Upload a screenshot</Link>}
+          />
+        )
+      ) : onBreak && !showClasses ? (
+        <div className="mx-4 mt-3">
+          <BreakCard onBreak={onBreak} onShowClasses={() => setShowClasses(true)} />
+        </div>
+      ) : onBreak ? (
+        <>
+          <div className="mx-4 mt-3">
+            <UsualWeekNote onBreak={onBreak} onBack={() => setShowClasses(false)} />
+          </div>
+          <ScheduleGrid classes={classes} showDetails showNow={false} />
+        </>
       ) : (
-        <ScheduleGrid classes={classes} showDetails />
+        // By date, so an app left open overnight moves to the new day.
+        <ScheduleGrid key={today} classes={classes} week={week} showDetails />
       )}
 
       <div className="mx-4 mt-2 divide-y divide-line overflow-hidden rounded-2xl bg-surface">

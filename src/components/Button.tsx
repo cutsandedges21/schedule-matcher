@@ -5,12 +5,12 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'md' | 'sm';
 
 /**
- * White is the one thing to press on a screen, so aim for a single `primary`
+ * `bg-ink` (white, in the dark theme) is the one thing to press, so aim for a single `primary`
  * per view. `danger` is for the button that deletes; a quiet "Remove" in a
  * list is a `ghost` with `text-coral`.
  */
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-ink text-night active:bg-[#DCDCE1]',
+  primary: 'bg-ink text-night active:bg-ink-press',
   secondary: 'bg-raised text-ink active:bg-high',
   ghost: 'bg-transparent text-muted active:bg-raised',
   danger: 'bg-coral text-night active:opacity-85',

@@ -14,14 +14,12 @@ import {
   type Visibility,
 } from '@/domain/spaces';
 import { PICKABLE_SCHOOLS } from '@/domain/schools';
-import { browserTimeZone, timeZoneCity } from '@/domain/zonedTime';
+import { browserTimeZone } from '@/domain/zonedTime';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import { TextAreaField, TextField } from '@/components/Field';
 import { Notice, PageHeader } from '@/components/Layout';
-import MoreOptions from '@/components/MoreOptions';
 import SegmentedControl from '@/components/SegmentedControl';
-import TimeZoneSelect from '@/components/TimeZoneSelect';
 import { useToast } from '@/components/Toast';
 import SchoolChoice from './SchoolChoice';
 import SpaceKindPicker from './SpaceKindPicker';
@@ -39,20 +37,21 @@ export default function CreateSpacePage() {
   const [school, setSchool] = useState(() => PICKABLE_SCHOOLS.find((s) => s.id === profile?.school)?.id ?? null);
   const [kind, setKind] = useState<SpaceKind>(params.has('public') ? 'club' : 'friends');
   const [description, setDescription] = useState('');
-  const [timezone, setTimezone] = useState(() => browserTimeZone());
   const [errors, setErrors] = useState<SpaceDraftErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const { busy: saving, run } = useBusyAction();
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const found = validateSpaceDraft({ name, description, timezone });
+    const found = validateSpaceDraft({ name, description });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
     void run(async () => {
       setServerError(null);
       try {
+        // Nobody is asked: a group meets on the clock of whoever starts it.
+        const timezone = browserTimeZone();
         const spaceId = await createSpace({ name: name.trim(), kind, description, timezone });
         if (visibility === 'private') {
           toast('Space created. Invite your group next.');
@@ -76,18 +75,6 @@ export default function CreateSpacePage() {
   }
 
   const isPublic = visibility === 'public';
-  const about = (
-    <TextAreaField
-      label={isPublic ? 'What it’s about' : 'Description'}
-      placeholder={isPublic ? 'Casual games, all levels' : 'What it’s for, where you usually meet'}
-      hint={isPublic && 'Everyone can read this, so leave out where you meet.'}
-      value={description}
-      maxLength={SPACE_DESCRIPTION_MAX}
-      onChange={(event) => setDescription(event.target.value)}
-      error={errors.description}
-      disabled={saving}
-    />
-  );
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 pt-2">
@@ -113,21 +100,20 @@ export default function CreateSpacePage() {
             <p className="mt-2 text-sm text-muted">{VISIBILITIES.find((v) => v.id === visibility)?.description}</p>
           </div>
           {isPublic && <SchoolChoice value={school} onChange={setSchool} />}
-          {isPublic && about}
         </fieldset>
 
         <SpaceKindPicker value={kind} onChange={setKind} disabled={saving} />
 
-        <MoreOptions summary={`${timeZoneCity(timezone)} time`} open={Boolean(errors.description || errors.timezone)}>
-          {!isPublic && about}
-          <TimeZoneSelect
-            value={timezone}
-            onChange={setTimezone}
-            hint="Meeting times in this space are shown in this zone."
-            error={errors.timezone}
-            disabled={saving}
-          />
-        </MoreOptions>
+        <TextAreaField
+          label="Description"
+          placeholder={isPublic ? 'Casual games, all levels' : 'What it’s for, where you usually meet'}
+          hint={isPublic && 'Everyone can read this, so leave out where you meet.'}
+          value={description}
+          maxLength={SPACE_DESCRIPTION_MAX}
+          onChange={(event) => setDescription(event.target.value)}
+          error={errors.description}
+          disabled={saving}
+        />
 
         {serverError && <Notice tone="error">{serverError}</Notice>}
 

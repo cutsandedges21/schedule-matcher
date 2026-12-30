@@ -1,13 +1,21 @@
 // src/features/compare/WeekStrip.tsx
-import { DAY_START_MINUTE, FREE_END_MINUTE, WEEKDAY_INITIALS, WEEKDAY_LABELS } from '@/domain/constants';
-import { formatDuration } from '@/domain/time';
+import { DAY_START_MINUTE, FREE_END_MINUTE, WEEKDAY_INITIALS, WEEKDAY_NAMES } from '@/domain/constants';
+import { freePills } from '@/domain/freePills';
 import type { Interval } from '@/domain/types';
 
-const SPAN = FREE_END_MINUTE - DAY_START_MINUTE;
+/** The dark rim round the pills, the same on every side and between them. */
+const RIM = 5;
+/** Ten pixels an hour. Holds five windows; `freePills` joins the closest two past that. */
+const TRACK = { length: 140, dot: 22, gap: RIM };
+const CAPSULE = { width: TRACK.dot + 2 * RIM, height: TRACK.length + 2 * RIM };
 
 /**
  * The week at a glance: one capsule per day, 8 AM at the top and 10 PM at the
- * bottom, lime wherever everyone is free. Tap a day to see its times.
+ * bottom, and a lime pill for each time everyone is free. Tap a day to see its
+ * times.
+ *
+ * The pills are narrow on purpose. All of them end in the same half circle as
+ * the capsule, so whatever a day looks like, nothing has to be cut to fit.
  */
 export default function WeekStrip({
   days,
@@ -20,40 +28,52 @@ export default function WeekStrip({
   selected: number;
   onSelect: (day: number) => void;
 }) {
+  const index = days.indexOf(selected);
+
   return (
-    <div role="group" aria-label="Day" className="flex justify-between gap-2">
+    // Reaching into the page's padding keeps seven days at 44px each on the
+    // narrowest phone. The days touch, so there is nothing to miss between them.
+    <div role="group" aria-label="Day" className="relative -mx-2.5 flex">
+      {/* One marker that slides, like the pill in the navigation bar. It moves by
+          `left` because a transform would park it a fraction of a pixel off the
+          capsule it goes round. */}
+      {index >= 0 && (
+        <span
+          aria-hidden
+          className="absolute top-0 flex flex-col items-center gap-2 transition-[left] duration-200 ease-out motion-reduce:transition-none"
+          style={{ width: `${100 / days.length}%`, left: `${(index * 100) / days.length}%` }}
+        >
+          <span className="relative" style={CAPSULE}>
+            <span className="absolute -inset-[3px] rounded-full border-[3px] border-ink" />
+          </span>
+          <span className="h-8 w-8 rounded-full bg-ink" />
+        </span>
+      )}
+
       {days.map((day) => {
         const windows = freeByDay[day] ?? [];
-        const total = windows.reduce((sum, w) => sum + w.end - w.start, 0);
         const on = day === selected;
         return (
           <button
             key={day}
             type="button"
             aria-pressed={on}
-            aria-label={`${WEEKDAY_LABELS[day]}, ${total === 0 ? 'no shared free time' : `${formatDuration(total)} free together`}`}
+            aria-label={`${WEEKDAY_NAMES[day]}, ${freeInWords(windows)}`}
             onClick={() => onSelect(day)}
-            className="flex min-w-0 flex-1 flex-col items-center gap-2"
+            className="relative flex min-w-0 flex-1 basis-0 flex-col items-center gap-2 rounded-2xl"
           >
-            <span
-              className={`relative block h-32 w-full max-w-[64px] overflow-hidden rounded-full bg-surface transition-shadow ${
-                on ? 'ring-[3px] ring-ink' : ''
-              }`}
-            >
-              {windows.map((w) => (
+            <span className="relative rounded-full bg-raised" style={CAPSULE}>
+              {freePills(windows, TRACK).map(({ top, height }) => (
                 <span
-                  key={w.start}
-                  className="absolute inset-x-0 rounded-[10px] bg-free"
-                  style={{
-                    top: `${((w.start - DAY_START_MINUTE) / SPAN) * 100}%`,
-                    height: `calc(${((w.end - w.start) / SPAN) * 100}% - 2px)`,
-                  }}
+                  key={top}
+                  className="absolute rounded-full bg-free"
+                  style={{ left: RIM, width: TRACK.dot, top: RIM + top, height }}
                 />
               ))}
             </span>
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full text-base font-medium ${
-                on ? 'bg-ink text-night' : 'text-muted'
+              className={`flex h-8 w-8 items-center justify-center text-base font-medium transition-colors duration-200 motion-reduce:transition-none ${
+                on ? '[color:rgb(var(--on-accent))]' : 'text-muted'
               }`}
             >
               {WEEKDAY_INITIALS[day]}
@@ -63,4 +83,15 @@ export default function WeekStrip({
       })}
     </div>
   );
+}
+
+/** For a screen reader, which would spell out "1 h 30". */
+function freeInWords(windows: readonly Interval[]): string {
+  const total = windows.reduce((sum, w) => sum + w.end - w.start, 0);
+  if (total === 0) return 'no shared free time';
+  if (total >= FREE_END_MINUTE - DAY_START_MINUTE) return 'free together all day';
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  const parts = [hours > 0 && `${hours} ${hours === 1 ? 'hour' : 'hours'}`, minutes > 0 && `${minutes} minutes`];
+  return `${parts.filter(Boolean).join(' ')} free together`;
 }

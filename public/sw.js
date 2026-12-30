@@ -2,48 +2,63 @@
 //
 // Push only. There is deliberately no fetch handler and no cache: this worker
 // must never be the reason a student sees yesterday's version of the app.
+//
+// iPhones on iOS 18.4 or later show and open notifications without asking this
+// file (see pushPayload in supabase/functions/deliver-notifications/message.ts).
+// It does the same job everywhere else.
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
+const text = (value) => (typeof value === 'string' ? value : '');
+
 self.addEventListener('push', (event) => {
-  let data = {};
+  // Whatever arrives, show something: iOS revokes push from a site that stays silent.
+  let notice = {};
   try {
-    data = event.data ? event.data.json() : {};
+    notice = event.data.json().notification || {};
   } catch {
-    // Still show something: iOS revokes push from a site that stays silent.
+    notice = { body: event.data ? event.data.text() : '' };
   }
+  const tag = text(notice.tag);
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Schedule Matcher', {
-      body: data.body || '',
+    self.registration.showNotification(text(notice.title) || 'Schedule Matcher', {
+      body: text(notice.body),
       icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      tag: data.tag,
-      data: { link: data.link },
+      // Android keeps only the outline of this one, so it is not the coloured icon.
+      badge: '/badge-96.png',
+      // The same notice again replaces the old one, and buzzes: it says something new.
+      tag,
+      renotify: tag !== '',
+      data: { open: text(notice.navigate) },
     })
   );
 });
 
+/** Only the page is taken from the address, so a tap can never leave the app. */
+function pageOf(address) {
+  try {
+    const { pathname, search, hash } = new URL(address);
+    if (!pathname.startsWith('//')) return pathname + search + hash;
+  } catch {
+    /* not an address */
+  }
+  return '/notifications';
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const link = event.notification.data && event.notification.data.link;
-  const url = new URL(typeof link === 'string' ? link : '/notifications', self.location.origin);
-  // In-app only, whatever the payload says.
-  const target = url.origin === self.location.origin ? url.href : `${self.location.origin}/notifications`;
+  const page = pageOf(event.notification.data && event.notification.data.open);
 
   event.waitUntil(
     (async () => {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const client of windows) {
-        try {
-          await client.focus();
-          await client.navigate(target);
-          return;
-        } catch {
-          // Not controllable by this worker; try the next, or open a new one.
-        }
+      const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (open) {
+        // Already running: the app goes there itself (NotificationsProvider).
+        open.postMessage({ open: page });
+        return open.focus();
       }
-      await self.clients.openWindow(target);
+      return self.clients.openWindow(page);
     })()
   );
 });

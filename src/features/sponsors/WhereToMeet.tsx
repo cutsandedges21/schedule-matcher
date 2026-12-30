@@ -105,7 +105,7 @@ function SponsorCard({ sponsor, userId, alone }: { sponsor: Sponsor; userId: str
 function Logo({ sponsor }: { sponsor: Sponsor }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink text-xl font-semibold text-night">
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-paper text-xl font-semibold text-night">
       {failed ? (
         <span aria-hidden>{sponsor.name.charAt(0).toUpperCase()}</span>
       ) : (

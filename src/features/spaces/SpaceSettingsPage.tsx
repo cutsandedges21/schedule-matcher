@@ -17,7 +17,6 @@ import {
 import Button from '@/components/Button';
 import { CheckboxField, TextAreaField, TextField } from '@/components/Field';
 import { Notice } from '@/components/Layout';
-import TimeZoneSelect from '@/components/TimeZoneSelect';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import SpaceKindPicker from './SpaceKindPicker';
@@ -43,7 +42,6 @@ export default function SpaceSettingsPage() {
   const [name, setName] = useState(space.name);
   const [kind, setKind] = useState<SpaceKind>(space.kind);
   const [description, setDescription] = useState(space.description ?? '');
-  const [timezone, setTimezone] = useState(space.timezone);
   const [membersCanInvite, setMembersCanInvite] = useState(space.membersCanInvite);
   const [errors, setErrors] = useState<SpaceDraftErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -52,19 +50,18 @@ export default function SpaceSettingsPage() {
     name !== space.name ||
     kind !== space.kind ||
     description !== (space.description ?? '') ||
-    timezone !== space.timezone ||
     membersCanInvite !== space.membersCanInvite;
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const found = validateSpaceDraft({ name, description, timezone });
+    const found = validateSpaceDraft({ name, description });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
     void run(async () => {
       setSaveError(null);
       try {
-        await updateSpace(space.id, { name: name.trim(), kind, description, timezone, membersCanInvite });
+        await updateSpace(space.id, { name: name.trim(), kind, description, membersCanInvite });
         await reload();
         toast('Settings saved.');
       } catch (caught) {
@@ -189,12 +186,6 @@ export default function SpaceSettingsPage() {
               label="Members can invite people"
               checked={membersCanInvite}
               onChange={(event) => setMembersCanInvite(event.target.checked)}
-            />
-            <TimeZoneSelect
-              value={timezone}
-              onChange={setTimezone}
-              hint="Meeting times in this space are shown in this zone."
-              error={errors.timezone}
             />
             {saveError && <Notice tone="error">{saveError}</Notice>}
             <Button type="submit" disabled={busy || !dirty}>

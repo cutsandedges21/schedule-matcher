@@ -134,7 +134,6 @@ describe('drafts', () => {
     expect(validateEventDraft({ ...draft, date: '2026-10-01' }, now).date).toMatch(/passed/);
     expect(validateEventDraft({ ...draft, repeatWeekly: true, repeatUntil: '2026-10-01' }, now).repeatUntil).toBeDefined();
     expect(validateEventDraft({ ...draft, repeatWeekly: true, repeatUntil: '2028-01-01' }, now).repeatUntil).toMatch(/year/);
-    expect(validateEventDraft({ ...draft, timezone: 'Nowhere/Land' }, now).timezone).toBeDefined();
   });
 
   it('accepts only http(s) links with a host', () => {

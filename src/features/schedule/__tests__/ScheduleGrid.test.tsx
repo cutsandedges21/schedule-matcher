@@ -4,6 +4,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
 import ScheduleGrid from '../ScheduleGrid';
 import { LONG_PRESS_MS } from '../useLongPress';
+import { buildWeek } from '@/domain/schoolWeek';
 import type { ClassMeeting } from '@/domain/types';
 
 /**
@@ -237,5 +238,84 @@ describe('ScheduleGrid class details', () => {
 
     expect(onSelectClass).toHaveBeenCalledOnce();
     expect(screen.queryByRole('region', { name: 'BIO 101 details' })).toBeNull();
+  });
+});
+
+describe('ScheduleGrid on a real week', () => {
+  // Good Friday, with the Thursday before it run as a Friday.
+  const week = buildWeek('2027-03-22', [
+    { date: '2027-03-25', weekday: 5, reason: 'Friday schedule' },
+    { date: '2027-03-26', weekday: null, reason: 'Good Friday' },
+  ]);
+  const everyDay = meeting({ days: [1, 2, 3, 4, 5], startMinute: 660, endMinute: 720 });
+  const nowLines = () => document.querySelectorAll('.h-0\\.5.bg-current').length;
+  const at = (iso: string) => vi.setSystemTime(new Date(iso));
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
+  it('names each chip by its date and what is different about it', () => {
+    at('2027-03-24T10:30:00');
+    render(<ScheduleGrid classes={[everyDay]} week={week} />);
+
+    expect(screen.getByRole('button', { name: 'Wednesday, March 24' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Thursday, March 25, Friday’s schedule' })).toBeDefined();
+    const off = screen.getByRole('button', { name: 'Friday, March 26, Good Friday, no classes' });
+    expect(off.textContent).toBe('FriOff');
+    expect(screen.getByText('Thursday follows Friday’s schedule.')).toBeDefined();
+  });
+
+  it('shows the day off instead of its classes', () => {
+    at('2027-03-26T10:30:00');
+    render(<ScheduleGrid classes={[everyDay]} week={week} />);
+
+    expect(dayPane()?.textContent).toContain('Good Friday');
+    expect(dayPane()?.textContent?.replace(/\u00a0/g, ' ')).toContain('No classes on Friday, March 26.');
+    expect(dayPane()?.querySelector('[data-class-block]')).toBeNull();
+    // Today, but with nothing running there is nothing for the line to show.
+    expect(nowLines()).toBe(0);
+  });
+
+  it('covers the column of a day off in the week view, and joins neighbours', () => {
+    at('2027-03-24T10:30:00');
+    const { unmount } = render(<ScheduleGrid classes={[everyDay]} week={week} />);
+    toWeek();
+    expect(blockNames()).toHaveLength(4);
+    expect(screen.getAllByText('No classes')).toHaveLength(1);
+    unmount();
+
+    const exams = ['2027-03-24', '2027-03-25'].map((date) => ({ date, weekday: null, reason: 'Exams' }));
+    render(<ScheduleGrid classes={[everyDay]} week={buildWeek('2027-03-22', exams)} />);
+    expect(blockNames()).toHaveLength(3);
+    expect(screen.getAllByText('No classes')).toHaveLength(1);
+    expect(screen.getByText('Wednesday to Thursday:')).toBeDefined();
+  });
+
+  it('draws the time now only in a week that is this one', () => {
+    at('2027-03-24T10:30:00');
+    const { rerender } = render(<ScheduleGrid classes={[everyDay]} week={week} />);
+    toWeek();
+    expect(nowLines()).toBe(1);
+
+    rerender(<ScheduleGrid classes={[everyDay]} showNow={false} />);
+    expect(nowLines()).toBe(0);
+
+    // On a Saturday the week shown is the next one, and none of it is today.
+    at('2027-03-27T10:30:00');
+    cleanup();
+    render(<ScheduleGrid classes={[everyDay]} week={buildWeek('2027-03-29', [])} />);
+    expect(nowLines()).toBe(0);
+  });
+
+  it('closes the details of a class when the day picked is off', () => {
+    at('2027-03-24T10:30:00');
+    render(<ScheduleGrid classes={[{ ...everyDay, room: 'D-210' }]} week={week} showDetails />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Details for BIO 101/ })[0]);
+    expect(screen.getAllByRole('button', { name: /Details for BIO 101/ })[0].getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Friday, March 26, Good Friday, no classes' }));
+    expect(screen.queryByText('A. Tremblay')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Monday, March 22' }));
+    expect(screen.getAllByRole('button', { name: /Details for BIO 101/ })[0].getAttribute('aria-pressed')).toBe('false');
   });
 });

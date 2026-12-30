@@ -160,6 +160,17 @@ the day you tapped, then everyone's day side by side. Anyone with no saved
 schedule is called out by name, because "no classes" and "free all week" are the
 same thing to `computeGroupFree` and only one of them is true.
 
+The week strip draws each shared window as a whole pill
+(`src/domain/freePills.ts`). It follows the clock except where that would make a
+line or a clipped end: a short window grows to a dot, and past five windows the
+two closest are drawn as one. The list under it has the exact times.
+
+Compare shows the real week. Each friend follows their college's calendar; a
+friend with no college counts as being at yours; a college without dates is off
+only when every college with dates is. When the calendar changes the week, a line
+says so and a switch shows the usual week. A friend's own term dates and break
+switch are private and never used. The rules are in `src/domain/classDays.ts`.
+
 ## Spaces
 
 A space is one group's shared place: members and roles, invite links, find a
@@ -175,6 +186,10 @@ time, a calendar, tasks, polls, saved links and notifications. Design:
 - **Availability privacy** is per space: hidden, free/busy only (default), or
   full details. Other spaces only ever see you as busy.
 - **Members can invite by default** in spaces created after migration 0020.
+- **The time zone is set once**, from the device that creates the space (Toronto
+  when the device will not say). No screen changes it. Events, polls and Find a
+  time use it. To fix one made on a trip:
+  `update public.spaces set timezone = 'America/Toronto' where id = '<space id>';`
 
 ### Public spaces
 
@@ -229,22 +244,25 @@ values ('vanier', '2027-10-11', 'Thanksgiving', null);
 
 (Those dates are examples. Copy the real ones from the college's calendar.)
 
+The schedule shows real dates. A day off is a lime block with the reason from
+`school_days`, printed as written, so keep it short. A day with `follows_weekday`
+says whose schedule it follows. During a break the page shows the break instead
+of the timetable. A return date appears only once something later is in the
+calendar, so add a term's days off along with the term.
+
 ## Push and email
 
-Off until configured; the app then behaves as before. To switch push on:
+Off until configured; the app then behaves as before. To switch push on, with
+the migrations up to 0024 applied:
 
-1. Apply migration 0021.
-2. `npx web-push generate-vapid-keys`
-3. Set the function's secrets and deploy it. `CRON_SECRET` is any long random string:
+1. `npx supabase login`
+2. `node scripts/turn-on-push.mjs`. It applies 0026, makes the keys, sets the
+   secrets, deploys `deliver-notifications` and starts the every-minute job. The
+   private key goes to Supabase only.
+3. Commit `.env.production` (it holds only the public key) and push.
 
-   ```bash
-   npx supabase secrets set --project-ref <ref> CRON_SECRET=... VAPID_PUBLIC_KEY=... \
-     VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:schedulematcher.info@gmail.com \
-     APP_URL=https://www.schedulematcher.app
-   npx supabase functions deploy deliver-notifications --no-verify-jwt --project-ref <ref>
-   ```
-4. Fill in and run `supabase/setup/notifications_cron.sql` in the SQL Editor.
-5. In Vercel, set `VITE_VAPID_PUBLIC_KEY` to the same public key and redeploy.
+Running it again is safe. A friend request, an accepted request, invites, plans,
+polls and tasks then reach phones within a minute.
 
 Email needs a Resend account with a verified domain: add `RESEND_API_KEY` and
 `EMAIL_FROM` to the secrets, and `VITE_EMAIL_NOTIFICATIONS=true` in Vercel. It is
@@ -313,14 +331,16 @@ student is.
 
 ## The look
 
-One dark theme. Every colour, size and corner radius is named in
-`tailwind.config.js`, with the reason next to it. The rules that are easy to
-undo by accident:
+Dark is the default, and Settings has Light and Colour. Colour gives each page
+its own colour and has four backgrounds. Every colour, size and corner radius is
+named in `tailwind.config.js`, with the reason next to it, and what the colours
+are in each theme is in `src/features/theme/themes.css`. The rules that are easy
+to undo by accident:
 
-- **Lime means "free" and nothing else.** Not buttons, not badges, not
-  decoration. A student should be able to find free time without reading.
-- **White is the button.** One white pill per screen, the thing most people came
-  to do. Everything else is grey or plain text.
+- **Lime means "free" and nothing else.** Not badges, not decoration, and not
+  buttons except in Light, where it is the main one, and on Compare in Colour. A student should be able to find free time without reading.
+- **`bg-ink` is the button.** One per screen, the thing most people came to do:
+  white in Dark, lime in Light, the page's own colour in Colour. Everything else is grey or plain text.
 - **Pastels belong to things**: a class, a person, a space. `colorForClass()` in
   `src/domain/color.ts` hashes the name, so the same course is the same colour
   for every student, which is what makes a shared class obvious side by side.
@@ -337,6 +357,14 @@ others: see "App icon" below.
 The font is Gabarito (Open Font License, `src/assets/fonts/OFL.txt`), served
 from the app so nothing loads from Google.
 
+## Profile photos
+
+They live in the `avatars` storage bucket (migration 0025), one folder per
+student id. Delete them through the app or the Storage page, never with SQL,
+which leaves the file behind. To take down a bad picture: Storage, avatars, the
+student's folder, delete the file; the app goes back to initials. Deleting a user
+by hand leaves their folder, so delete that too.
+
 ## Schools
 
 Students pick Vanier or Dawson in onboarding or Settings. The table lives in
@@ -351,113 +379,42 @@ A college no longer tints the app. Its colour shows on a small chip
 from data. `schools.test.ts` holds every school to 4.5:1, so a new college with
 a pretty but illegible hex fails the suite.
 
-## Profile cosmetics
+## Friend card banners
 
-Students pick a card colour in Settings and it paints **their** card on their
-friends' Friends page, which is plain dark grey otherwise. The presets live in
-`src/domain/cosmetics.ts`, the only place to touch when adding one; the id
-format check in migration `0007_cosmetic.sql` is duplicated there as
-`COSMETIC_ID_PATTERN`, and `cosmetics.test.ts` asserts they agree, exactly as
-schools do.
+A friend card can have a banner: a slowly drifting gradient that fills the
+whole card (`src/domain/banners.ts`, painted by `ProfileCard.tsx` and
+`features/friends/card.css`). It is only a background. Every card is the same
+size, whatever its owner picked.
 
-Students pick **any hue**, and the app picks the lightness. §5.1 of the
-monetization design rules out a free colour input on the grounds that
-"somebody will pick white-on-white" — correct about a hex field, wrong about
-colour choice in general. The part students want to control is the hue, and hue
-has no bearing on contrast, so `src/domain/hue.ts` bisects HSL lightness until
-the colour lands on a target *relative luminance*. Every one of the 360 hues
-therefore clears its bar by construction; an illegible card is unreachable
-rather than merely discouraged.
+Students pick a hue and the app picks the brightness. Yellow and blue need very
+different HSL lightnesses to be equally bright, so `src/domain/hue.ts` searches
+for the lightness that lands on a target relative luminance. Every stop of every
+banner is held to 0.11 or less. The limit comes from the gold username, which
+needs 4.5:1 while the colours move behind it. `banners.test.ts` checks the
+presets and all 360 hues between the stops too. Text on a banner is a fixed
+light colour set inline, so it does not follow the theme. A card without a
+banner uses the theme's colours.
 
-That distinction matters because yellow and blue need very different
-lightnesses to be equally bright. Asking for a luminance instead of a lightness
-is the whole mechanism, and it is why `hue.test.ts` walks all 360 hues at five
-targets. Its tolerance is 8-bit quantisation (~0.008 near the top of the range),
-not slack — nothing can land closer, and every contrast bar in the suite is
-measured on the quantised colour.
+The column stores an id: `hue-0` to `hue-359`, or one of six older names
+(`ember`, `forest`, `nebula`, `lagoon`, `dusk`, `gold`) that still work but are
+not offered. An id the app does not know gives a plain card. The first and last
+stop of a banner must match, or the loop shows a cut.
 
-The hand-picked tables in `cosmetics.ts`, `banners.ts` and `effects.ts` survive
-as named starting points and for back-compat with ids already in the database.
+The banner slides with a transform, not `background-position`, so the text on
+the card is not repainted on every frame. `prefers-reduced-motion` stops it.
 
-**No migration was needed for any of this.** A hue id (`hue-210`, `rain-210`)
-already satisfies the `^[a-z0-9-]{2,32}$` check constraint. That constraint also
-admits `hue-360`, `hue-007` and `hue--1`, so `parseHueId` is strict and returns
-null for all of them — a hand-edited or stale row degrades to no cosmetic
-instead of rendering an arbitrary colour.
+`profiles.cosmetic` and `profiles.effect` (migrations 0007 and 0008) are left
+from card colours and effects, which are gone. Nothing reads or writes them.
 
-Applied with **inline styles** in `ProfileCard.tsx`, because class names are
-never built by interpolation. A friend with no cosmetic, or one storing a
-preset since retired, renders the plain card.
+The picker is limited to the accounts in `src/domain/beta.ts`; everyone else
+sees what is coming. **That hides the UI and nothing more.** `profiles_update`
+lets a student set any column on their own row, `banner` included. Before
+banners move behind the paid Pass, revoke column-level update on
+`profiles(banner)` from `authenticated` and write it through a trigger or a
+security-definer setter that checks the Pass.
 
-Backgrounds are all deliberately **light**. A friend card carries a `SchoolChip`
-too — dark `accentStrong` text on a light `accentSoft` tint — and the two tints
-sit within a shade of each other, so on a themed card the chip's pill
-effectively disappears and the card itself ends up carrying the chip's text.
-`cosmetics.test.ts` states that as the rule: every school's `accentStrong` must
-clear 4.5:1 against every cosmetic background, which floors background
-luminance around 0.61. A pretty-but-dark preset fails the suite.
-
-Not shown in friend search or pending requests, on purpose — those are lists of
-people you have not connected to yet, and the school chip is already scoped the
-same way. The data is there via `PROFILE_COLUMNS` if that call is reversed.
-
-### Banners and effects
-
-Two more slots, added by migration `0008_banner_effect.sql`: a `banner` (an
-animated gradient strip, `src/domain/banners.ts`) and an `effect` (animated
-marks below it, `src/domain/effects.ts`). All three slots are independent and
-may be null in any combination; the two do not co-ordinate, so a green effect
-under a red strip is allowed.
-
-An effect is **shape and hue in one column** — `rain-210`. Both halves are one
-choice: a shape with no colour does not render, and a colour with no shape is
-not an effect, so splitting them across two nullable columns would leave three
-meaningless combinations out of four. The shape name doubles as the id prefix,
-which is what keeps the format inside the existing check constraint.
-
-Changing one half preserves the other, so picking a colour does not silently
-reset the shape a student just chose. The colour wheel only appears in Settings
-once a shape is set.
-
-The named presets ship one colour per shape, asserted in `effects.test.ts`: two
-near-identical presets are not two products, they are one product and a support
-question.
-
-Both bands are fixed-height boxes in **normal flow**, never overlays, and they
-clip their own contents. That single fact is why nothing in `effects.ts` needs
-a contrast rule against the card's text — a mark cannot reach the username, so
-there is no pairing to measure — and it is what stops an effect spilling onto
-the friend in the row below. The slot previously held a dripping-slime effect
-that drew `#2B9540` green behind `#6B5320` brown at **2.4:1**; it stayed legible
-only because the band could not reach the text. Make the band absolute and that
-protection is gone.
-
-Effect colours are held to **3:1** against white and every cosmetic background,
-not 4.5:1 — the WCAG bar for a non-text graphic (1.4.11), since the marks are
-decoration and carry no information. The test exists to catch a preset that is
-simply invisible on the card it lands on.
-
-The travelling keyframes (`effect-rain`, `effect-bubble` in `src/index.css`)
-are tuned to reach opacity 0 exactly at `EFFECT_BAND_PX`. Change the band
-height without retuning them and marks get sliced in half at full opacity
-instead of fading out. Sparkles never travel, so they are exempt.
-
-`prefers-reduced-motion: reduce` stops all of it. The travelling marks are
-hidden rather than frozen — a rain streak parked halfway down the band reads as
-a rendering artefact, where a still sparkle reads as a star, so sparkles hold
-their bright pose instead.
-
-While cosmetics are in private beta the pickers are limited to the accounts in
-`src/domain/beta.ts`. **That hides the UI and nothing more** — `profiles_update`
-still permits the write from any account. Rendering is deliberately ungated: an
-effect only has value because other people see it.
-
-**`profiles.cosmetic` is client-writable.** `profiles_update` lets a student set
-any column on their own row, which is what makes cosmetics free to everyone
-today. When they move behind the paid Pass this column has to be locked —
-revoke column-level update on `profiles(cosmetic)` from `authenticated`, and
-write it through a trigger or a security-definer setter that checks the Pass.
-Nothing in the app performs an entitlement check.
+Banners do not show in friend search or pending requests, on purpose: those are
+people you are not connected to yet.
 
 ## Onboarding intro
 
@@ -573,6 +530,9 @@ nothing is hidden or refused at any size:
   tab bar pinned to the bottom of a 1440px window reads as a mistake rather
   than a choice, and a schedule grid stretched edge to edge on a monitor is
   unreadable.
+
+On Settings and the pages under it, both bars hold Home, My code, Instagram and
+Buy me a coffee instead (`SettingsTabs.tsx`, `domain/settingsNav.ts`).
 
 Pages keep their own `px-4`, so the phone layout is the base case and every
 desktop rule is additive. That ordering is worth preserving: the reverse —

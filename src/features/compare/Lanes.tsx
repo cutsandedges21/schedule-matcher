@@ -60,7 +60,9 @@ export default function Lanes({ people, day, windows }: { people: ComparePerson[
 
         <div className="relative flex min-w-0 flex-1 gap-1.5" style={{ height }}>
           {people.map((person) => (
-            <div key={person.id} className="relative min-w-0 flex-1 basis-0 overflow-hidden rounded-[22px] bg-surface">
+            // The corner of a class block, whose border is the lane's own colour, so
+            // a class at the very start or end of the day fits it instead of being cut.
+            <div key={person.id} className="relative min-w-0 flex-1 basis-0 overflow-hidden rounded-[14px] bg-surface">
               {computeLayout(person.classes, [day], axis).map((block) => {
                 const palette = CLASS_COLORS[block.meeting.color] ?? CLASS_COLORS.indigo;
                 const width = 100 / block.laneCount;
@@ -89,12 +91,14 @@ export default function Lanes({ people, day, windows }: { people: ComparePerson[
             </div>
           ))}
 
-          {/* Taps fall through: the same times are buttons in the list above. */}
+          {/* Taps fall through: the same times are buttons in the list above. Two
+              pixels in on every side, like the classes, so both ends of the day
+              show the lanes' own even edge. */}
           {windows.map((w) => (
             <div
               key={w.start}
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 flex justify-center rounded-[18px] bg-free-dim text-free"
+              className="pointer-events-none absolute inset-x-[2px] flex justify-center rounded-[12px] bg-free-dim text-free"
               style={{ top: top(w.start) + 2, height: ((w.end - w.start) / 60) * HOUR_PX - 4 }}
             >
               {w.end - w.start >= LABEL_MINUTES && (
@@ -114,7 +118,9 @@ export default function Lanes({ people, day, windows }: { people: ComparePerson[
             ]
               .filter(Boolean)
               .join(', ')
-          : 'Tap a class for its time and room.'}
+          : people.some((person) => person.classes.some((c) => c.days.includes(day)))
+            ? 'Tap a class for its time and room.'
+            : ''}
       </p>
     </div>
   );

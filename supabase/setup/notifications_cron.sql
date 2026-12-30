@@ -1,18 +1,39 @@
 -- supabase/setup/notifications_cron.sql
 --
--- Run once in the SQL Editor, after migration 0021 and after deploying
--- deliver-notifications. Replace the two placeholders first. Not a migration:
--- it holds this project's URL and secret, and local tests have no pg_cron.
+-- Calls deliver-notifications once a minute. `node scripts/turn-on-push.mjs`
+-- fills this in and runs it. By hand: replace the two placeholders and run it
+-- in the SQL Editor, after migration 0021 and after deploying the function.
 --
--- Never commit the filled-in version.
+-- Not a migration: it holds this project's URL and secret, and local tests
+-- have no pg_cron. Never commit the filled-in version.
+--
+-- Safe to run again, for example with a new secret.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
-select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co/functions/v1/deliver-notifications', 'deliver_url');
-select vault.create_secret('YOUR-CRON-SECRET', 'deliver_secret');
+do $setup$
+declare
+  r record;
+  v_id uuid;
+begin
+  for r in select * from (values
+    ('deliver_url', 'https://YOUR-PROJECT-REF.supabase.co/functions/v1/deliver-notifications'),
+    ('deliver_secret', 'YOUR-CRON-SECRET')
+  ) as wanted(name, value)
+  loop
+    select id into v_id from vault.secrets where name = r.name;
+    if v_id is null then
+      perform vault.create_secret(r.value, r.name);
+    else
+      perform vault.update_secret(v_id, r.value);
+    end if;
+  end loop;
+end;
+$setup$;
 
 -- Send whatever is waiting, every minute. Skips the call when nothing is.
+-- Scheduling under the same name replaces the old job.
 select cron.schedule('deliver-notifications', '* * * * *', $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'deliver_url'),
@@ -20,7 +41,10 @@ select cron.schedule('deliver-notifications', '* * * * *', $$
       'Content-Type', 'application/json',
       'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'deliver_secret')
     ),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    -- A slow push service gets 10 seconds. Hanging up sooner would log a
+    -- failure for a batch that went out.
+    timeout_milliseconds := 25000
   )
   where exists (
     select 1 from public.notifications

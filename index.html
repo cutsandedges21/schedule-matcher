@@ -6,6 +6,35 @@
     <meta name="theme-color" content="#000000" />
     <!-- Keeps the page black before the stylesheet lands, instead of a white flash. -->
     <meta name="color-scheme" content="dark" />
+    <!-- The chosen theme, before anything is drawn. The same as startTheme in
+         src/lib/theme.ts, which cannot run until all the code has arrived. -->
+    <script data-theme-start>
+      (function () {
+        var theme, backdrop;
+        try {
+          theme = localStorage.getItem('sm:theme');
+          backdrop = localStorage.getItem('sm:backdrop');
+        } catch (e) {}
+        if (['light', 'colour'].indexOf(theme) < 0) theme = 'dark';
+        if (['black', 'full', 'pale'].indexOf(backdrop) < 0) backdrop = 'deep';
+        var pages = {
+          schedule: 'schedule', upload: 'schedule',
+          compare: 'compare', plan: 'compare',
+          spaces: 'spaces', join: 'spaces',
+          friends: 'friends', u: 'friends', invite: 'friends',
+          calendar: 'calendar', tasks: 'tasks', notifications: 'notifications',
+          settings: 'settings', icon: 'settings', privacy: 'settings', terms: 'settings',
+        };
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        var first = location.pathname.split('/')[1];
+        root.dataset.page = Object.keys(pages).indexOf(first) < 0 ? 'home' : pages[first];
+        if (theme === 'colour') root.dataset.backdrop = backdrop;
+        if (theme === 'light' || (theme === 'colour' && backdrop === 'pale')) {
+          document.querySelector('meta[name="color-scheme"]').content = 'light';
+        }
+      })();
+    </script>
     <meta
       name="description"
       content="See when you and your friends are free at the same time."
@@ -59,6 +88,14 @@
     <title>Schedule Matcher</title>
   </head>
   <body>
+    <!-- Waits for the stylesheet, which knows what colour the page is, and gives
+         it to the browser's own bars. -->
+    <script>
+      (function () {
+        var ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim();
+        if (ground) document.querySelector('meta[name="theme-color"]').content = 'rgb(' + ground + ')';
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

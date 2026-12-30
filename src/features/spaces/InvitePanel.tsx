@@ -1,5 +1,5 @@
 // src/features/spaces/InvitePanel.tsx
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
@@ -7,6 +7,8 @@ import { shareOrCopy } from '@/lib/clipboard';
 import { inviteLinkState } from '@/domain/spaces';
 import { browserTimeZone, epochToZoned, formatDateKey } from '@/domain/zonedTime';
 import type { Space, SpaceInvite } from '@/domain/spaceMappers';
+import type { Profile } from '@/domain/types';
+import { useProfileSearch } from '@/features/friends/useProfileSearch';
 import Button from '@/components/Button';
 import { SelectField, TextField } from '@/components/Field';
 import Icon from '@/components/Icon';
@@ -14,6 +16,7 @@ import { Notice } from '@/components/Layout';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import Avatar from '@/components/Avatar';
+import TwoLines from '@/components/TwoLines';
 import {
   createSpaceInvite,
   deleteInvitation,
@@ -46,10 +49,13 @@ function formatInstant(iso: string): string {
 
 export default function InvitePanel({
   space,
+  memberIds,
   canManageInvites,
   viewerId,
 }: {
   space: Space;
+  /** Whoever is already in, so the search can say so instead of offering them. */
+  memberIds: ReadonlySet<string>;
   canManageInvites: boolean;
   viewerId: string;
 }) {
@@ -58,7 +64,8 @@ export default function InvitePanel({
   const links = useAsyncData(() => listSpaceInvites(space.id), [space.id], 'Could not load invite links.', `spaces:links:${space.id}`);
   const pending = useAsyncData(() => listPendingInvitees(space.id), [space.id], 'Could not load invitations.', `spaces:invited:${space.id}`);
 
-  const [username, setUsername] = useState('');
+  const [query, setQuery] = useState('');
+  const search = useProfileSearch(query, viewerId);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<string>('168');
   const [uses, setUses] = useState<string>('unlimited');
@@ -67,16 +74,13 @@ export default function InvitePanel({
   const [uncopied, setUncopied] = useState<string | null>(null);
   const action = useBusyAction();
 
-  function sendInvite(event: FormEvent) {
-    event.preventDefault();
-    const name = username.trim().replace(/^@/, '');
-    if (name.length === 0) return;
+  function sendInvite(person: Profile) {
     void action.run(async () => {
       setInviteError(null);
       try {
-        await inviteByUsername(space.id, name);
-        toast(`Invitation sent to @${name}.`);
-        setUsername('');
+        await inviteByUsername(space.id, person.username);
+        toast(`Invitation sent to @${person.username}.`);
+        setQuery('');
         await pending.reload();
       } catch (caught) {
         setInviteError(messageOf(caught, 'Could not send that invitation.'));
@@ -153,35 +157,55 @@ export default function InvitePanel({
   const now = Date.now();
   const activeLinks = (links.data ?? []).filter((invite) => inviteLinkState(invite, now) === 'active');
   const pendingList = pending.data ?? [];
+  const invitedIds = new Set(pendingList.map((invitation) => invitation.invitee.id));
   const shareWord = typeof navigator !== 'undefined' && 'share' in navigator ? 'Share' : 'Copy';
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-surface p-5">
       <h2 className="text-heading font-medium">Invite people</h2>
 
-      <form onSubmit={sendInvite} className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <TextField
-              label="Username"
-              hideLabel
-              placeholder="Their username"
-              value={username}
-              onChange={(event) => {
-                setUsername(event.target.value);
-                setInviteError(null);
-              }}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-          </div>
-          <Button type="submit" disabled={action.busy || username.trim().length === 0}>
-            Invite
-          </Button>
-        </div>
-        {inviteError && <Notice tone="error">{inviteError}</Notice>}
-      </form>
+      <div className="flex flex-col gap-2">
+        <TextField
+          label="Find by name or username"
+          hideLabel
+          placeholder="Name or username"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setInviteError(null);
+          }}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        {(inviteError ?? search.error) && <Notice tone="error">{inviteError ?? search.error}</Notice>}
+        {search.nobody && <p className="px-2 text-base text-muted">Nobody found.</p>}
+        {search.people.length > 0 && (
+          <ul className="flex flex-col gap-2" aria-label="People found">
+            {search.people.map((person) => {
+              const already = memberIds.has(person.id) ? 'Already in' : invitedIds.has(person.id) ? 'Invited' : null;
+              return (
+                <li key={person.id} className="flex min-h-[64px] items-center gap-3 rounded-xl bg-raised px-4 py-2.5">
+                  <Avatar username={person.username} />
+                  <TwoLines title={`@${person.username}`} detail={person.displayName ?? ''} />
+                  {already ? (
+                    <span className="shrink-0 text-sm text-muted">{already}</span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      aria-label={`Invite @${person.username}`}
+                      disabled={action.busy}
+                      onClick={() => sendInvite(person)}
+                    >
+                      Invite
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       {links.error && <Notice tone="warning">{links.error}</Notice>}
 

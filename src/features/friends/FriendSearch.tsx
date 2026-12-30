@@ -1,6 +1,7 @@
 // src/features/friends/FriendSearch.tsx
-import { useEffect, useRef, useState } from 'react';
-import { searchProfiles, sendFriendRequest } from './useFriends';
+import { useState } from 'react';
+import { sendFriendRequest } from './useFriends';
+import { useProfileSearch } from './useProfileSearch';
 import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
 import { TextField } from '@/components/Field';
@@ -12,46 +13,26 @@ interface Props {
   onSent: () => void;
 }
 
-const DEBOUNCE_MS = 300;
-
 export default function FriendSearch({ userId, onSent }: Props) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Profile[]>([]);
   const [message, setMessage] = useState<string | null>(null);
-  const sequence = useRef(0);
-
-  useEffect(() => {
-    const mySequence = ++sequence.current;
-    const timer = setTimeout(() => {
-      searchProfiles(query, userId)
-        .then((found) => {
-          // Stale-response guard: on cellular, requests for "ale" and
-          // "alexis" routinely return out of order. Only apply the response
-          // that matches the most recently fired search — otherwise the
-          // list can show results for an earlier query while the field
-          // reads something else, and the student adds the wrong person.
-          if (sequence.current === mySequence) setResults(found);
-        })
-        .catch((error: unknown) => {
-          if (sequence.current !== mySequence) return;
-          setMessage(error instanceof Error ? error.message : 'Could not search right now.');
-          setResults([]);
-        });
-    }, DEBOUNCE_MS);
-
-    return () => clearTimeout(timer);
-  }, [query, userId]);
+  /** Asked since the last keystroke, so not offered in this list. */
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
+  const { people, error } = useProfileSearch(query, userId);
+  const results = people.filter((person) => !asked.has(person.id));
+  const note = message ?? error;
 
   function handleChange(value: string) {
     setQuery(value);
     setMessage(null);
+    setAsked(new Set());
   }
 
   async function handleSend(target: Profile) {
     try {
       await sendFriendRequest(userId, target.id);
       setMessage(`Request sent to @${target.username}.`);
-      setResults(results.filter((r) => r.id !== target.id));
+      setAsked((current) => new Set(current).add(target.id));
       onSent();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not send that request.');
@@ -61,18 +42,18 @@ export default function FriendSearch({ userId, onSent }: Props) {
   return (
     <section>
       <TextField
-        label="Find by username"
+        label="Find by name or username"
         hideLabel
         value={query}
         onChange={(e) => handleChange(e.target.value)}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        placeholder="Or find someone by username"
+        placeholder="Name or username"
         className="rounded-full px-6 text-center placeholder:text-center focus:text-left"
       />
 
-      {message && <p className="mt-2 px-2 text-base text-muted">{message}</p>}
+      {note && <p className="mt-2 px-2 text-base text-muted">{note}</p>}
 
       {results.length > 0 && (
         <ul className="mt-2 flex flex-col gap-2">

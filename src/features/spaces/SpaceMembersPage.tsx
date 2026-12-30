@@ -147,7 +147,12 @@ export default function SpaceMembersPage() {
       </ul>
 
       {canInSpace(ctx, 'invite') && (
-        <InvitePanel space={space} canManageInvites={canInSpace(ctx, 'manage_invites')} viewerId={me.userId} />
+        <InvitePanel
+          space={space}
+          memberIds={new Set(members.map((member) => member.userId))}
+          canManageInvites={canInSpace(ctx, 'manage_invites')}
+          viewerId={me.userId}
+        />
       )}
     </div>
   );

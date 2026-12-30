@@ -1,6 +1,7 @@
 // src/features/friends/useFriends.ts
 import { supabase } from '@/lib/supabase';
 import { PROFILE_COLUMNS, rowToProfile, type ProfileRow } from '@/domain/mappers';
+import { parseProfileSearch } from '@/domain/profileSearch';
 import type { Profile } from '@/domain/types';
 import { useAsyncData } from '@/lib/useAsyncData';
 
@@ -132,19 +133,29 @@ export async function removeFriend(myUserId: string, otherUserId: string) {
   if (error) throw new Error('Could not remove that friend.');
 }
 
+/**
+ * People whose username or name starts with what was typed, username matches
+ * first. Two queries rather than one `or`, so a common first name cannot push
+ * the exact username out of the limit.
+ */
 export async function searchProfiles(query: string, excludeId: string): Promise<Profile[]> {
-  const term = query.trim().toLowerCase();
-  if (term.length < 2) return [];
+  const { usernamePattern, namePattern } = parseProfileSearch(query);
+  const profiles = () => supabase.from('profiles').select(PROFILE_COLUMNS);
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(PROFILE_COLUMNS)
-    .ilike('username', `${term}%`)
-    .neq('id', excludeId)
-    .limit(10);
+  const answers = await Promise.all([
+    usernamePattern && profiles().ilike('username', usernamePattern).neq('id', excludeId).order('username').limit(10),
+    namePattern && profiles().regexIMatch('display_name', namePattern).neq('id', excludeId).order('display_name').limit(10),
+  ]);
 
-  if (error) throw new Error('Could not search right now.');
-  return ((data ?? []) as ProfileRow[]).map(rowToProfile);
+  const found = new Map<string, Profile>();
+  for (const answer of answers) {
+    if (!answer) continue;
+    if (answer.error) throw new Error('Could not search right now.');
+    for (const row of (answer.data ?? []) as ProfileRow[]) {
+      if (!found.has(row.id)) found.set(row.id, rowToProfile(row));
+    }
+  }
+  return [...found.values()];
 }
 
 export async function findProfileByUsername(username: string): Promise<Profile | null> {

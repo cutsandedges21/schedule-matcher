@@ -39,8 +39,8 @@ export const CONTACT_EMAIL = 'schedulematcher.info@gmail.com';
 export const JURISDICTION = 'the Province of Quebec and the federal laws of Canada applicable therein';
 export const JURISDICTION_FR = "la province de Québec et les lois fédérales du Canada qui s'y appliquent";
 
-export const LAST_UPDATED_EN = 'December 29, 2026';
-export const LAST_UPDATED_FR = '29 décembre 2026';
+export const LAST_UPDATED_EN = 'December 30, 2026';
+export const LAST_UPDATED_FR = '30 décembre 2026';
 
 export type Lang = 'en' | 'fr';
 

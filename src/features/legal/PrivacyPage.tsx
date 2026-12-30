@@ -216,9 +216,10 @@ function PrivacyEn() {
         <Clause n="7.2">
           <strong>Profile information is accessible to authenticated users.</strong> Your username,
           display name, profile image, educational institution and appearance preferences are
-          accessible to any authenticated user of the Service, this being necessary for the username
-          search facility to function. You should not enter information into these fields that you do
-          not wish to be accessible to persons unknown to you.
+          accessible to any authenticated user of the Service, this being necessary for the search
+          facility, by which users find one another by username or display name, to function. You
+          should not enter information into these fields that you do not wish to be accessible to
+          persons unknown to you.
         </Clause>
         <Clause n="7.3">
           <strong>Invite codes.</strong> Your invite code is accessible to any person to whom you
@@ -645,7 +646,8 @@ function PrivacyFr() {
           Votre nom d&rsquo;utilisateur, votre nom d&rsquo;affichage, votre image de profil, votre
           établissement d&rsquo;enseignement et vos préférences d&rsquo;apparence sont accessibles à
           tout utilisateur authentifié du Service, cela étant nécessaire au fonctionnement de
-          l&rsquo;outil de recherche par nom d&rsquo;utilisateur. Vous ne devriez inscrire dans ces
+          l&rsquo;outil de recherche, qui permet aux utilisateurs de se trouver par nom
+          d&rsquo;utilisateur ou par nom d&rsquo;affichage. Vous ne devriez inscrire dans ces
           champs aucun renseignement que vous ne souhaitez pas voir accessible à des personnes qui
           vous sont inconnues.
         </Clause>

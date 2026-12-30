@@ -357,6 +357,11 @@
 :where([data-backdrop='full']) .bg-ink {
   --night-fill: 40 40 45;
 }
+/* Compare's ring is as black as the capsule it goes round: a line in the page's colour parts them. */
+[data-backdrop='full'] .week-ring {
+  inset: -5px;
+  box-shadow: inset 0 0 0 2.5px rgb(var(--ground));
+}
 /* A block in the page's own colour would melt into it. */
 [data-backdrop='full'][data-page='home'] .bg-pink,
 [data-backdrop='full'][data-page='schedule'] .bg-lilac,

@@ -33,18 +33,19 @@ export default function WeekStrip({
   return (
     // Reaching into the page's padding keeps seven days at 44px each on the
     // narrowest phone. The days touch, so there is nothing to miss between them.
-    <div role="group" aria-label="Day" className="relative -mx-2.5 flex">
+    <div role="group" aria-label="Day" className="relative isolate -mx-2.5 flex">
       {/* One marker that slides, like the pill in the navigation bar. It moves by
           `left` because a transform would park it a fraction of a pixel off the
-          capsule it goes round. */}
+          capsule it goes round. It lies over the capsules, so that in Full its
+          thin line covers their edge and is as wide on every side. */}
       {index >= 0 && (
         <span
           aria-hidden
-          className="absolute top-0 flex flex-col items-center gap-2 transition-[left] duration-200 ease-out motion-reduce:transition-none"
+          className="pointer-events-none absolute top-0 z-[1] flex flex-col items-center gap-2 transition-[left] duration-200 ease-out motion-reduce:transition-none"
           style={{ width: `${100 / days.length}%`, left: `${(index * 100) / days.length}%` }}
         >
           <span className="relative" style={CAPSULE}>
-            <span className="absolute -inset-[3px] rounded-full border-[3px] border-ink" />
+            <span className="week-ring absolute -inset-[3px] rounded-full border-[3px] border-ink" />
           </span>
           <span className="h-8 w-8 rounded-full bg-ink" />
         </span>
@@ -72,7 +73,7 @@ export default function WeekStrip({
               ))}
             </span>
             <span
-              className={`flex h-8 w-8 items-center justify-center text-base font-medium transition-colors duration-200 motion-reduce:transition-none ${
+              className={`relative z-[2] flex h-8 w-8 items-center justify-center text-base font-medium transition-colors duration-200 motion-reduce:transition-none ${
                 on ? '[color:rgb(var(--on-accent))]' : 'text-muted'
               }`}
             >

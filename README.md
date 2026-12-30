@@ -367,7 +367,8 @@ by hand leaves their folder, so delete that too.
 
 ## Schools
 
-Students pick Vanier or Dawson in onboarding or Settings. The table lives in
+Students have to pick Vanier or Dawson to finish onboarding, and can change it
+in Settings. The table lives in
 `src/domain/schools.ts` and is the only place to touch when adding a college;
 the id format check in migration `0006_school.sql` is duplicated there as
 `SCHOOL_ID_PATTERN`, and `schools.test.ts` asserts they agree, so the picker can

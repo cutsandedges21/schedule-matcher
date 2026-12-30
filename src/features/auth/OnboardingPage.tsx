@@ -38,6 +38,7 @@ export default function OnboardingPage() {
   const [username, setUsername] = useState('');
   const [school, setSchool] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [schoolError, setSchoolError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   /**
    * install → intro → questions → username. Install leads, so that everything
@@ -90,13 +91,11 @@ export default function OnboardingPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setError(null);
-
+    // Both at once, so fixing one does not uncover the other.
     const parsed = usernameSchema.safeParse(username.trim().toLowerCase());
-    if (!parsed.success) {
-      setError(parsed.error.issues[0].message);
-      return;
-    }
+    setError(parsed.success ? null : parsed.error.issues[0].message);
+    setSchoolError(school ? null : 'Pick your college to finish.');
+    if (!parsed.success || !school) return;
 
     setSaving(true);
     const { error: insertError } = await supabase.from('profiles').insert({
@@ -209,11 +208,14 @@ export default function OnboardingPage() {
           <p id="username-help" className="mt-2 text-sm text-muted">Lowercase letters, numbers and underscores.</p>
         )}
 
-        <fieldset className="mt-8">
+        {/* Required: breaks and days off come from it, here and on friends' screens. */}
+        <fieldset className="mt-8" aria-describedby="school-help">
           <legend className="text-heading font-medium">Your college</legend>
-          <p className="mt-1 text-sm text-muted">
-            Adds your term dates and days off. Friends can see it. Skip it if you go somewhere else.
-          </p>
+          {schoolError ? (
+            <p id="school-help" role="alert" className="mt-1 text-base text-coral">{schoolError}</p>
+          ) : (
+            <p id="school-help" className="mt-1 text-sm text-muted">Adds your term dates and days off. Friends can see it.</p>
+          )}
           <div className="mt-3 grid grid-cols-2 gap-2">
             {PICKABLE_SCHOOLS.map((option) => {
               const picked = school === option.id;
@@ -222,7 +224,10 @@ export default function OnboardingPage() {
                   key={option.id}
                   type="button"
                   aria-pressed={picked}
-                  onClick={() => setSchool(picked ? null : option.id)}
+                  onClick={() => {
+                    setSchool(option.id);
+                    setSchoolError(null);
+                  }}
                   className={`flex min-h-[60px] items-center justify-center rounded-full text-lg font-medium transition-colors ${
                     picked ? 'bg-ink text-night' : 'bg-surface text-ink'
                   }`}

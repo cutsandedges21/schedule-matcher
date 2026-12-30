@@ -1,15 +1,18 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 import { consumeRedirect, rememberRedirect } from './redirect';
 import Spinner from '@/components/Spinner';
 import ErrorPage from '@/components/ErrorPage';
 import { buttonClassName } from '@/components/Button';
+import CollegePage from '@/features/school/CollegePage';
+import { needsCollege } from '@/features/school/collegeAsk';
 
 export default function RequireAuth({ children }: { children: ReactNode }) {
   const { session, profile, profileError, loading, refreshProfile } = useAuth();
   const location = useLocation();
   const here = location.pathname + location.search;
+  const [, checkAgain] = useState(0);
 
   // Once we're fully authenticated and profiled, any pending redirect has
   // already done its job (it steered the OAuth redirectTo, or onboarding
@@ -46,6 +49,11 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
   if (!profile && location.pathname !== '/onboarding') {
     rememberRedirect(here);
     return <Navigate to="/onboarding" replace />;
+  }
+
+  // In place of the screen rather than a redirect, so an invite link still opens after it.
+  if (profile && needsCollege(profile)) {
+    return <CollegePage profile={profile} onNotListed={() => checkAgain((n) => n + 1)} />;
   }
 
   return <>{children}</>;

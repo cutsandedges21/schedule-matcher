@@ -22,7 +22,6 @@ import { listMyInvitations, listMySpaces } from '@/features/spaces/api';
 import { listMyEvents } from '@/features/events/api';
 import { listMyTasks } from '@/features/tasks/api';
 import { listOpenPolls, myVotedPollIds } from '@/features/polls/api';
-import SchoolPrompt from '@/features/school/SchoolPrompt';
 import { listMyClassDays } from '@/features/school/api';
 import PushOffer from '@/features/notifications/PushOffer';
 import PolicyNotice from '@/features/legal/PolicyNotice';
@@ -181,7 +180,6 @@ export default function HomePage() {
         )}
 
         <PolicyNotice />
-        <SchoolPrompt />
         <PushOffer ready={inTouch} />
       </div>
 

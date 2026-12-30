@@ -8,7 +8,7 @@ import { consumeRedirect } from './redirect';
 import Button from '@/components/Button';
 import InstallInstructions from '@/components/InstallInstructions';
 import { PageHeader } from '@/components/Layout';
-import { PICKABLE_SCHOOLS } from '@/domain/schools';
+import CollegeButtons from '@/features/school/CollegeButtons';
 import AboutIntro from './AboutIntro';
 import IntroQuestions from './IntroQuestions';
 
@@ -216,27 +216,13 @@ export default function OnboardingPage() {
           ) : (
             <p id="school-help" className="mt-1 text-sm text-muted">Adds your term dates and days off. Friends can see it.</p>
           )}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {PICKABLE_SCHOOLS.map((option) => {
-              const picked = school === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={picked}
-                  onClick={() => {
-                    setSchool(option.id);
-                    setSchoolError(null);
-                  }}
-                  className={`flex min-h-[60px] items-center justify-center rounded-full text-lg font-medium transition-colors ${
-                    picked ? 'bg-ink text-night' : 'bg-surface text-ink'
-                  }`}
-                >
-                  {option.name.replace(' College', '')}
-                </button>
-              );
-            })}
-          </div>
+          <CollegeButtons
+            picked={school}
+            onPick={(id) => {
+              setSchool(id);
+              setSchoolError(null);
+            }}
+          />
         </fieldset>
 
         <div className="mt-auto pt-8">

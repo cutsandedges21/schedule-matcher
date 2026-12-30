@@ -1,5 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
-import { arrive } from '@/lib/arrive';
+import { useHandOver } from '@/lib/useHandOver';
 
 /**
  * Waiting for something that has to come from the server.
@@ -15,22 +14,7 @@ import { arrive } from '@/lib/arrive';
  * that already arrived.
  */
 export default function Spinner({ label, inline = false }: { label?: string; inline?: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const waiting = box.current!;
-    return () => {
-      const { parentElement: parent, previousElementSibling: before, nextElementSibling: after } = waiting;
-      // Still before the next paint, once what replaces this is in the page.
-      queueMicrotask(() => {
-        if (waiting.isConnected || !parent?.isConnected) return;
-        const arrived: Element[] = [];
-        let next = before ? before.nextElementSibling : parent.firstElementChild;
-        for (; next && next !== after; next = next.nextElementSibling) arrived.push(next);
-        arrive(arrived);
-      });
-    };
-  }, []);
+  const box = useHandOver<HTMLDivElement>();
 
   return (
     <div

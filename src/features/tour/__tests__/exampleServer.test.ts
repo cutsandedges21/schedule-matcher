@@ -56,6 +56,16 @@ describe('reading', () => {
     expect(new Set(both.map((c) => c.user_id))).toEqual(new Set([FRIENDS.maya, FRIENDS.theo]));
   });
 
+  it('has one file next to the links, and an address for it that goes nowhere', async () => {
+    const files = (await read('/space_resources?select=*')).filter((r) => r.file_path !== null);
+    expect(files).toHaveLength(1);
+    const signed = await answer('https://example.supabase.co/storage/v1/object/sign/space-files', {
+      method: 'POST',
+      body: JSON.stringify({ expiresIn: 3600, paths: [files[0].file_path] }),
+    })!.json();
+    expect(signed).toEqual([{ error: null, path: files[0].file_path, signedURL: expect.stringContaining(String(files[0].file_path)) }]);
+  });
+
   it('sends one row, not a list, when one is asked for', async () => {
     const one = await answer(`${REST}/spaces?select=*&id=eq.${SPACES.calc}`, {
       headers: { Accept: 'application/vnd.pgrst.object+json' },

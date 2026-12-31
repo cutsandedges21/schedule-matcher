@@ -310,6 +310,9 @@ export function exampleWeek(viewer: ProfileRow, realNow: number, zone: string, o
     title,
     description,
     url: `https://example.com/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    file_path: null,
+    file_name: null,
+    file_size: null,
     category,
     created_by: by,
     created_at: ago(24 * n),
@@ -528,7 +531,13 @@ export function exampleWeek(viewer: ProfileRow, realNow: number, zone: string, o
     },
 
     links: [
-      link(1, 'Chapter 7 notes', 'study', 'Clean copy, with the examples from class.', FRIENDS.maya),
+      {
+        ...link(1, 'Chapter 7 notes', 'study', 'Clean copy, with the examples from class.', FRIENDS.maya),
+        url: null,
+        file_path: `${SPACES.calc}/chapter-7-notes.pdf`,
+        file_name: 'Chapter 7 notes.pdf',
+        file_size: 1_258_291,
+      },
       link(2, 'Past quizzes', 'document', '2023 to 2025, answers at the end.', me),
       link(3, 'Course outline', 'course', 'Due dates and how it is graded.', FRIENDS.theo),
     ],

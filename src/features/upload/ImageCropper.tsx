@@ -33,8 +33,22 @@ const MIN_CROP_PX = 60;
 /** Touch target for every handle, per the 44px minimum. */
 const HANDLE_PX = 44;
 
-/** Inset from the edges so it's visually obvious the rectangle is adjustable. */
-const DEFAULT_CROP: CropRect = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
+/**
+ * Just inside the edges, so it is plain that the rectangle can be moved. Any
+ * more than that and a student who taps straight on loses the hours on the left.
+ */
+const DEFAULT_CROP: CropRect = { x: 0.02, y: 0.02, width: 0.96, height: 0.96 };
+
+/** A side this close to the picture's own edge was not moved to cut anything off. */
+const AT_EDGE = 0.03;
+
+function outward({ x, y, width, height }: CropRect): CropRect {
+  const x1 = x < AT_EDGE ? 0 : x;
+  const y1 = y < AT_EDGE ? 0 : y;
+  const x2 = x + width > 1 - AT_EDGE ? 1 : x + width;
+  const y2 = y + height > 1 - AT_EDGE ? 1 : y + height;
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+}
 
 /**
  * Which edges each mode moves. Edge handles move ONE edge, so a side can be
@@ -70,14 +84,14 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Phone-first crop UI so a screenshot upload can be trimmed to just the
- * schedule grid before it's read — see prepareImage() for why that matters
+ * schedule grid before it's read — see prepareCanvas() for why that matters
  * for accuracy, not just tidiness.
  *
  * The crop rectangle is tracked in normalized 0–1 image coordinates, not
  * display pixels, because the rendered image size (`content` below) changes
  * with viewport size while the underlying image doesn't — normalized
  * coordinates make every subsequent step (rendering, dragging, and the
- * final canvas crop in prepareImage) resize-safe.
+ * final canvas crop in prepareCanvas) resize-safe.
  */
 export default function ImageCropper({ file, onConfirm, onCancel }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -225,9 +239,9 @@ export default function ImageCropper({ file, onConfirm, onCancel }: Props) {
         >
           <Icon name="arrow-left" className="h-5 w-5" />
         </button>
-        {/* Reading the schedule on-device needs both the weekday names and the
-            time column to calibrate against — cropping either away silently
-            falls back to the slower cloud reader, so ask for them explicitly. */}
+        {/* The reader measures every class against the names of the days and the
+            hours. Without either there is nothing to measure against, so ask
+            for them explicitly. */}
         <p className="text-base leading-snug">Keep the days on top and the times on the left. Trim the rest.</p>
       </div>
 
@@ -345,7 +359,7 @@ export default function ImageCropper({ file, onConfirm, onCancel }: Props) {
       </div>
 
       <div className="flex flex-col gap-2 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <Button onClick={() => onConfirm(crop)} className="w-full">
+        <Button onClick={() => onConfirm(outward(crop))} className="w-full">
           Read this
         </Button>
         <Button variant="ghost" onClick={() => onConfirm({ x: 0, y: 0, width: 1, height: 1 })} className="w-full">

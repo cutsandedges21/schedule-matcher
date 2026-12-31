@@ -1,16 +1,14 @@
 // src/features/upload/UploadPage.tsx
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
-import { prepareImage, prepareCanvas, type CropRect } from '@/domain/image';
-import { extractScheduleByOcr, mergeAcrossDays } from '@/domain/ocrSchedule';
+import { prepareCanvas, type CropRect } from '@/domain/image';
+import { extractScheduleByOcr, mergeAcrossDays, type OcrResult } from '@/domain/ocrSchedule';
 import { ocrProgressFraction, ocrProgressLabel } from '@/domain/ocrProgress';
-import { extractedClassSchema } from '@/domain/schema';
-import { MAX_IMAGE_BYTES, OCR_MAX_IMAGE_EDGE } from '@/domain/constants';
 import { saveSchedule } from '@/features/schedule/useSchedule';
 import ImagePicker from './ImagePicker';
 import ImageCropper from './ImageCropper';
 import ReviewForm from './ReviewForm';
+import Screenshot from './Screenshot';
 import Button from '@/components/Button';
 import BackButton from '@/components/BackButton';
 import Face from '@/components/Face';
@@ -21,82 +19,20 @@ import type { ExtractedClass } from '@/domain/types';
 type Stage =
   | { name: 'picking' }
   | { name: 'cropping'; file: File }
-  /** `progress` is 0–1 while OCR reports it, and null once we're waiting on the model. */
+  /** `progress` is 0–1 while the reader reports it, and null on a second try. */
   | { name: 'extracting'; progress: number | null; label: string }
-  | { name: 'reviewing'; classes: ExtractedClass[]; warnings: string[] };
+  /** `file` is the screenshot the classes came from, to compare with. */
+  | { name: 'reviewing'; file: File | null; classes: ExtractedClass[]; warnings: string[] };
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
-}
+/** What to do about a screenshot that could not be read, by what was missing from it. */
+const HELP: Record<NonNullable<OcrResult['problem']>, string> = {
+  words: 'There was no schedule to read in that picture.',
+  days: 'The names of the days are missing from that picture, or too small to read. Take it again with the days on top.',
+  hours: 'The hours are missing from that picture, or too small to read. Take it again with the hours on the left.',
+  classes: 'The days and hours are there, but no classes could be read.',
+};
 
-function messageFor(code: string, retryAfterMinutes?: number): string {
-  switch (code) {
-    case 'RATE_LIMITED':
-      return retryAfterMinutes
-        ? `You've hit the upload limit for this hour. Try again in about ${plural(retryAfterMinutes, 'minute')}, or enter your classes manually.`
-        : "You've hit the upload limit for this hour. Enter your classes manually, or try again later.";
-    case 'PROVIDER_RATE_LIMITED':
-      return retryAfterMinutes
-        ? `The reader is busy right now. Try again in about ${plural(retryAfterMinutes, 'minute')}, or enter your classes manually.`
-        : 'The reader is busy right now. Try again in a few minutes, or enter your classes manually.';
-    case 'RATE_LIMIT_CHECK_FAILED':
-      return 'We could not check your upload limit right now. Try again in a moment, or enter your classes manually.';
-    case 'IMAGE_TOO_LARGE':
-      return 'That image is too large. Try a screenshot rather than a photo.';
-    case 'BAD_IMAGE':
-      return "That file isn't an image we can read.";
-    default:
-      return 'Something went wrong reading that image. Enter your classes manually.';
-  }
-}
-
-/**
- * supabase-js wraps a non-2xx Edge Function reply in a FunctionsHttpError whose
- * `context` is the raw Response, so the JSON body has to be read off it to get
- * our error code (and, for 429s, how long to wait). Reading `caught.context.error`
- * directly returns undefined.
- */
-async function errorBodyOf(caught: unknown): Promise<{ code: string; retryAfterMinutes?: number }> {
-  const context = (caught as { context?: Response }).context;
-  if (!context || typeof context.json !== 'function') return { code: '' };
-  try {
-    const body = (await context.json()) as { error?: string; retryAfterMinutes?: number };
-    return {
-      code: typeof body.error === 'string' ? body.error : '',
-      retryAfterMinutes: typeof body.retryAfterMinutes === 'number' ? body.retryAfterMinutes : undefined,
-    };
-  } catch {
-    return { code: '' };
-  }
-}
-
-/**
- * Validate element-by-element instead of parsing the whole array as one unit.
- * One malformed field (Gemini misreading a room as a 66-character string)
- * must not throw away every correctly-extracted class alongside it.
- */
-function parseExtraction(data: unknown): { classes: ExtractedClass[]; warnings: string[] } | null {
-  if (typeof data !== 'object' || data === null || !('classes' in data) || !Array.isArray((data as { classes: unknown }).classes)) {
-    return null;
-  }
-
-  const rawClasses = (data as { classes: unknown[] }).classes;
-  const rawWarnings = (data as { warnings?: unknown }).warnings;
-  const warnings = Array.isArray(rawWarnings) ? rawWarnings.filter((w): w is string => typeof w === 'string') : [];
-
-  const classes: ExtractedClass[] = [];
-  for (const item of rawClasses) {
-    const result = extractedClassSchema.safeParse(item);
-    if (result.success) {
-      classes.push(result.data);
-    } else {
-      const name = typeof (item as { name?: unknown })?.name === 'string' ? (item as { name: string }).name : null;
-      warnings.push(name ? `Could not read "${name}" — dropped it, add it manually if needed.` : 'Could not read one of the classes — dropped it.');
-    }
-  }
-
-  return { classes, warnings };
-}
+const isWhole = (crop: CropRect) => crop.x === 0 && crop.y === 0 && crop.width === 1 && crop.height === 1;
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -106,7 +42,7 @@ export default function UploadPage() {
 
   function startManual() {
     setError(null);
-    setStage({ name: 'reviewing', classes: [], warnings: [] });
+    setStage({ name: 'reviewing', file: null, classes: [], warnings: [] });
   }
 
   function handlePick(file: File) {
@@ -114,6 +50,11 @@ export default function UploadPage() {
     setStage({ name: 'cropping', file });
   }
 
+  /**
+   * Everything happens on the student's own device. The screenshot is not sent
+   * anywhere, and the privacy policy (4.1) says so: a reader that sends it
+   * somewhere cannot be added here without changing that first.
+   */
   async function handleCropConfirm(file: File, crop: CropRect) {
     setError(null);
     setStage({ name: 'extracting', progress: 0.02, label: 'Getting the reader ready…' });
@@ -129,75 +70,38 @@ export default function UploadPage() {
     const report = (status: string, progress: number) => {
       const fraction = ocrProgressFraction(status, progress);
       setStage((current) =>
-        current.name === 'extracting'
+        current.name === 'extracting' && current.progress !== null
           ? {
               name: 'extracting',
-              progress: Math.max(current.progress ?? 0, fraction),
+              progress: Math.max(current.progress, fraction),
               label: ocrProgressLabel(status),
             }
           : current
       );
     };
 
-    // On-device OCR first. It measures block boundaries against the grid's own
-    // printed time labels instead of estimating them, so its times are exact
-    // where the model's drift by up to 30 minutes. It is also free, needs no
-    // network, and consumes no rate-limited quota. It only works on a
-    // weekday-column grid though, so an unrecognised layout falls through to
-    // the model, which handles anything.
+    let canvas: HTMLCanvasElement;
     try {
-      const canvas = await prepareCanvas(file, crop, OCR_MAX_IMAGE_EDGE);
-      const ocr = await extractScheduleByOcr(canvas, report);
-      if (ocr.recognized && ocr.classes.length > 0) {
-        setStage({ name: 'reviewing', classes: mergeAcrossDays(ocr.classes), warnings: ocr.warnings });
-        return;
-      }
-    } catch (caught) {
-      // Never let an OCR failure block the upload — fall through to the model.
-      console.error('on-device OCR failed, falling back to the model:', caught);
+      canvas = await prepareCanvas(file, crop);
+    } catch {
+      setError('That file isn’t a picture this browser can open. Try a screenshot.');
+      setStage({ name: 'picking' });
+      return;
     }
 
-    // Past this point the work is a network round trip to the model, which
-    // reports nothing until it answers. Switch to the indeterminate bar rather
-    // than inventing a number.
-    setStage({ name: 'extracting', progress: null, label: 'Reading your schedule…' });
-
     try {
-      const image = await prepareImage(file, crop);
-
-      // Spec §10: reject an oversized image client-side before it's ever
-      // sent. Checked after downscaling — the same base64-length approximation
-      // the Edge Function uses server-side, so both sides agree on the limit.
-      if (image.base64.length * 0.75 > MAX_IMAGE_BYTES) {
-        setError(messageFor('IMAGE_TOO_LARGE'));
-        setStage({ name: 'picking' });
-        return;
+      let read = await extractScheduleByOcr(canvas, report);
+      if (read.problem && !isWhole(crop)) {
+        // The days or the hours may be in the part that was trimmed away.
+        setStage({ name: 'extracting', progress: null, label: 'Looking at the whole picture…' });
+        read = await extractScheduleByOcr(await prepareCanvas(file, undefined));
       }
-
-      const { data, error: fnError } = await supabase.functions.invoke('extract-schedule', {
-        body: { imageBase64: image.base64, mimeType: image.mimeType },
-      });
-
-      if (fnError) throw fnError;
-
-      const parsed = parseExtraction(data);
-      if (!parsed) {
-        setError('We could not read that schedule. Enter your classes manually.');
-        setStage({ name: 'reviewing', classes: [], warnings: [] });
-        return;
-      }
-
-      setStage({
-        name: 'reviewing',
-        classes: parsed.classes,
-        warnings: parsed.classes.length === 0
-          ? ['No classes found in that image.', ...parsed.warnings]
-          : parsed.warnings,
-      });
+      if (read.problem) setError(HELP[read.problem]);
+      setStage({ name: 'reviewing', file, classes: mergeAcrossDays(read.classes), warnings: read.warnings });
     } catch (caught) {
-      const { code, retryAfterMinutes } = await errorBodyOf(caught);
-      setError(messageFor(code, retryAfterMinutes));
-      setStage({ name: 'reviewing', classes: [], warnings: [] });
+      console.error('reading the screenshot failed:', caught);
+      setError('The screenshot reader didn’t start. Check your connection and try again, or type your classes in.');
+      setStage({ name: 'reviewing', file, classes: [], warnings: [] });
     }
   }
 
@@ -251,10 +155,10 @@ export default function UploadPage() {
           title={picking || stage.classes.length === 0 ? 'Add your classes' : 'Check your classes'}
           subtitle={
             picking
-              ? 'Screenshot your schedule in Omnivox and we’ll read it.'
+              ? 'Screenshot your schedule in Omnivox. It is read right here on your device, and the picture is never sent anywhere.'
               : stage.classes.length === 0
                 ? 'Type them in. It takes about two minutes.'
-                : 'Fix anything we misread, then save.'
+                : 'Fix anything that was misread, then save.'
           }
         />
       </div>
@@ -274,6 +178,16 @@ export default function UploadPage() {
         </div>
       ) : (
         <div className="mt-6">
+          {stage.file && (
+            <Screenshot
+              file={stage.file}
+              open={stage.classes.length === 0}
+              onRetry={() => {
+                setError(null);
+                setStage({ name: 'picking' });
+              }}
+            />
+          )}
           <ReviewForm
             value={stage.classes}
             onChange={(next) => setStage({ ...stage, classes: next })}

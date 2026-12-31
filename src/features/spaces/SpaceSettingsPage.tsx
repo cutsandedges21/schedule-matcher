@@ -106,7 +106,7 @@ export default function SpaceSettingsPage() {
     if (!ok) return;
     void run(async () => {
       try {
-        await leaveSpace(space.id);
+        await leaveSpace(space.id, alone);
         toast(alone ? 'Space deleted.' : `You left ${space.name}.`, 'info');
         navigate('/spaces', { replace: true });
       } catch (caught) {
@@ -118,7 +118,7 @@ export default function SpaceSettingsPage() {
   async function remove() {
     const ok = await confirm({
       title: `Delete ${space.name}?`,
-      body: `Its events, tasks, polls and resources are deleted for all ${members.length} members. This cannot be undone.`,
+      body: `Its events, tasks, polls, links and files are deleted for all ${members.length} members. This cannot be undone.`,
       confirmLabel: 'Delete forever',
       destructive: true,
       requireText: space.name,

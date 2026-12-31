@@ -216,20 +216,27 @@ export interface SpaceResource {
   spaceId: string;
   title: string;
   description: string | null;
-  url: string;
+  /** Null for a file. */
+  url: string | null;
+  /** Null for a link. */
+  file: { path: string; name: string; size: number } | null;
   category: ResourceCategory;
   createdBy: string | null;
   createdAt: string;
 }
 
-export const RESOURCE_COLUMNS = 'id, space_id, title, description, url, category, created_by, created_at';
+export const RESOURCE_COLUMNS =
+  'id, space_id, title, description, url, file_path, file_name, file_size, category, created_by, created_at';
 
 export interface ResourceRow {
   id: string;
   space_id: string;
   title: string;
   description: string | null;
-  url: string;
+  url: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
   category: string;
   created_by: string | null;
   created_at: string;
@@ -242,6 +249,7 @@ export function rowToResource(row: ResourceRow): SpaceResource {
     title: row.title,
     description: row.description,
     url: row.url,
+    file: row.file_path === null ? null : { path: row.file_path, name: row.file_name ?? 'File', size: row.file_size ?? 0 },
     category: row.category as ResourceCategory,
     createdBy: row.created_by,
     createdAt: row.created_at,

@@ -128,7 +128,7 @@ export default function CourseworkPage() {
 
       {sync.status === 'error' && (
         <Notice tone="warning">
-          {sync.lastOkAt === null ? 'We could not read your dates from Omnivox. Try again later.' : 'The last update did not work, so these are the dates from before.'}
+          {sync.lastOkAt === null ? 'Your dates could not be read from Omnivox. Try again later.' : 'The last update did not work, so these are the dates from before.'}
         </Notice>
       )}
       {error && <Notice tone="warning">{error}</Notice>}

@@ -11,7 +11,7 @@ const WORDS = {
   en: {
     open: 'Delete my account',
     title: 'Delete your account?',
-    body: 'Your profile, your schedule, your plans and your friends are deleted for good. This can’t be undone.',
+    body: 'Your profile, your schedule, your plans, your friends and the files you shared are deleted for good. This can’t be undone.',
     type: ['Type ', ' to confirm.'],
     label: (username: string) => `Type ${username} to confirm account deletion`,
     cancel: 'Cancel',
@@ -22,7 +22,7 @@ const WORDS = {
   fr: {
     open: 'Supprimer mon compte',
     title: 'Supprimer votre compte?',
-    body: 'Votre profil, votre horaire, vos plans et vos amis sont supprimés pour de bon. C’est irréversible.',
+    body: 'Votre profil, votre horaire, vos plans, vos amis et les fichiers que vous avez partagés sont supprimés pour de bon. C’est irréversible.',
     type: ['Tapez ', ' pour confirmer.'],
     label: (username: string) => `Tapez ${username} pour confirmer la suppression du compte`,
     cancel: 'Annuler',

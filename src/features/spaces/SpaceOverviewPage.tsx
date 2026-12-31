@@ -106,7 +106,7 @@ export default function SpaceOverviewPage() {
           <Tile
             to={`${base}/resources`}
             icon="link"
-            label="Links"
+            label="Links and files"
             detail={links.data && (links.data.length === 0 ? 'None yet' : `${links.data.length} saved`)}
           />
           <Tile

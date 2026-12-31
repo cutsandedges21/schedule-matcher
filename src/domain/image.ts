@@ -1,5 +1,5 @@
 // src/domain/image.ts
-import { MAX_IMAGE_EDGE } from './constants';
+import { READER_MAX_ENLARGE, READER_MAX_PIXELS } from './constants';
 
 /**
  * A crop region in normalized 0–1 coordinates relative to the image's
@@ -18,82 +18,44 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Crops (if a CropRect is given) and downscales an image in one pass, then
- * JPEG-encodes it.
+ * The part of a screenshot the student kept, at the size the reader works best at.
  *
- * The crop is applied at the source's natural resolution, before any
- * downscaling. This matters for accuracy, not just framing: a phone
- * screenshot of a schedule is mostly status bar, browser chrome and page
- * furniture, with the actual grid occupying a fraction of the frame. If we
- * downscaled first and cropped after, the grid would already have lost the
- * detail cropping was meant to preserve. Cropping first means the entire
- * MAX_IMAGE_EDGE pixel budget below is spent on the region that actually
- * gets read.
+ * Small writing is enlarged, up to twice: on a laptop's screenshot the hours are
+ * seven pixels tall, and the reader finds one in forty of them. Large pictures
+ * are brought down to an area a phone reads in a few seconds.
  *
- * The crop and the resize happen in a single nine-argument drawImage call
- * — one source rectangle, one destination rectangle — so there's no
- * intermediate canvas and no extra generation of quality loss.
+ * The crop and the resize are one drawImage, from the picture's own pixels, so
+ * a crop always gains detail and nothing is softened twice.
  */
-export async function prepareImage(file: File, crop?: CropRect): Promise<{ base64: string; mimeType: string }> {
-  const canvas = await prepareCanvas(file, crop, MAX_IMAGE_EDGE);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-  return { base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' };
-}
-
-/**
- * The cropped, scaled image as a canvas — needed by the on-device OCR path,
- * which reads pixels directly rather than sending bytes anywhere.
- *
- * `maxEdge` is a parameter because the two consumers want different things:
- * the upload path trades resolution for a smaller payload over cellular, while
- * OCR wants every pixel it can get, since character recognition degrades
- * sharply as glyphs shrink.
- */
-export async function prepareCanvas(
-  file: File,
-  crop: CropRect | undefined,
-  maxEdge: number
-): Promise<HTMLCanvasElement> {
-  // Without this, a photo taken in portrait (which stores its rotation as
-  // EXIF metadata rather than baking it into the pixels) decodes sideways —
-  // the canvas below has no idea about EXIF and just copies raw pixels.
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-
+export async function prepareCanvas(file: File, crop: CropRect | undefined): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(file);
   try {
-    // Clamp defensively even though the cropper already keeps the rect
-    // inside [0, 1] — this is the last line of defense before pixel math.
+    const img = await openPicture(url);
+    // The cropper keeps the rect inside [0, 1] already. This is the last check
+    // before it becomes pixels.
     const cx = crop ? clamp(crop.x, 0, 1) : 0;
     const cy = crop ? clamp(crop.y, 0, 1) : 0;
     const cw = crop ? clamp(crop.width, 0, 1 - cx) : 1;
     const ch = crop ? clamp(crop.height, 0, 1 - cy) : 1;
 
-    const sx = Math.round(cx * bitmap.width);
-    const sy = Math.round(cy * bitmap.height);
-    const sWidth = Math.max(1, Math.round(cw * bitmap.width));
-    const sHeight = Math.max(1, Math.round(ch * bitmap.height));
+    const sx = Math.round(cx * img.naturalWidth);
+    const sy = Math.round(cy * img.naturalHeight);
+    const sWidth = Math.max(1, Math.round(cw * img.naturalWidth));
+    const sHeight = Math.max(1, Math.round(ch * img.naturalHeight));
 
-    // Never scale above 1.0 — a cropped grid is often already well under
-    // the cap, and upscaling it would invent detail, not preserve it.
-    const scale = Math.min(1, maxEdge / Math.max(sWidth, sHeight));
-    const width = Math.max(1, Math.round(sWidth * scale));
-    const height = Math.max(1, Math.round(sHeight * scale));
-
+    const scale = Math.min(READER_MAX_ENLARGE, Math.sqrt(READER_MAX_PIXELS / (sWidth * sHeight)));
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = Math.max(1, Math.round(sWidth * scale));
+    canvas.height = Math.max(1, Math.round(sHeight * scale));
 
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Canvas is unavailable on this device.');
-    ctx.drawImage(bitmap, sx, sy, sWidth, sHeight, 0, 0, width, height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
     return canvas;
   } finally {
-    bitmap.close();
+    URL.revokeObjectURL(url);
   }
-}
-
-/** @deprecated Use `prepareImage(file)` — kept only so no existing import breaks. */
-export async function downscaleImage(file: File): Promise<{ base64: string; mimeType: string }> {
-  return prepareImage(file);
 }
 
 /** The square a profile photo is stored at. Three times the largest it is drawn. */
@@ -123,9 +85,9 @@ export async function encodeUnder(
 }
 
 /**
- * Opens a picture the way the page itself would. An <img> rather than the
- * createImageBitmap above: some Safari versions reject that call's options, and
- * an <img> turns a sideways photo upright without being asked.
+ * Opens a picture the way the page itself would. An <img> rather than
+ * createImageBitmap: some Safari versions reject that call's options, and an
+ * <img> turns a sideways photo upright without being asked.
  */
 function openPicture(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

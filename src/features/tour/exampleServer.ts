@@ -140,6 +140,12 @@ export function exampleServer(week: ExampleWeek): (url: string, init?: RequestIn
     const method = (init?.method ?? 'GET').toUpperCase();
     const path = /\/rest\/v1\/(rpc\/)?([^/]+)$/.exec(url.pathname);
 
+    // Where the example file would open. The page is out of reach, so nobody gets there.
+    if (url.pathname.includes('/storage/v1/object/sign/')) {
+      const paths = bodyOf(init).paths;
+      return json((Array.isArray(paths) ? paths : []).map((file) => ({ error: null, path: file, signedURL: `/object/sign/${file}?token=example` })));
+    }
+
     // Who they are is never made up. Photos and emails are written to, so not sent.
     if (!path) return url.pathname.startsWith('/auth/') ? null : nothing();
     const [, isCall, name] = path;

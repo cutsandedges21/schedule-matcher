@@ -259,7 +259,7 @@ describe('the page', () => {
   it.each([
     ['a week past the last screenshot', { source: 'screenshot' as const, lastOkAt: NOW - 8 * 24 * HOUR }, /Time to check Omnivox again/],
     ['not updated yet', { lastOkAt: null }, /Nothing added yet/],
-    ['not readable the first time', { lastOkAt: null, status: 'error' as const }, /could not read your dates/],
+    ['not readable the first time', { lastOkAt: null, status: 'error' as const }, /dates could not be read/],
     ['not readable this time', { status: 'error' as const }, /last update did not work/],
   ])('says when it is %s, and keeps the list', async (_, sync, message) => {
     answer = has([item('Quiz', '2027-02-19T15:30:00Z')], sync);

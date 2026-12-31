@@ -12,7 +12,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { writeTicket } from './ticket.ts';
 
-// The same list as extract-schedule, for the reason given there.
+// The same list as delete-account, for the reason given there.
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':

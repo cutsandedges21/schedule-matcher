@@ -10,6 +10,7 @@
 import { supabase } from '@/lib/supabase';
 import { throwIfError } from '@/lib/supabaseErrors';
 import { PROFILE_COLUMNS } from '@/domain/mappers';
+import { deleteFilesOf } from '@/features/resources/files';
 import {
   ACTIVITY_COLUMNS,
   SPACE_COLUMNS,
@@ -95,7 +96,9 @@ export async function updateSpace(
   return rowToSpace(data[0] as SpaceRow);
 }
 
+/** Its files go first: once the space is gone, nobody is allowed to delete them any more. */
 export async function deleteSpace(spaceId: string): Promise<void> {
+  await deleteFilesOf(spaceId);
   const { data, error } = await supabase.from('spaces').delete().eq('id', spaceId).select('id');
   throwIfError(error, 'Could not delete the space.');
   if (!data || data.length === 0) throw new Error('Only the owner can delete this space.');
@@ -274,7 +277,9 @@ export async function transferOwnership(spaceId: string, userId: string): Promis
   throwIfError(error, 'Could not transfer ownership.');
 }
 
-export async function leaveSpace(spaceId: string): Promise<void> {
+/** `alone`: nobody else is in it, so the space ends here and its files go too. */
+export async function leaveSpace(spaceId: string, alone = false): Promise<void> {
+  if (alone) await deleteFilesOf(spaceId);
   const { error } = await supabase.rpc('leave_space', { p_space_id: spaceId });
   throwIfError(error, 'Could not leave the space.');
 }

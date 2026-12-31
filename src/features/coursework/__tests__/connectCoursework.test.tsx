@@ -48,7 +48,9 @@ afterEach(() => {
 it('asks first, has no password field of its own, and gives the ticket only to the box', async () => {
   const { container } = open();
   expect(startConnecting).not.toHaveBeenCalled();
-  expect(screen.getByText(/We never save it/)).toBeDefined();
+  expect(screen.getByText(/never saved/)).toBeDefined();
+  expect(screen.getByText(/Schedule Matcher is not liable for a breach there/)).toBeDefined();
+  expect(document.body.textContent).not.toMatch(/\b(we|us|our)\b/i);
   await agree();
   expect(frame().src).toBe(`${BOX}/box`);
   expect(container.querySelector('input')).toBeNull();
@@ -135,7 +137,7 @@ describe('after it worked', () => {
   });
 
   it.each([
-    ['failed', /could not read your class times. You can upload a screenshot/],
+    ['failed', /class times could not be read. You can upload a screenshot/],
     ['not_out', /class schedule is not in Omnivox yet/],
     ['confirm', /confirm your schedule on its own site first/],
   ])('says so when the class times are missing: %s', async (how, words) => {

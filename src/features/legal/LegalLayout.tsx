@@ -25,9 +25,8 @@ import Icon from '../../components/Icon';
  * differ, so translate the whole clause, never assemble it from the English
  * fragment.
  *
- * Still open before this is a paid service, and neither is a code change:
- * designating a privacy officer under Law 25, and French availability under the
- * Charter of the French Language. Both are noted in §8.2 of the spec.
+ * They are also the person in charge of the protection of personal information
+ * under Law 25, whose title and address must be on the site: privacy clause 2.2.
  *
  * Bump LAST_UPDATED_EN and LAST_UPDATED_FR together whenever the wording of
  * either document changes, in either language — a language toggle that shows
@@ -43,9 +42,9 @@ export const CONTACT_EMAIL = 'schedulematcher.info@gmail.com';
 export const JURISDICTION = 'the Province of Quebec and the federal laws of Canada applicable therein';
 export const JURISDICTION_FR = "la province de Québec et les lois fédérales du Canada qui s'y appliquent";
 
-export const LEGAL_VERSION = '2026-12-30';
-export const LAST_UPDATED_EN = 'December 30, 2026';
-export const LAST_UPDATED_FR = '30 décembre 2026';
+export const LEGAL_VERSION = '2026-12-31';
+export const LAST_UPDATED_EN = 'December 31, 2026';
+export const LAST_UPDATED_FR = '31 décembre 2026';
 
 export type Lang = 'en' | 'fr';
 
@@ -54,11 +53,13 @@ export const WHAT_CHANGED: Record<Lang, readonly string[]> = {
     'Spaces can hold files now. Everyone in the space can open them, so upload only what you may share.',
     'Supabase stores the data, in the United States, and is responsible for the security of its servers. As far as the law allows, Schedule Matcher is not liable for a breach there.',
     'Local businesses can pay to be suggested when your group picks a time. They get totals, never names.',
+    'A screenshot of your schedule is read on your own device now. It is no longer sent to Google.',
   ],
   fr: [
     'Les groupes peuvent maintenant contenir des fichiers. Tous les membres du groupe peuvent les ouvrir : téléversez seulement ce que vous avez le droit de partager.',
     'Supabase conserve les données, aux États-Unis, et est responsable de la sécurité de ses serveurs. Dans la mesure permise par la loi, Schedule Matcher n’est pas responsable d’une atteinte à la sécurité qui y survient.',
     'Des commerces locaux peuvent payer pour être suggérés quand votre groupe choisit une heure. Ils reçoivent des totaux, jamais de noms.',
+    'Une capture d’écran de votre horaire est maintenant lue sur votre propre appareil. Elle n’est plus envoyée à Google.',
   ],
 };
 

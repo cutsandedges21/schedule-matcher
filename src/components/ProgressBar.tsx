@@ -3,7 +3,7 @@
 /**
  * A determinate bar when we know how far along we are, and a sliding one when
  * we don't. `value` is 0–1, or null for "still working, no idea how long" —
- * which is the honest state while the model reads the image over the network.
+ * which is the honest state when a second look has no end to count towards.
  */
 export default function ProgressBar({ value, label }: { value: number | null; label?: string }) {
   const percent = value === null ? null : Math.round(Math.min(1, Math.max(0, value)) * 100);

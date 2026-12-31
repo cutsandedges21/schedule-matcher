@@ -22,10 +22,3 @@ export const extractedClassSchema = z
     message: 'End time must be after start time',
     path: ['endMinute'],
   });
-
-export const extractionResponseSchema = z.object({
-  classes: z.array(extractedClassSchema),
-  warnings: z.array(z.string()).default([]),
-});
-
-export type ExtractionResponse = z.infer<typeof extractionResponseSchema>;

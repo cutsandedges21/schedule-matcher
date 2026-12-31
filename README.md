@@ -19,12 +19,6 @@ Apply the migrations in `supabase/migrations/` in numeric order — either via
 ```bash
 export SUPABASE_ACCESS_TOKEN=sbp_...          # account/tokens in the dashboard
 
-# Vision keys. A comma-separated pool, tried in turn, advancing only on a 429.
-# One key per Google Cloud PROJECT — see "Gemini keys" below. Several keys from
-# the same project share one quota and buy you nothing.
-npx supabase secrets set --project-ref <ref> GEMINI_API_KEYS=projA,projB,projC,projD
-npx supabase functions deploy extract-schedule --project-ref <ref>
-
 # Account deletion, route 2 of 2 (optional if migration 0005 is applied —
 # see "Deleting an account" below). Uses the supported admin API.
 npx supabase functions deploy delete-account --project-ref <ref>
@@ -37,40 +31,35 @@ node scripts/run-sql.mjs <ref> supabase/tests/rls_check.sql
 `scripts/run-sql.mjs` goes through the Management API, so it needs only the
 access token — no database password and no local `psql`.
 
-### Gemini keys
+### Reading a screenshot
 
-`GEMINI_API_KEYS` is a comma-separated pool. `extractScheduleWithKeys` in
-`supabase/functions/extract-schedule/gemini.ts` tries each key in turn and
-advances **only** on a 429 — any other error throws immediately. So key 1
-serves every request until it hits a cap, and the rest are pure standby.
+A screenshot is read on the student's own device and sent nowhere. The privacy
+policy says so (4.1 and 4.2), and so does the upload page: a reader on a server
+cannot come back without changing both, in both languages, and asking everyone
+to accept again.
 
-**One key per Google Cloud project.** Free-tier limits are enforced per
-*project*, not per key: every key minted inside one project draws on the same
-RPM/RPD bucket. Three keys from one project are not three buckets. When key 1
-is capped, keys 2 and 3 are already capped, the loop burns through all of them
-in milliseconds and throws `PROVIDER_RATE_LIMITED` anyway. That was the
-original configuration here and it provided no redundancy whatsoever — the
-fallback chain was decorative. Extra keys inside a project are wasted slots.
+`src/domain/ocrSchedule.ts` runs tesseract.js twice, once to find the days and
+the hours, and once on the class boxes that `src/domain/scheduleReader.ts`
+measured. It reads Omnivox's week, Omnivox's short version, most calendar apps,
+and lists that go day by day, in English and French, light or dark. What it
+cannot read it says, and the student types next to their own picture.
 
-**Validate every key individually before a term starts.** The chain only ever
-reaches keys 2+ during a 429, which is precisely the moment you cannot afford
-to find a dead one:
+- **Its files come from this site**, not from tesseract.js's usual servers:
+  the code through `readerFiles` in `vite.config.ts`, and the words from
+  `public/reader/eng.traineddata.gz` (`@tesseract.js-data/eng` 1.0.0,
+  `4.0.0_best_int`).
+- **Times are measured, never estimated.** Anything it could not place becomes a
+  warning on the review page. Keep it that way: a class missing in silence is
+  worse than one the student has to add.
+- **Older versions sent hard pictures to Google's Gemini** through an Edge
+  Function, `extract-schedule`. If it is still deployed, delete it and its keys:
 
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" \
-  -H "x-goog-api-key: <key>" \
-  https://generativelanguage.googleapis.com/v1beta/models
-```
+  ```bash
+  npx supabase functions delete extract-schedule --project-ref <ref>
+  npx supabase secrets unset GEMINI_API_KEYS GEMINI_API_KEY --project-ref <ref>
+  ```
 
-`200` is good; `400` or `403` means that key is dead and the app has no way to
-tell you. Drop the `-o /dev/null` and the same endpoint returns the model list
-— worth diffing against `MODELS` in `gemini.ts`, since a key whose project
-cannot see `gemini-3-flash-preview` is a standby that will not behave like the
-primary.
-
-Check the secret string itself too: N keys means N−1 commas and no spaces. A
-missing comma fuses two keys into one invalid string, and because key 1 does
-all the work, a fused key 1 takes extraction down for everybody at once.
+  `extraction_log` holds when it was used. Nothing writes to it any more.
 
 ### Google auth
 
@@ -174,7 +163,7 @@ switch are private and never used. The rules are in `src/domain/classDays.ts`.
 ## Spaces
 
 A space is one group's shared place: members and roles, invite links, find a
-time, a calendar, tasks, polls, saved links and notifications. Design:
+time, a calendar, tasks, polls, links, files and notifications. Design:
 `docs/superpowers/specs/2026-10-17-spaces-platform-design.md`.
 
 - **Migrations 0016–0019** add it. Apply them in order, like the others.
@@ -193,6 +182,20 @@ time, a calendar, tasks, polls, saved links and notifications. Design:
   `space_events` row with no `space_id`, made by `create_plan()` and shown under
   `/plans`. Only the people on it see it, only its organizer changes it, and it
   goes with the organizer's account. Tasks, polls and managers need a space.
+
+### Files in spaces
+
+"Links and files" takes files too (migration 0031). They live in the private
+`space-files` storage bucket, one folder per space, and open through links that
+work for an hour. Only members can get one.
+
+- **Run 0031 before the code goes live.** The page asks for its new columns.
+- **Limits:** 10 MB a file, 50 MB a space, 100 MB a student, 800 MB in all. The
+  free plan stops at 1 GB for the whole organization. The database checks them
+  (`private.space_files_fit`); the types are also in `src/domain/spaceFiles.ts`.
+- **Delete files through the app or the Storage page, never with SQL,** which
+  leaves the file behind. Deleting a space or an account deletes its files first.
+- **Nobody checks them for viruses.** The terms say so (6.6, 14.5).
 
 ### Public spaces
 
@@ -306,7 +309,8 @@ campus it renders nothing. How to add, pause and report on one:
 
 ## Phase 0 analytics
 
-`app_events` (migration `0009`) plus the existing `extraction_log` answer the
+`app_events` (migration `0009`) plus `extraction_log`, which stopped growing when
+screenshots stayed on the device, answer the
 four questions in §6 of `docs/superpowers/specs/2026-08-17-monetization-design.md`.
 Read them all at once with:
 

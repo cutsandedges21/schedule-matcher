@@ -37,13 +37,10 @@ export const WEEKDAY_INITIALS: Record<number, string> = {
  */
 export const MAX_GROUP_FRIENDS = 5;
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-export const MAX_IMAGE_EDGE = 1600;
-
 /**
- * OCR gets a larger budget than the upload path. Character recognition degrades
- * sharply as glyphs shrink, and these pixels never leave the device, so there is
- * no cellular cost to trade against.
+ * The size of picture the screenshot reader works on. Small writing is enlarged,
+ * because the reader loses it, and anything bigger than this only takes longer.
+ * It stays under the 16.7 million pixels an iPhone allows a canvas.
  */
-export const OCR_MAX_IMAGE_EDGE = 2600;
-export const EXTRACTIONS_PER_HOUR = 10;
+export const READER_MAX_PIXELS = 5_500_000;
+export const READER_MAX_ENLARGE = 2;

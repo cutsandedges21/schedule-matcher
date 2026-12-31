@@ -25,9 +25,8 @@ import Icon from '../../components/Icon';
  * differ, so translate the whole clause, never assemble it from the English
  * fragment.
  *
- * Still open before this is a paid service, and neither is a code change:
- * designating a privacy officer under Law 25, and French availability under the
- * Charter of the French Language. Both are noted in §8.2 of the spec.
+ * They are also the person in charge of the protection of personal information
+ * under Law 25, whose title and address must be on the site: privacy clause 2.2.
  *
  * Bump LAST_UPDATED_EN and LAST_UPDATED_FR together whenever the wording of
  * either document changes, in either language — a language toggle that shows
@@ -39,8 +38,8 @@ export const CONTACT_EMAIL = 'schedulematcher.info@gmail.com';
 export const JURISDICTION = 'the Province of Quebec and the federal laws of Canada applicable therein';
 export const JURISDICTION_FR = "la province de Québec et les lois fédérales du Canada qui s'y appliquent";
 
-export const LAST_UPDATED_EN = 'December 30, 2026';
-export const LAST_UPDATED_FR = '30 décembre 2026';
+export const LAST_UPDATED_EN = 'December 31, 2026';
+export const LAST_UPDATED_FR = '31 décembre 2026';
 
 export type Lang = 'en' | 'fr';
 

@@ -14,7 +14,7 @@ import { Card } from '@/components/Layout';
  * asked. It sits a little after the release, so that nobody who joined in
  * between is missed.
  */
-const VERSION = '2026-12-29';
+const VERSION = '2026-12-31';
 const BEFORE = Date.parse('2027-01-15');
 const KEY = 'sm:policy-notice';
 
@@ -45,16 +45,19 @@ export default function PolicyNotice() {
   return (
     <Card className="flex flex-col gap-4">
       <div>
-        <p className="text-lg font-medium">Our privacy policy changed</p>
+        <p className="text-lg font-medium">The privacy policy and the terms changed</p>
         <p className="mt-1 text-base text-muted">
-          Local businesses can now pay to be suggested when your group picks a time. We count views and taps. They get
-          totals, never names.
+          Spaces can hold files now. Everyone in the space can open them, so upload only what you may share.
         </p>
         <p className="mt-2 text-base text-muted">
-          Spaces can be public too. Your schedule stays hidden in those until you turn it on.
+          A screenshot of your schedule is read on your own device. It is no longer sent to Google.
         </p>
         <p className="mt-2 text-base text-muted">
-          You can add a profile photo. Anyone signed in can see it, and you can remove it any time.
+          Supabase stores the data, in the United States, and is responsible for the security of its servers. As far as
+          the law allows, Schedule Matcher is not liable for a breach there.
+        </p>
+        <p className="mt-2 text-base text-muted">
+          Local businesses can pay to be suggested when your group picks a time. They get totals, never names.
         </p>
       </div>
       <div className="flex gap-2">
@@ -62,7 +65,10 @@ export default function PolicyNotice() {
           OK
         </Button>
         <Link to="/privacy" className={buttonClassName('ghost', 'flex-1', 'sm')}>
-          Read it
+          Policy
+        </Link>
+        <Link to="/terms" className={buttonClassName('ghost', 'flex-1', 'sm')}>
+          Terms
         </Link>
       </div>
     </Card>

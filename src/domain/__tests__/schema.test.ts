@@ -1,6 +1,6 @@
 // src/domain/__tests__/schema.test.ts
 import { describe, it, expect } from 'vitest';
-import { extractedClassSchema, extractionResponseSchema, usernameSchema } from '../schema';
+import { extractedClassSchema, usernameSchema } from '../schema';
 
 const valid = {
   name: 'BIO 101',
@@ -47,18 +47,6 @@ describe('extractedClassSchema', () => {
     expect(() => extractedClassSchema.parse({ ...valid, days: [8] })).toThrow();
     expect(() => extractedClassSchema.parse({ ...valid, startMinute: -1 })).toThrow();
     expect(() => extractedClassSchema.parse({ ...valid, endMinute: 1441 })).toThrow();
-  });
-});
-
-describe('extractionResponseSchema', () => {
-  it('accepts an empty result', () => {
-    expect(extractionResponseSchema.parse({ classes: [], warnings: [] })).toEqual({
-      classes: [], warnings: [],
-    });
-  });
-
-  it('defaults warnings to an empty array', () => {
-    expect(extractionResponseSchema.parse({ classes: [] }).warnings).toEqual([]);
   });
 });
 

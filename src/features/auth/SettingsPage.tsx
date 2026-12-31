@@ -108,7 +108,7 @@ export default function SettingsPage() {
           <div>
             <h2 className="text-heading font-medium text-coral">Delete your account?</h2>
             <p className="mt-1 text-base text-muted">
-              Your profile, your schedule and your friends are deleted for good. This can&rsquo;t be undone.
+              Your profile, your schedule, your friends and the files you shared are deleted for good. This can&rsquo;t be undone.
             </p>
           </div>
           <label className="text-sm text-muted">

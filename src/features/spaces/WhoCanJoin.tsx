@@ -36,7 +36,7 @@ export default function WhoCanJoin() {
     const ok = await confirm({
       title: `Make ${space.name} public?`,
       body:
-        'Anyone can find it, read its description and join. New people see its members, events, polls, tasks and links.' +
+        'Anyone can find it, read its description and join. New people see its members, events, polls, tasks, links and files.' +
         (members.length > 1 ? ' Everyone in it gets a notice, and their schedules are hidden until they turn them back on.' : ''),
       confirmLabel: 'Make public',
     });

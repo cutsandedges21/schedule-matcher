@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** Every call in the order it happened, which is most of what matters here. */
 let log: string[];
 let files: string[];
+/** What they shared in their spaces. */
+let shared: string[];
 let broken: Partial<Record<'upload' | 'list' | 'remove' | 'update' | 'refused' | 'rpc', { message: string }>>;
 
 vi.mock('@/features/compare/lastGroup', () => ({ rememberGroup: () => {} }));
@@ -27,6 +29,7 @@ vi.mock('@/lib/supabase', () => ({
           if (broken.remove) return { data: null, error: broken.remove };
           if (broken.refused) return { data: [], error: null };
           files = files.filter((path) => !paths.includes(path));
+          shared = shared.filter((path) => !paths.includes(path));
           return { data: paths, error: null };
         },
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://x/${path}` } }),
@@ -46,7 +49,7 @@ vi.mock('@/lib/supabase', () => ({
     },
     rpc: async (name: string) => {
       log.push(name);
-      return { error: broken.rpc ?? null };
+      return { data: name === 'my_space_files' ? shared : null, error: broken.rpc ?? null };
     },
   },
 }));
@@ -58,6 +61,7 @@ const photo = new Blob(['x'], { type: 'image/jpeg' });
 beforeEach(() => {
   log = [];
   files = ['me/old.jpg'];
+  shared = [];
   broken = {};
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -109,9 +113,11 @@ describe('removePhoto', () => {
 });
 
 describe('deleteAccount', () => {
-  it('deletes the photo while the student still exists', async () => {
+  it('deletes the photo and the files in spaces while the student still exists', async () => {
+    shared = ['space/one.pdf', 'space/two.docx'];
     await deleteAccount();
-    expect(log).toEqual(['list', 'remove', 'delete_account', 'signOut']);
+    expect(log).toEqual(['list', 'remove', 'my_space_files', 'remove', 'delete_account', 'signOut']);
+    expect([...files, ...shared]).toEqual([]);
   });
 
   it('keeps the account when the photo cannot be deleted', async () => {
@@ -123,6 +129,6 @@ describe('deleteAccount', () => {
   it('works where 0025 has not been run', async () => {
     broken.list = { message: 'Bucket not found' };
     await deleteAccount();
-    expect(log).toEqual(['list', 'delete_account', 'signOut']);
+    expect(log).toEqual(['list', 'my_space_files', 'delete_account', 'signOut']);
   });
 });

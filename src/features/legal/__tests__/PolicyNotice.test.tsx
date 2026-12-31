@@ -14,7 +14,7 @@ const show = () =>
       <PolicyNotice />
     </MemoryRouter>,
   );
-const title = () => screen.queryByText('Our privacy policy changed');
+const title = () => screen.queryByText('The privacy policy and the terms changed');
 
 afterEach(() => {
   cleanup();
@@ -26,7 +26,8 @@ describe('PolicyNotice', () => {
     session = { user: { created_at: '2026-09-01T12:00:00Z' } };
     show();
     expect(title()).not.toBeNull();
-    expect(screen.getByRole('link', { name: 'Read it' }).getAttribute('href')).toBe('/privacy');
+    expect(screen.getByRole('link', { name: 'Policy' }).getAttribute('href')).toBe('/privacy');
+    expect(screen.getByRole('link', { name: 'Terms' }).getAttribute('href')).toBe('/terms');
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(title()).toBeNull();
     cleanup();

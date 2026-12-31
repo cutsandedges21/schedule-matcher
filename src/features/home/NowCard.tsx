@@ -83,7 +83,7 @@ export function AddScheduleCard({ omnivox = false }: { omnivox?: boolean }) {
       <div>
         <h1 className="text-title font-medium">Add your classes</h1>
         <p className="mt-2 text-base text-muted">
-          {omnivox ? 'Log in to Omnivox and they come in by themselves.' : 'Screenshot your schedule. We read it, and your friends can see when you’re free.'}
+          {omnivox ? 'Log in to Omnivox and they come in by themselves.' : 'Screenshot your schedule, and your friends can see when you’re free.'}
         </p>
       </div>
       <div className="flex flex-col gap-2">

@@ -28,8 +28,8 @@ import { signInWithGoogle } from '@/features/auth/signIn';
  * docs/superpowers/specs/2026-08-25-wifi-poster-landing-design.md. Two that
  * matter if you edit this: the trick is framed as a marketing decision rather
  * than as desperation (an earlier draft read as begging for attention), and
- * nothing is claimed about data handling — schedules go to Supabase and
- * screenshots go to Gemini, so the privacy link carries that weight instead.
+ * nothing is claimed about data handling — schedules go to Supabase, so the
+ * privacy link carries that weight instead.
  */
 export default function WifiPage() {
   // The gaps below are tighter than they look like they want to be, and that

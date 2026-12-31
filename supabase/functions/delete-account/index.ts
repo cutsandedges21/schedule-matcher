@@ -8,15 +8,16 @@
 // The database follows by cascade:
 //   auth.users -> profiles -> classes, friendships (both sides)
 //   auth.users -> extraction_log
-// Files do not. The student's photos are deleted here first (0025), so a face
-// is never left behind with no owner. The app does this too before it calls;
-// this copy is for anyone who calls the function another way.
+// Files do not. The student's photos (0025) and the files they shared in spaces
+// (0031) are deleted here first, so nothing is left behind with no owner. The
+// app does this too before it calls; this copy is for anyone who calls the
+// function another way.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // Mirrors the SDK's canonical header list, byte for byte. supabase.functions
 // .invoke() always sends apikey and x-client-info alongside authorization and
 // content-type; omitting any of them fails the CORS preflight and silently
-// blocks every browser call. Keep this identical to extract-schedule's copy.
+// blocks every browser call. Keep this identical to omnivox-connect's copy.
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
@@ -62,6 +63,24 @@ Deno.serve(async (req) => {
     const { error: removeError } = await photos.remove(files.map((file) => `${userId}/${file.name}`));
     if (removeError) {
       console.error('delete-account could not delete photos:', removeError.message);
+      return json({ error: 'DELETE_FAILED' }, 500);
+    }
+  }
+
+  // Asked as the student, because the answer depends on who is asking.
+  const asStudent = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: shared, error: sharedError } = await asStudent.rpc('my_space_files');
+  // No function means 0031 has not been run, so there are no files either.
+  if (sharedError && sharedError.code !== 'PGRST202') {
+    console.error('delete-account could not list shared files:', sharedError.message);
+    return json({ error: 'DELETE_FAILED' }, 500);
+  }
+  if (shared?.length) {
+    const { error: removeError } = await admin.storage.from('space-files').remove(shared as string[]);
+    if (removeError) {
+      console.error('delete-account could not delete shared files:', removeError.message);
       return json({ error: 'DELETE_FAILED' }, 500);
     }
   }

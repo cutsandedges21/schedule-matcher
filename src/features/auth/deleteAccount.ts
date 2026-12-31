@@ -1,6 +1,7 @@
 // src/features/auth/deleteAccount.ts
 import { rememberGroup } from '@/features/compare/lastGroup';
 import { deletePhotos } from '@/features/profile/api';
+import { deleteMySpaceFiles } from '@/features/resources/files';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -15,10 +16,10 @@ import { supabase } from '@/lib/supabase';
  * Falling through to the second keeps the button working whichever one has
  * been set up, instead of hard-failing on a project that has the other.
  *
- * The profile photo goes first, while there is still a student to do it as.
- * It is a file, not a row, so nothing in the database takes it away with the
- * account. If it cannot be deleted the account stays: better to try again than
- * to leave a face behind with no owner.
+ * The profile photo and the files shared in spaces go first, while there is
+ * still a student to do it as. They are files, not rows, so nothing in the
+ * database takes them away with the account. If one cannot be deleted the
+ * account stays: better to try again than to leave a face behind with no owner.
  *
  * The sign-out is deliberately local-scope and deliberately swallowed: by the
  * time it runs the user no longer exists, so a server-side sign-out has
@@ -34,8 +35,9 @@ export async function deleteAccount(): Promise<void> {
   if (data.session) {
     try {
       await deletePhotos(data.session.user.id);
+      await deleteMySpaceFiles();
     } catch (caught) {
-      console.error('Profile photo not deleted, so the account was kept:', caught);
+      console.error('Photo or files not deleted, so the account was kept:', caught);
       throw new Error(failed);
     }
   }

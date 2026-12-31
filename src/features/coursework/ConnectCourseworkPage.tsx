@@ -19,6 +19,19 @@ import { loadCoursework, startConnecting, useCoursework } from './api';
 /** Long enough to see the bar fill up. */
 const DONE_MS = 500;
 
+/**
+ * What a student says yes to. Short on purpose, and every line of it is a
+ * promise the connector keeps. Clauses 3.10, 7.7 and 9.6 of the privacy policy
+ * and 11.3, 11.4 and 14.4 of the terms say the same at length: change them together.
+ */
+const AGREEING = [
+  ['What is read', 'Your main page and class schedule, each time you log in. A login could reach more, like grades and messages. Those are never opened.'],
+  ['What is kept', 'Tests and due dates (name, class, date), classes (time, room, teacher), college events and calendar. You choose what shows, and check your classes before they are saved.'],
+  ['Who sees it', 'Friends see your schedule as they do now, never your tests or due dates.'],
+  ['Your password', 'Used once, never saved. Then Omnivox is closed. What lets it recognise you stays encrypted for 30 days, so you may skip the 2-step code.'],
+  ['Where it is stored', 'With Supabase, in the United States. Supabase is responsible for securing its servers. As far as the law allows, Schedule Matcher is not liable for a breach there. “Remove my Omnivox data” deletes it all.'],
+];
+
 type Stage = { name: 'asking' } | { name: 'opening' } | { name: 'open'; url: string; ticket: string; stopped: boolean };
 
 /**
@@ -81,7 +94,7 @@ export default function ConnectCourseworkPage() {
       if (left) return;
       // New class times come first: they wait for a look before they are saved.
       if (fresh?.schedule && isNews(fresh.schedule, classes)) return navigate('/schedule/omnivox', { replace: true });
-      if (finished.classes === 'failed') toast(classes.length > 0 ? 'Your class times could not be read this time' : 'We could not read your class times. You can upload a screenshot.', 'error');
+      if (finished.classes === 'failed') toast(classes.length > 0 ? 'Your class times could not be read this time' : 'Your class times could not be read. You can upload a screenshot.', 'error');
       if (finished.classes === 'confirm') toast('Omnivox wants you to confirm your schedule on its own site first. Do that, then update again.', 'error');
       if (finished.classes === 'not_out') toast(classes.length > 0 ? 'Your next schedule is not in Omnivox yet. Your classes stay as they are.' : 'Your class schedule is not in Omnivox yet', 'info');
       navigate('/coursework', { replace: true });
@@ -116,7 +129,7 @@ export default function ConnectCourseworkPage() {
       <div className="mt-5">
         <PageHeader
           title={again ? 'Update from Omnivox' : 'Connect Omnivox'}
-          subtitle={again ? 'Log in and we look for anything new or changed.' : 'Log in and your classes, tests and due dates come in. Do it again whenever you want an update.'}
+          subtitle={again ? 'Log in to bring in anything new or changed.' : 'Log in and your classes, tests and due dates come in. Do it again whenever you want an update.'}
         />
       </div>
       {error && (
@@ -135,24 +148,29 @@ export default function ConnectCourseworkPage() {
         <div className="mt-6 flex flex-col gap-4">
           <Card>
             {again ? (
-              <p className="text-base">We read your main page and your class schedule. Your password is used once and never saved.</p>
+              <p className="text-base">Schedule Matcher reads your main page and your class schedule. Your password is used once and never saved.</p>
             ) : (
-              <ul className="flex list-disc flex-col gap-2 pl-5 text-base marker:text-muted">
-                <li>Each time you log in, we read your Omnivox main page and your class schedule. We keep the name, class and date of your tests and due dates, the time, room and teacher of your classes, and the college’s community events and calendar. You choose what shows.</li>
-                <li>You check your classes before they are saved. Friends see your schedule the way they do now, never your tests or due dates.</li>
-                <li>Your password is used once to log in. We never save it.</li>
-                <li>Then we close Omnivox. We keep what lets it recognise us, encrypted, for 30 days, so it may skip the 2-step code next time.</li>
-                <li>A login could open more than we read, like grades and messages. We never open those.</li>
-                <li>“Remove my Omnivox data” deletes all of it.</li>
-              </ul>
+              <dl className="flex flex-col gap-3 text-base">
+                {AGREEING.map(([title, text]) => (
+                  <div key={title}>
+                    <dt className="font-medium">{title}</dt>
+                    <dd className="mt-0.5 text-muted">{text}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
           </Card>
           <Button onClick={() => void connect()} className="w-full">
             {again ? 'Log in to Omnivox' : 'I agree, connect'}
           </Button>
-          <Link to="/privacy" className="flex min-h-touch items-center justify-center text-sm text-muted">
-            Privacy policy
-          </Link>
+          <div className="flex justify-center gap-6 text-sm text-muted">
+            <Link to="/privacy" className="flex min-h-touch items-center">
+              Privacy policy
+            </Link>
+            <Link to="/terms" className="flex min-h-touch items-center">
+              Terms
+            </Link>
+          </div>
         </div>
       ) : (
         // Folded away and out of reach, not gone: the login lives in it.

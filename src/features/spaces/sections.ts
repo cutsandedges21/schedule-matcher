@@ -13,7 +13,7 @@ export const SPACE_SECTIONS: readonly SpaceSection[] = [
   { to: 'calendar', label: 'Calendar', icon: 'calendar' },
   { to: 'tasks', label: 'Tasks', icon: 'tasks' },
   { to: 'polls', label: 'Polls', icon: 'poll' },
-  { to: 'resources', label: 'Links', icon: 'link' },
+  { to: 'resources', label: 'Links and files', icon: 'link' },
   { to: 'members', label: 'Members', icon: 'users' },
   { to: 'settings', label: 'Settings', icon: 'settings' },
 ];

@@ -219,7 +219,7 @@ export default function SchedulePage() {
             level={2}
             className="mt-4"
             title="Add your classes"
-            body="Screenshot your schedule and we’ll read it. It takes a minute."
+            body="A screenshot of your schedule is enough. It takes a minute."
             action={<Link to="/upload" className={buttonClassName('primary')}>Upload a screenshot</Link>}
           />
         ))

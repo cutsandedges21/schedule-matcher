@@ -72,6 +72,8 @@ const home = async () => {
   });
   return shown.container;
 };
+/** The button on Home that opens the page. */
+const way = () => screen.getByRole('link', { name: /^Tests and due dates/ });
 const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 
 beforeEach(() => {
@@ -98,7 +100,7 @@ describe('on Home', () => {
       expect.stringMatching(/Test 22Calculus 2in 5 days/),
       expect.stringMatching(/Test 23Calculus 2in 6 days/),
     ]);
-    expect(screen.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/coursework');
+    expect(way().textContent).toBe('Tests and due dates5 coming up');
   });
 
   it('is yellow for tomorrow, grey later, and never lime', async () => {
@@ -111,14 +113,23 @@ describe('on Home', () => {
 
   it.each([
     ['a student who does not have it', async () => null],
-    ['nothing coming up', has([item('Old', '2027-02-01T20:00:00Z')])],
-    ['an hour to go before the next update', has([], { lastOkAt: NOW - (7 * 24 - 1) * HOUR })],
-    ['nothing to do, only events', has([club('Movie night', '2027-02-18T20:00:00Z')], { hidden: [] })],
-    ['homework only, and that is hidden', has([item('WeBWorK 3', '2027-02-18T20:00:00Z')], { hidden: ['homework'] })],
     ['a failure', async () => Promise.reject(new Error('offline'))],
   ])('is not there at all with %s', async (_, load) => {
     answer = load;
     expect((await home()).innerHTML).toBe('');
+  });
+
+  it.each([
+    ['nothing coming up', has([item('Old', '2027-02-01T20:00:00Z')])],
+    ['an hour to go before the next update', has([], { lastOkAt: NOW - (7 * 24 - 1) * HOUR })],
+    ['nothing to do, only events', has([club('Movie night', '2027-02-18T20:00:00Z')], { hidden: [] })],
+    ['homework only, and that is hidden', has([item('WeBWorK 3', '2027-02-18T20:00:00Z')], { hidden: ['homework'] })],
+  ])('is only the button to the page with %s', async (_, load) => {
+    answer = load;
+    await home();
+    expect(screen.getAllByRole('link')).toEqual([way()]);
+    expect(way().getAttribute('href')).toBe('/coursework');
+    expect(way().textContent).toBe('Tests and due datesNothing due soon');
   });
 });
 

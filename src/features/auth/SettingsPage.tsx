@@ -2,7 +2,6 @@
 import { useState, type ReactNode } from 'react';
 import { DEFAULT_SCHOOL_ID } from '@/domain/schools';
 import { messageOf } from '@/lib/supabaseErrors';
-import { useCoursework } from '@/features/coursework/api';
 import IconPicker from '@/features/appIcon/IconPicker';
 import ProfilePhoto from '@/features/profile/ProfilePhoto';
 import { saveSchool } from '@/features/school/api';
@@ -17,7 +16,6 @@ import NavRow from '@/components/NavRow';
 
 export default function SettingsPage() {
   const { profile, patchProfile, signOut } = useAuth();
-  const { data: coursework } = useCoursework();
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -83,7 +81,6 @@ export default function SettingsPage() {
         <NavRow to="/settings/notifications" label="Notifications" description="What we tell you about" />
         <NavRow to="/schedule/availability" label="Breaks and hours" description="Term dates, days off, busy times" />
         <NavRow to="/settings/customization" label="Your friend card" description="How you look on your friends’ list" />
-        {coursework && <NavRow to="/coursework" label="Tests and due dates" description="From Omnivox" />}
       </Group>
 
       <section>

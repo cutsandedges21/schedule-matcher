@@ -93,7 +93,7 @@ export default function CourseworkPage() {
   async function remove() {
     const sure = await confirm({
       title: 'Remove your Omnivox data?',
-      body: 'Your tests and due dates are deleted from Schedule Matcher and stop updating. Nothing changes in Omnivox.',
+      body: 'Your tests and due dates are deleted from Schedule Matcher and stop updating. Nothing changes in Omnivox. You can log in again from Home.',
       confirmLabel: 'Remove',
       destructive: true,
     });
@@ -184,9 +184,11 @@ export default function CourseworkPage() {
         </MoreOptions>
       )}
 
-      <Button variant="ghost" size="sm" disabled={removing} onClick={() => void remove()} className="mt-2 text-coral">
-        {removing ? 'Removing…' : 'Remove my Omnivox data'}
-      </Button>
+      {(sync.lastOkAt !== null || data.items.length > 0) && (
+        <Button variant="ghost" size="sm" disabled={removing} onClick={() => void remove()} className="mt-2 text-coral">
+          {removing ? 'Removing…' : 'Remove my Omnivox data'}
+        </Button>
+      )}
     </main>
   );
 }

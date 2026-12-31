@@ -105,6 +105,7 @@ const CHANGES: Record<string, readonly Topic[]> = {
   coursework: ['coursework'],
   schedule_checked: ['coursework'],
   show_coursework: ['coursework'],
+  connect_coursework: ['coursework'],
   disconnect_coursework: ['coursework'],
   notifications: ['notices'],
   notification_preferences: ['notices'],

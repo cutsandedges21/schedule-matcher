@@ -112,7 +112,7 @@ export default function ConnectCourseworkPage() {
 
   return (
     <main className="mx-auto max-w-2xl p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <BackButton to="/coursework" />
+      <BackButton to={again ? '/coursework' : '/'} />
       <div className="mt-5">
         <PageHeader
           title={again ? 'Update from Omnivox' : 'Connect Omnivox'}

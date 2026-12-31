@@ -161,10 +161,18 @@ describe('when it is time for an update', () => {
 });
 
 describe('before anything is added', () => {
-  it('Home offers to connect', async () => {
+  it('Home offers to log in, and nothing else', async () => {
     answer = has([], { lastOkAt: null });
     await home();
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/coursework/connect');
+    expect(screen.getByRole('link', { name: /Connect Omnivox.*Log in/ }).getAttribute('href')).toBe('/coursework/connect');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('the page offers it too, and has nothing to remove', async () => {
+    answer = has([], { lastOkAt: null });
+    await page();
+    expect(screen.getByRole('link', { name: 'Connect Omnivox' }).getAttribute('href')).toBe('/coursework/connect');
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
   });
 });
 

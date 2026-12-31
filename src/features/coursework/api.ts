@@ -18,12 +18,14 @@ const FAILED = 'Could not load your tests and due dates.';
  * Null for a student who does not have this, which is nearly everyone: they
  * are never shown a sign of it. Row-level security returns only your own rows,
  * so neither query names a student.
+ * Someone who removed their data is as new: nothing there, and asked to connect.
  */
 export async function loadCoursework(): Promise<Coursework | null> {
   const sync = await supabase.from('coursework_sync').select('enabled, status, last_ok_at, hidden, schedule, schedule_new').maybeSingle();
   throwIfError(sync.error, FAILED);
   const row = sync.data as (Pick<CourseworkSync, 'status' | 'hidden'> & { enabled: boolean; last_ok_at: string | null; schedule: unknown; schedule_new: boolean }) | null;
-  if (!row?.enabled) return null;
+  if (!row) return null;
+  if (!row.enabled) return { sync: { status: 'ok', lastOkAt: null, hidden: row.hidden }, items: [], schedule: null };
 
   const items = await supabase.from('coursework').select(COURSEWORK_COLUMNS).order('due_at');
   throwIfError(items.error, FAILED);
@@ -58,8 +60,13 @@ export async function scheduleChecked(): Promise<void> {
   throwIfError(error, 'Could not save that. Try again.');
 }
 
-/** A pass for the login box: where the box is, and proof of who is asking. Good for two minutes. */
+/**
+ * A pass for the login box: where the box is, and proof of who is asking. Good for two minutes.
+ * Only after the student agreed: it also switches this on again for someone who had removed it.
+ */
 export async function startConnecting(): Promise<{ url: string; ticket: string }> {
+  const on = await supabase.rpc('connect_coursework');
+  throwIfError(on.error, 'Could not open the Omnivox login. Try again.');
   const { data, error } = await supabase.functions.invoke('omnivox-connect', { body: { action: 'connect' } });
   const { url, ticket } = (data ?? {}) as { url?: unknown; ticket?: unknown };
   if (error || typeof url !== 'string' || typeof ticket !== 'string') throw new Error('Could not open the Omnivox login. Try again.');

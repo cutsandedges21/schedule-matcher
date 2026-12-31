@@ -106,6 +106,7 @@ describe('changing coursework', () => {
       await expect(query(db, reader, `select public.mark_coursework_sync($1, 'error')`, [moss.id])).rejects.toThrow(/permission denied/);
     }
     await expect(query(db, null, `select public.disconnect_coursework()`)).rejects.toThrow(/permission denied/);
+    await expect(query(db, null, `select public.connect_coursework()`)).rejects.toThrow(/permission denied/);
   });
 });
 
@@ -323,6 +324,33 @@ describe('leaving', () => {
     expect(await titles(other.id)).toEqual(['Test 2']);
     expect(await state()).toMatchObject({ enabled: false });
     await expect(sync([item('1')])).rejects.toThrow(/coursework_not_enabled/);
+  });
+
+  it('can be undone by the student, as new, and a login fills it again', async () => {
+    await sync([item('1')]);
+    await query(db, moss.id, `select public.show_coursework('homework', false)`);
+    await query(db, moss.id, `select public.disconnect_coursework()`);
+    await query(db, moss.id, `select public.connect_coursework()`);
+    expect(await state()).toEqual({ enabled: true, status: 'ok', last_ok_at: null, last_try_at: null });
+    expect(await titles()).toEqual([]);
+    await sync([item('2')]);
+    expect(await titles()).toEqual(['Test 2']);
+  });
+
+  it('connecting while connected changes nothing', async () => {
+    await sync([item('1')]);
+    await query(db, moss.id, `select public.show_coursework('homework', false)`);
+    const all = () => db.admin(`select * from public.coursework_sync`);
+    const before = await all();
+    await query(db, moss.id, `select public.connect_coursework()`);
+    expect(await all()).toEqual(before);
+    expect(await titles()).toEqual(['Test 1']);
+  });
+
+  it('gives it to nobody who was not given it, and touches nobody else', async () => {
+    await query(db, moss.id, `select public.disconnect_coursework()`);
+    await expect(query(db, other.id, `select public.connect_coursework()`)).rejects.toThrow(/coursework_not_enabled/);
+    expect(await db.admin(`select user_id, enabled from public.coursework_sync`)).toEqual([{ user_id: moss.id, enabled: false }]);
   });
 
   it('deleting the account removes everything', async () => {

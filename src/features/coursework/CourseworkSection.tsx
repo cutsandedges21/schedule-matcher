@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { classOf, daysToUpdate, isToDo, shown, upcoming } from '@/domain/coursework';
 import type { ClassMeeting } from '@/domain/types';
 import Icon from '@/components/Icon';
-import { Section, rowClassName } from '@/components/Layout';
+import { rowClassName } from '@/components/Layout';
 import TwoLines from '@/components/TwoLines';
 import CourseworkLine from './CourseworkLine';
 import { useCoursework } from './api';
@@ -20,14 +20,17 @@ const ON_HOME = 4;
 export default function CourseworkSection({ classes, now, zone }: { classes: readonly ClassMeeting[]; now: number; zone: string }) {
   const { data } = useCoursework();
   const items = upcoming(shown(data?.items ?? [], data?.sync.hidden ?? []).filter(isToDo), now, zone);
-  // Has it, but never put anything in: the one time Home asks for something.
+  // Nothing put in yet, or all of it removed: the way to log in.
   if (data && data.sync.lastOkAt === null && data.items.length === 0) {
     return (
-      <Section title="Tests and due dates">
-        <Link to="/coursework/connect" className={rowClassName}>
-          <TwoLines title="Connect Omnivox" detail="Log in to bring in your tests and due dates" />
-        </Link>
-      </Section>
+      <Link to="/coursework/connect" className={rowClassName}>
+        {/* Not on the narrowest phones: there the words need the room. */}
+        <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-full bg-raised max-[359px]:hidden">
+          <Icon name="book" className="h-5 w-5" />
+        </span>
+        <TwoLines title="Connect Omnivox" detail="Tests, due dates, classes" />
+        <span className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-night">Log in</span>
+      </Link>
     );
   }
   if (!data) return null;

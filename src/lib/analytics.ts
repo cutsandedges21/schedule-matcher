@@ -1,5 +1,6 @@
 // src/lib/analytics.ts
-import { DEFAULT_TIME_ZONE, todayIn } from '@/domain/zonedTime';
+import { TIME_ZONE, todayIn } from '@/domain/zonedTime';
+import { pretending } from './pretend';
 import { supabase } from './supabase';
 
 /**
@@ -126,8 +127,10 @@ const VIEWS_KEY_PREFIX = 'sm:sponsorViews:';
  * Both go by the date in Montreal.
  */
 export function logSponsorView(userId: string, sponsorId: string): void {
+  // The one in the tutorial is made up.
+  if (pretending()) return;
   const key = `${VIEWS_KEY_PREFIX}${userId}`;
-  const today = todayIn(DEFAULT_TIME_ZONE, Date.now());
+  const today = todayIn(TIME_ZONE, Date.now());
   const [day, ...ids] = (readStore(key) ?? '').split(' ');
   const counted = day === today ? ids : [];
 

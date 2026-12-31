@@ -45,7 +45,7 @@ function look(selected: boolean, off: boolean): string {
  */
 export default function DaySelector({ days, selected, onSelect, week }: Props) {
   return (
-    <div className="sticky top-0 z-10 flex gap-2 bg-ground/90 px-4 py-3 backdrop-blur lg:hidden">
+    <div data-tour="day-chips" className="sticky top-0 z-10 flex gap-2 bg-ground/90 px-4 py-3 backdrop-blur lg:hidden">
       {days.map((day) => {
         const info = week?.[day - 1];
         const off = info?.exception?.weekday === null;

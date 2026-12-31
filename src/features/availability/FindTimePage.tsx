@@ -1,6 +1,7 @@
 // src/features/availability/FindTimePage.tsx
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
 import {
@@ -19,6 +20,7 @@ import {
   addDays,
   daysBetween,
   epochToZoned,
+  TIME_ZONE,
   formatDateKey,
   formatSpanIn,
   parseTimeInput,
@@ -33,7 +35,6 @@ import { Notice, Section } from '@/components/Layout';
 import MoreOptions from '@/components/MoreOptions';
 import PeoplePicker from '@/components/PeoplePicker';
 import SegmentedControl from '@/components/SegmentedControl';
-import ZoneNote from '@/components/ZoneNote';
 import { useSpace } from '@/features/spaces/SpaceLayout';
 import WhereToMeet from '@/features/sponsors/WhereToMeet';
 import AvailabilityHeatmap from './AvailabilityHeatmap';
@@ -78,8 +79,8 @@ export default function FindTimePage() {
   const [params] = useSearchParams();
   // A reschedule or a poll can name what this is for; it rides along to the event.
   const title = params.get('title') ?? '';
-  const zone = space.timezone;
-  const today = todayIn(zone, Date.now());
+  const zone = TIME_ZONE;
+  const today = todayIn(zone, nowMs());
 
   const [when, setWhen] = useState<When>('7');
   const [fromDate, setFromDate] = useState(today);
@@ -123,7 +124,7 @@ export default function FindTimePage() {
         const to = zonedToEpoch(addDays(end, 1), 0, zone);
         const everyone = await fetchSpaceAvailability(space.id, from, to, me.userId, labelOf);
         const chosen = everyone.filter((m) => included.has(m.id));
-        const now = Date.now();
+        const now = nowMs();
         const result = findSlots(chosen, {
           timezone: zone,
           fromDate: start,
@@ -235,7 +236,6 @@ export default function FindTimePage() {
             <p className="mb-1.5 text-sm text-muted">Has to work for</p>
             <SegmentedControl label="Has to work for" options={MODES} value={mode} onChange={setMode} />
           </div>
-          <ZoneNote zone={zone}>Everyone is matched on their own clock.</ZoneNote>
         </MoreOptions>
 
         {error && <Notice tone="error">{error}</Notice>}
@@ -259,8 +259,7 @@ export default function FindTimePage() {
           )}
 
           {result.suggestions.length > 0 && (
-            <Section title={result.fellBack ? 'Closest times' : 'These work'}>
-              <ZoneNote zone={zone} className="mb-3" />
+            <Section tour="found-times" title={result.fellBack ? 'Closest times' : 'These work'}>
               <ul className="flex flex-col gap-2">
                 {result.suggestions.map((slot) => (
                   <li key={slot.start}>
@@ -300,7 +299,6 @@ export default function FindTimePage() {
 
           {counted > 0 && (
             <MoreOptions label="See every hour">
-              <ZoneNote zone={zone} />
               <AvailabilityHeatmap
                 grid={result.grid}
                 countedTotal={counted}

@@ -1,6 +1,7 @@
 // src/features/notifications/NotificationsPage.tsx
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { relativeTime } from '@/domain/relativeTime';
@@ -73,7 +74,7 @@ export default function NotificationsPage() {
 
   if (list.loading && !list.data) return <Spinner label="Loading notifications" />;
 
-  const now = Date.now();
+  const now = nowMs();
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-2">

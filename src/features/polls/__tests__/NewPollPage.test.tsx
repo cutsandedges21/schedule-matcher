@@ -6,12 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createPoll = vi.fn();
 vi.mock('../api', () => ({ createPoll: (...args: unknown[]) => createPoll(...args), getPoll: vi.fn() }));
-let zone: string;
-vi.mock('@/features/spaces/SpaceLayout', () => ({ useSpace: () => ({ space: { id: 's1', timezone: zone } }) }));
-vi.mock('@/domain/zonedTime', async (original) => ({
-  ...(await original<typeof import('@/domain/zonedTime')>()),
-  browserTimeZone: () => 'America/Toronto',
-}));
+vi.mock('@/features/spaces/SpaceLayout', () => ({ useSpace: () => ({ space: { id: 's1' } }) }));
 
 const { default: NewPollPage } = await import('../NewPollPage');
 
@@ -35,37 +30,21 @@ afterEach(() => {
 });
 
 describe('NewPollPage', () => {
-  it('offers times on the space’s clock, and says so when it is not yours', async () => {
-    zone = 'Europe/Paris';
+  it('offers times on Montreal’s clock, without saying so', async () => {
     open('?kind=schedule');
-    expect(screen.getByText('Times are in Paris time.').closest('details')).toBeNull();
-
     type('Question', 'When should we meet?');
     type('Day', '2027-02-02');
     for (const start of ['15:00', '18:00']) {
       type('Starts', start);
       await press('Add this time');
     }
+    expect(screen.queryByText(/Times are in|time zone/i)).toBeNull();
     await press('Post poll');
     const [, poll] = createPoll.mock.calls[0];
-    expect(poll.timezone).toBe('Europe/Paris');
+    expect(poll.timezone).toBe('America/Toronto');
     expect(poll.options.map((o: { startsAt: number }) => new Date(o.startsAt).toISOString())).toEqual([
-      '2027-02-02T14:00:00.000Z',
-      '2027-02-02T17:00:00.000Z',
+      '2027-02-02T20:00:00.000Z',
+      '2027-02-02T23:00:00.000Z',
     ]);
-  });
-
-  it('says it for a closing time too', () => {
-    zone = 'Europe/Paris';
-    open();
-    expect(screen.queryByText(/Times are in/)).toBeNull();
-    fireEvent.click(screen.getByLabelText('Close it automatically'));
-    expect(screen.getByText('Times are in Paris time.')).toBeDefined();
-  });
-
-  it('says nothing when it is the clock on your wall', () => {
-    zone = 'America/Toronto';
-    open('?kind=schedule');
-    expect(screen.queryByText(/Times are in/)).toBeNull();
   });
 });

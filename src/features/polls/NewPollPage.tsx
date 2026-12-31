@@ -1,6 +1,7 @@
 // src/features/polls/NewPollPage.tsx
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
@@ -16,7 +17,7 @@ import {
   type ResultsVisibility,
 } from '@/domain/polls';
 import { formatDuration } from '@/domain/time';
-import { addDays, formatRangeIn, parseTimeInput, todayIn, toTimeInput, zonedToEpoch } from '@/domain/zonedTime';
+import { addDays, formatRangeIn, parseTimeInput, TIME_ZONE, todayIn, toTimeInput, zonedToEpoch } from '@/domain/zonedTime';
 import Button from '@/components/Button';
 import Chips from '@/components/Chips';
 import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/Field';
@@ -26,7 +27,6 @@ import MoreOptions from '@/components/MoreOptions';
 import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
-import ZoneNote from '@/components/ZoneNote';
 import { useSpace } from '@/features/spaces/SpaceLayout';
 import { createPoll, getPoll } from './api';
 
@@ -87,7 +87,7 @@ function PollForm({ seed }: { seed: Seed }) {
   const { space } = useSpace();
   const navigate = useNavigate();
   const toast = useToast();
-  const zone = space.timezone;
+  const zone = TIME_ZONE;
   const { busy, run } = useBusyAction();
 
   const [kind, setKind] = useState<PollKind>(seed.kind);
@@ -96,13 +96,13 @@ function PollForm({ seed }: { seed: Seed }) {
   const [labels, setLabels] = useState<string[]>(seed.labels.length >= 2 ? seed.labels : ['', '']);
   const [slots, setSlots] = useState<number[]>(seed.slots);
   const [duration, setDuration] = useState(String(seed.duration));
-  const [slotDate, setSlotDate] = useState(() => todayIn(zone, Date.now()));
+  const [slotDate, setSlotDate] = useState(() => todayIn(zone, nowMs()));
   const [slotMinute, setSlotMinute] = useState(18 * 60);
   const [allowMultiple, setAllowMultiple] = useState(seed.kind === 'schedule');
   const [anonymous, setAnonymous] = useState(false);
   const [visibility, setVisibility] = useState<ResultsVisibility>('always');
   const [hasDeadline, setHasDeadline] = useState(false);
-  const [deadlineDate, setDeadlineDate] = useState(() => addDays(todayIn(zone, Date.now()), 2));
+  const [deadlineDate, setDeadlineDate] = useState(() => addDays(todayIn(zone, nowMs()), 2));
   const [deadlineMinute, setDeadlineMinute] = useState(17 * 60);
   const [errors, setErrors] = useState<PollDraftErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -127,7 +127,7 @@ function PollForm({ seed }: { seed: Seed }) {
         ? timeOptions.map((o) => ({ label: o.label, startsAt: o.start, endsAt: o.end }))
         : labels.map((label) => ({ label }));
     const deadline = hasDeadline ? zonedToEpoch(deadlineDate, deadlineMinute, zone) : null;
-    const found = validatePollDraft({ question, description, kind, options, deadline }, Date.now());
+    const found = validatePollDraft({ question, description, kind, options, deadline }, nowMs());
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -221,7 +221,6 @@ function PollForm({ seed }: { seed: Seed }) {
               }}
             />
           </div>
-          <ZoneNote zone={zone} className="-mt-2" />
           <Button variant="secondary" size="sm" className="self-start" onClick={addSlot}>
             Add this time
           </Button>
@@ -254,8 +253,7 @@ function PollForm({ seed }: { seed: Seed }) {
                 }}
               />
             </div>
-            <ZoneNote zone={zone} className="-mt-2" />
-          </>
+            </>
         )}
       </MoreOptions>
 

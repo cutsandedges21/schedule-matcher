@@ -25,7 +25,8 @@ export interface EventAttendee {
 
 export interface SpaceEvent {
   id: string;
-  spaceId: string;
+  /** Null for a plan that is in no space: only the people on it see it. */
+  spaceId: string | null;
   title: string;
   description: string | null;
   location: string | null;
@@ -141,8 +142,13 @@ export function responseOf(event: SpaceEvent, userId: string): AttendeeResponse 
   return event.attendees.find((a) => a.userId === userId)?.response ?? null;
 }
 
-/** space_events_update / _delete: the organizer, or an owner or admin. */
-export function canManageEvent(event: Pick<SpaceEvent, 'organizerId'>, userId: string, role: SpaceRole): boolean {
+/** Where one opens. The database writes the same address into its notices (private.event_link). */
+export function eventPath({ id, spaceId }: Pick<SpaceEvent, 'id' | 'spaceId'>): string {
+  return spaceId === null ? `/plans/${id}` : `/spaces/${spaceId}/events/${id}`;
+}
+
+/** space_events_update / _delete: the organizer, or an owner or admin. Without a space there is only the organizer. */
+export function canManageEvent(event: Pick<SpaceEvent, 'organizerId'>, userId: string, role: SpaceRole | null): boolean {
   return event.organizerId === userId || role === 'owner' || role === 'admin';
 }
 

@@ -1,5 +1,5 @@
 // src/features/legal/LegalLayout.tsx
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { buttonClassName } from '../../components/Button';
 import Icon from '../../components/Icon';
@@ -33,16 +33,34 @@ import Icon from '../../components/Icon';
  * either document changes, in either language — a language toggle that shows
  * two different "last amended" dates for what is supposed to be one agreement
  * is a bug, not a translation nuance.
+ *
+ * LEGAL_VERSION is the same day. It is saved with each acceptance, and a new
+ * one asks every student again the next time they open the app. WHAT_CHANGED is
+ * what they are told first, so it changes with it, in both languages.
  */
 export const OPERATOR_NAME = 'Mossimo Bianco';
 export const CONTACT_EMAIL = 'schedulematcher.info@gmail.com';
 export const JURISDICTION = 'the Province of Quebec and the federal laws of Canada applicable therein';
 export const JURISDICTION_FR = "la province de Québec et les lois fédérales du Canada qui s'y appliquent";
 
+export const LEGAL_VERSION = '2026-12-30';
 export const LAST_UPDATED_EN = 'December 30, 2026';
 export const LAST_UPDATED_FR = '30 décembre 2026';
 
 export type Lang = 'en' | 'fr';
+
+export const WHAT_CHANGED: Record<Lang, readonly string[]> = {
+  en: [
+    'Spaces can hold files now. Everyone in the space can open them, so upload only what you may share.',
+    'Supabase stores the data, in the United States, and is responsible for the security of its servers. As far as the law allows, Schedule Matcher is not liable for a breach there.',
+    'Local businesses can pay to be suggested when your group picks a time. They get totals, never names.',
+  ],
+  fr: [
+    'Les groupes peuvent maintenant contenir des fichiers. Tous les membres du groupe peuvent les ouvrir : téléversez seulement ce que vous avez le droit de partager.',
+    'Supabase conserve les données, aux États-Unis, et est responsable de la sécurité de ses serveurs. Dans la mesure permise par la loi, Schedule Matcher n’est pas responsable d’une atteinte à la sécurité qui y survient.',
+    'Des commerces locaux peuvent payer pour être suggérés quand votre groupe choisit une heure. Ils reçoivent des totaux, jamais de noms.',
+  ],
+};
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -84,6 +102,62 @@ export function List({ children }: { children: ReactNode }) {
   );
 }
 
+interface DocumentProps {
+  titleEn: string;
+  titleFr: string;
+  lang: Lang;
+  onLang: (lang: Lang) => void;
+  /** Across from the language button. */
+  corner: ReactNode;
+  titleRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}
+
+/** The document itself, the same on its own page and while a new student reads it (AcceptDocuments.tsx). */
+export function LegalDocument({ titleEn, titleFr, lang, onLang, corner, titleRef, children }: DocumentProps) {
+  const isFr = lang === 'fr';
+  return (
+    <>
+      <header className="flex flex-col gap-5">
+        <div className="flex items-center justify-between gap-3">
+          {corner}
+          <button
+            type="button"
+            onClick={() => onLang(isFr ? 'en' : 'fr')}
+            className={buttonClassName('secondary', 'shrink-0', 'sm')}
+          >
+            {isFr ? 'English' : 'Français'}
+          </button>
+        </div>
+        <div>
+          <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="text-title font-medium outline-none">
+            {isFr ? titleFr : titleEn}
+          </h1>
+          <p className="mt-2 text-base text-muted">
+            {isFr ? `Dernière mise à jour le ${LAST_UPDATED_FR}` : `Last updated ${LAST_UPDATED_EN}`}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-6">{children}</div>
+
+      <footer className="mt-2 border-t border-line pt-4">
+        <p className="text-sm text-muted">
+          {isFr ? (
+            <>
+              Des questions? Communiquez avec {OPERATOR_NAME} à {CONTACT_EMAIL}.
+            </>
+          ) : (
+            <>
+              Questions? Contact {OPERATOR_NAME} at {CONTACT_EMAIL}.
+            </>
+          )}
+        </p>
+      </footer>
+    </>
+  );
+}
+
 interface Props {
   titleEn: string;
   titleFr: string;
@@ -107,50 +181,26 @@ interface Props {
  */
 export default function LegalLayout({ titleEn, titleFr, children }: Props) {
   const [lang, setLang] = useState<Lang>('en');
-  const isFr = lang === 'fr';
 
   return (
     <main lang={lang} className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-5 pb-24 pt-[max(1rem,env(safe-area-inset-top))]">
-      <header className="flex flex-col gap-5">
-        <div className="flex items-center justify-between gap-3">
+      <LegalDocument
+        titleEn={titleEn}
+        titleFr={titleFr}
+        lang={lang}
+        onLang={setLang}
+        corner={
           <Link
             to="/settings"
-            aria-label={isFr ? 'Retour' : 'Back'}
+            aria-label={lang === 'fr' ? 'Retour' : 'Back'}
             className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink active:bg-raised"
           >
             <Icon name="arrow-left" className="h-5 w-5" />
           </Link>
-          <button
-            type="button"
-            onClick={() => setLang(isFr ? 'en' : 'fr')}
-            className={buttonClassName('secondary', 'shrink-0', 'sm')}
-          >
-            {isFr ? 'English' : 'Français'}
-          </button>
-        </div>
-        <div>
-          <h1 className="text-title font-medium">{isFr ? titleFr : titleEn}</h1>
-          <p className="mt-2 text-base text-muted">
-            {isFr ? `Dernière mise à jour le ${LAST_UPDATED_FR}` : `Last updated ${LAST_UPDATED_EN}`}
-          </p>
-        </div>
-      </header>
-
-      <div className="flex flex-col gap-6">{children(lang)}</div>
-
-      <footer className="mt-2 border-t border-line pt-4">
-        <p className="text-sm text-muted">
-          {isFr ? (
-            <>
-              Des questions? Communiquez avec {OPERATOR_NAME} à {CONTACT_EMAIL}.
-            </>
-          ) : (
-            <>
-              Questions? Contact {OPERATOR_NAME} at {CONTACT_EMAIL}.
-            </>
-          )}
-        </p>
-      </footer>
+        }
+      >
+        {children(lang)}
+      </LegalDocument>
     </main>
   );
 }

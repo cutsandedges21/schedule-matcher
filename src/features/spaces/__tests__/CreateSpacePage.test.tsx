@@ -11,10 +11,6 @@ vi.mock('../api', () => ({
   setSpaceVisibility: (...args: unknown[]) => setSpaceVisibility(...args),
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ profile: { school: 'vanier' } }) }));
-vi.mock('@/domain/zonedTime', async (original) => ({
-  ...(await original<typeof import('@/domain/zonedTime')>()),
-  browserTimeZone: () => 'Europe/Paris',
-}));
 
 const { default: CreateSpacePage } = await import('../CreateSpacePage');
 
@@ -43,7 +39,7 @@ describe('CreateSpacePage', () => {
     expect(screen.queryByText(/time zone/i)).toBeNull();
   });
 
-  it('makes the space on this device’s clock without asking', async () => {
+  it('makes the space, and has no time zone to ask about', async () => {
     show();
     type('Name', 'Calc 2 crew');
     type('Description', 'Before the final');
@@ -52,7 +48,6 @@ describe('CreateSpacePage', () => {
       name: 'Calc 2 crew',
       kind: 'friends',
       description: 'Before the final',
-      timezone: 'Europe/Paris',
     });
     expect(screen.getByText('Made')).toBeDefined();
   });

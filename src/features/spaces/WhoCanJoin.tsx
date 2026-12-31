@@ -45,7 +45,7 @@ export default function WhoCanJoin() {
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <section data-tour="who-can-join" className="flex flex-col gap-3">
       <h2 className="text-heading font-medium">Who can join</h2>
       {canInSpace({ role: me.role, membersCanInvite: space.membersCanInvite }, 'change_visibility') ? (
         <>

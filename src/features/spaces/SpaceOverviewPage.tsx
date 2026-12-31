@@ -7,7 +7,7 @@ import { canInSpace, SHARE_LEVELS } from '@/domain/spaces';
 import { occurrencesInRange, responseOf } from '@/domain/events';
 import { pollIsOpen } from '@/domain/polls';
 import { filterTasks } from '@/domain/tasks';
-import { epochToZoned, formatDateKey, formatTimeIn } from '@/domain/zonedTime';
+import { epochToZoned, formatDateKey, formatTimeIn, TIME_ZONE } from '@/domain/zonedTime';
 import { buttonClassName } from '@/components/Button';
 import DateChip from '@/components/DateChip';
 import { Badge, MoreLink, Notice, Section, rowClassName } from '@/components/Layout';
@@ -77,7 +77,7 @@ export default function SpaceOverviewPage() {
           </Link>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
+        <div data-tour="space-tiles" className="grid grid-cols-2 gap-2">
           <Tile
             to={`${base}/calendar`}
             icon="calendar"
@@ -85,7 +85,7 @@ export default function SpaceOverviewPage() {
             detail={
               events.data &&
               (next
-                ? `${formatDateKey(epochToZoned(next.start, space.timezone).date, 'weekday')} ${formatTimeIn(next.start, space.timezone)}`
+                ? `${formatDateKey(epochToZoned(next.start, TIME_ZONE).date, 'weekday')} ${formatTimeIn(next.start, TIME_ZONE)}`
                 : 'Nothing yet')
             }
           />
@@ -121,17 +121,17 @@ export default function SpaceOverviewPage() {
 
       <div className="flex flex-col gap-6">
         {upcoming.length > 0 && (
-          <Section title="Coming up" action={upcoming.length > 3 && <MoreLink to={`${base}/calendar`}>All</MoreLink>}>
+          <Section title="Coming up" tour="space-next" action={upcoming.length > 3 && <MoreLink to={`${base}/calendar`}>All</MoreLink>}>
             <ul className="flex flex-col gap-2">
               {upcoming.slice(0, 3).map(({ event, start, end }) => {
                 const response = responseOf(event, me.userId);
                 return (
                   <li key={`${event.id}-${start}`}>
                     <Link to={`${base}/events/${event.id}`} className={rowClassName}>
-                      <DateChip date={epochToZoned(start, space.timezone).date} />
+                      <DateChip date={epochToZoned(start, TIME_ZONE).date} />
                       <TwoLines
                         title={event.title}
-                        detail={`${formatTimeIn(start, space.timezone)} – ${formatTimeIn(end, space.timezone)}`}
+                        detail={`${formatTimeIn(start, TIME_ZONE)} – ${formatTimeIn(end, TIME_ZONE)}`}
                       />
                       {response === 'pending' && <Badge tone="blue">Reply</Badge>}
                       {response === 'going' && <Badge tone="green">Going</Badge>}
@@ -144,7 +144,7 @@ export default function SpaceOverviewPage() {
         )}
 
         {(activity.data ?? []).length > 0 && (
-          <Section title="Lately">
+          <Section title="Lately" tour="lately">
             <ActivityList items={activity.data ?? []} viewerId={me.userId} />
           </Section>
         )}

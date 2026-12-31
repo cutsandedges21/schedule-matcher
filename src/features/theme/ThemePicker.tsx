@@ -9,7 +9,7 @@ export default function ThemePicker() {
   const look = useTheme();
 
   return (
-    <section>
+    <section data-tour="theme">
       <h2 className="text-heading font-medium">Theme</h2>
       <div className="mt-3 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
         <fieldset className="grid grid-cols-3 gap-3 px-4 pb-4 pt-5">

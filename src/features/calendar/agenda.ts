@@ -1,7 +1,7 @@
 // src/features/calendar/agenda.ts
 import { CLASS_COLORS } from '@/domain/color';
 import { classOf, dueDate, isToDo, type CourseworkItem } from '@/domain/coursework';
-import { occurrencesInRange, responseOf, type SpaceEvent } from '@/domain/events';
+import { eventPath, occurrencesInRange, responseOf, type SpaceEvent } from '@/domain/events';
 import { pollIsOpen, type Poll } from '@/domain/polls';
 import type { ClassMeeting } from '@/domain/types';
 import { addDays, epochToZoned, formatTimeIn, zonedToEpoch, type DateKey } from '@/domain/zonedTime';
@@ -32,9 +32,9 @@ export function eventItems(
       end,
       title: event.title,
       detail: detail || null,
-      href: `/spaces/${event.spaceId}/events/${event.id}`,
+      href: eventPath(event),
       tone: event.status === 'cancelled' ? 'cancelled' : 'event',
-      color: spaceColor(event.spaceId).block,
+      color: spaceColor(event.spaceId ?? event.id).block,
       badge: response ? RESPONSE_BADGES[response] : undefined,
     };
   });

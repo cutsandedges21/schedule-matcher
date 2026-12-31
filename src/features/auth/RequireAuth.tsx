@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 import { consumeRedirect, rememberRedirect } from './redirect';
 import { asksWho } from '@/lib/staySignedIn';
@@ -7,14 +7,19 @@ import StillInPage from './StillInPage';
 import Spinner from '@/components/Spinner';
 import ErrorPage from '@/components/ErrorPage';
 import { buttonClassName } from '@/components/Button';
+import { hasAccepted } from '@/features/legal/acceptance';
 import CollegePage from '@/features/school/CollegePage';
 import { needsCollege } from '@/features/school/collegeAsk';
+
+/** Two long documents, which nearly nobody needs when they open the app. */
+const AcceptDocuments = lazy(() => import('@/features/legal/AcceptDocuments'));
 
 export default function RequireAuth({ children }: { children: ReactNode }) {
   const { session, profile, profileError, loading, refreshProfile } = useAuth();
   const location = useLocation();
   const here = location.pathname + location.search;
   const [, checkAgain] = useState(0);
+  const goOn = useCallback(() => checkAgain((n) => n + 1), []);
 
   // Once we're fully authenticated and profiled, any pending redirect has
   // already done its job (it steered the OAuth redirectTo, or onboarding
@@ -49,7 +54,7 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (asksWho()) {
-    return <StillInPage session={session} profile={profile} onDone={() => checkAgain((n) => n + 1)} />;
+    return <StillInPage session={session} profile={profile} onDone={goOn} />;
   }
 
   if (!profile && location.pathname !== '/onboarding') {
@@ -57,9 +62,12 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  // In place of the screen rather than a redirect, so an invite link still opens after it.
+  // These two stand in for the screen rather than redirect, so an invite link still opens after them.
+  // A new account reads the documents as the first step of onboarding.
+  if (profile && !hasAccepted(session.user.id)) return <AcceptDocuments older onDone={goOn} />;
+
   if (profile && needsCollege(profile)) {
-    return <CollegePage profile={profile} onNotListed={() => checkAgain((n) => n + 1)} />;
+    return <CollegePage profile={profile} onNotListed={goOn} />;
   }
 
   return <>{children}</>;

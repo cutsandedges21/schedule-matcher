@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { pretending } from './pretend';
 import { fetchAndForget } from './remembered';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -22,6 +23,12 @@ export const configError =
       'build time. Locally, copy .env.local.example to .env.local.'
     : null;
 
+/** Every request the app makes. During the tutorial the example week answers most of them. */
+const appFetch: typeof fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  return pretending()?.answer(url, init) ?? fetchAndForget(input, init);
+};
+
 /**
  * Placeholders keep createClient from throwing when config is missing. They are
  * never exercised: main.tsx renders the configuration error instead of the app,
@@ -32,6 +39,6 @@ export const supabase = createClient(
   anonKey || 'placeholder-key',
   {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    global: { fetch: fetchAndForget },
+    global: { fetch: appFetch },
   }
 );

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // src/features/compare/__tests__/PlanPage.test.tsx
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { buildCalendar, friendDays } from '@/domain/classDays';
 import { LISTED, TERMS } from '@/domain/__tests__/collegeDates';
 
@@ -12,16 +12,23 @@ const calendar = buildCalendar({ ...published, mine });
 
 const person = (username: string, school: string) => ({ id: username, username, displayName: null, school, pinned: false });
 
-vi.mock('@/lib/supabase', () => {
-  const answer = { data: [], error: null };
-  const one = { data: { timezone: 'America/Toronto' }, error: null };
-  return {
-    supabase: {
-      from: () => ({ select: () => ({ in: async () => answer, eq: () => ({ maybeSingle: async () => one }) }) }),
-    },
-  };
-});
-vi.mock('@/features/spaces/api', () => ({ createSpace: vi.fn(), inviteByUsername: vi.fn(), listMySpaces: async () => [] }));
+/** Who is in which of my spaces. */
+const memberships = [
+  { space_id: 'crew', user_id: 'noah' },
+  { space_id: 'lab', user_id: 'amelie' },
+];
+vi.mock('@/lib/supabase', () => ({
+  supabase: { from: () => ({ select: () => ({ in: async (_column: string, ids: string[]) => ({ data: memberships.filter((m) => ids.includes(m.user_id)), error: null }) }) }) },
+}));
+const spaces = { createSpace: vi.fn(async () => 'fresh'), inviteByUsername: vi.fn(async () => {}) };
+vi.mock('@/features/spaces/api', () => ({
+  createSpace: () => spaces.createSpace(),
+  inviteByUsername: () => spaces.inviteByUsername(),
+  listMySpaces: async () => [
+    { id: 'crew', name: 'Calc crew' },
+    { id: 'lab', name: 'Lab group' },
+  ],
+}));
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({ session: { user: { id: 'me' } }, profile: { username: 'me', school: 'vanier' } }),
@@ -33,10 +40,17 @@ vi.mock('@/features/school/useClassCalendar', () => ({ useClassCalendar: () => (
 
 const { default: PlanPage } = await import('../PlanPage');
 
+let address = new URL('http://app');
+function Where() {
+  const { pathname, search } = useLocation();
+  address = new URL(pathname + search, 'http://app');
+  return null;
+}
 async function open(query: string) {
   render(
     <MemoryRouter initialEntries={[`/plan?${query}`]}>
       <PlanPage />
+      <Where />
     </MemoryRouter>
   );
   await screen.findByRole('heading', { level: 1 });
@@ -75,5 +89,35 @@ describe('a time from this very week', () => {
     await open('with=noah&on=2026-12-28&from=480&to=780');
     expect(screen.getByText('That time has passed')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Compare' }).getAttribute('href')).toBe('/compare?with=noah');
+  });
+});
+
+describe('a space for it', () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('is optional: left alone, the plan is for the people in it', async () => {
+    await open('with=noah&on=2026-12-29&from=720&to=900');
+    expect(screen.getByRole('button', { name: 'No space' }).getAttribute('aria-pressed')).toBe('true');
+    press('Continue');
+    expect(address.pathname).toBe('/plans/new');
+    expect(address.searchParams.get('invite')).toBe('noah');
+    expect(new Date(Number(address.searchParams.get('start'))).toISOString()).toBe('2026-12-29T17:00:00.000Z');
+  });
+
+  it('can be one everybody in the plan is already in', async () => {
+    await open('with=noah&on=2026-12-29&from=720&to=900');
+    fireEvent.click(await screen.findByRole('button', { name: 'Calc crew' }));
+    // Noah is not in that one.
+    expect(screen.queryByRole('button', { name: 'Lab group' })).toBeNull();
+    press('Continue');
+    expect(address.pathname).toBe('/spaces/crew/events/new');
+  });
+
+  it('can be a new one', async () => {
+    await open('with=noah&on=2026-12-29&from=720&to=900');
+    press('New space');
+    press('Continue');
+    await vi.waitFor(() => expect(address.pathname).toBe('/spaces/fresh/events/new'));
+    expect(spaces.inviteByUsername).toHaveBeenCalledTimes(1);
   });
 });

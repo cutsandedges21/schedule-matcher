@@ -6,7 +6,7 @@
 import { colorForClass } from './color';
 import { normalizeClassName } from './text';
 import type { ClassMeeting } from './types';
-import { DEFAULT_TIME_ZONE, addDays, daysBetween, epochToZoned, formatDateKey, startOfWeek, todayIn, type DateKey } from './zonedTime';
+import { TIME_ZONE, addDays, daysBetween, epochToZoned, formatDateKey, startOfWeek, todayIn, type DateKey } from './zonedTime';
 
 export interface CourseworkItem {
   id: string;
@@ -138,7 +138,7 @@ export function classOf(item: CourseworkItem, classes: readonly ClassMeeting[]):
  * day is read there: in Vancouver that instant is still the evening before.
  */
 export function dueDate(item: CourseworkItem, zone: string): DateKey {
-  return epochToZoned(item.dueAt, item.allDay ? DEFAULT_TIME_ZONE : zone).date;
+  return epochToZoned(item.dueAt, item.allDay ? TIME_ZONE : zone).date;
 }
 
 /** The highest number of days worth counting. Further away, the month says more. */

@@ -26,7 +26,7 @@ import LegalLayout, {
  * the end, mirroring `TermsPage.tsx` clause 18, and exists for the same
  * reason: LegalLayout's LAST_UPDATED_EN/LAST_UPDATED_FR move together.
  */
-function PrivacyEn() {
+export function PrivacyEn() {
   return (
     <>
       <Section title="1. Introduction and Scope">
@@ -437,7 +437,7 @@ function PrivacyEn() {
   );
 }
 
-function PrivacyFr() {
+export function PrivacyFr() {
   return (
     <>
       <Section title="1. Introduction et portée">

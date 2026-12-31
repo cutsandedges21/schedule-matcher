@@ -43,6 +43,7 @@ const PAGES = new Map<string, ColourPage>(Object.entries({
   upload: 'schedule',
   compare: 'compare',
   plan: 'compare',
+  plans: 'calendar',
   spaces: 'spaces',
   join: 'spaces',
   friends: 'friends',

@@ -7,7 +7,7 @@ import { useBusyAction } from '@/lib/useBusyAction';
 import { PICKABLE_SCHOOLS, schoolById } from '@/domain/schools';
 import { MAX_SPACE_MEMBERS, spaceKindLabel } from '@/domain/spaces';
 import type { PublicSpace } from '@/domain/spaceMappers';
-import { browserTimeZone, epochToZoned, formatDateKey, formatTimeIn } from '@/domain/zonedTime';
+import { TIME_ZONE, epochToZoned, formatDateKey, formatTimeIn } from '@/domain/zonedTime';
 import { buttonClassName } from '@/components/Button';
 import Chips from '@/components/Chips';
 import EmptyState from '@/components/EmptyState';
@@ -79,7 +79,7 @@ export default function PublicSpaces() {
       {shown.length === 0 ? (
         <InlineEmpty>Nothing for {shortName(school)} yet.</InlineEmpty>
       ) : (
-        <ul className="grid gap-2 lg:grid-cols-2">
+        <ul data-tour="public-spaces" className="grid gap-2 lg:grid-cols-2">
           {shown.map((space) => (
             <PublicSpaceCard key={space.id} space={space} busy={busy} onJoin={() => join(space)} onReport={() => void report(space)} />
           ))}
@@ -102,7 +102,7 @@ function PublicSpaceCard({
   onReport: () => void;
 }) {
   const palette = spaceColor(space.id);
-  const zone = browserTimeZone();
+  const zone = TIME_ZONE;
   const facts = [
     `${space.memberCount} ${space.memberCount === 1 ? 'person' : 'people'}`,
     space.school && shortName(space.school),

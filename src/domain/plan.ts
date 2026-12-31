@@ -54,6 +54,15 @@ export function upcomingDates(
   return dates;
 }
 
+/** The form for a plan with these already in it. Without a space it stays between the people invited. */
+export function newEventPath(
+  spaceId: string | null,
+  { start, end, title, invite }: { start: number; end: number; title: string; invite: readonly string[] }
+): string {
+  const params = new URLSearchParams({ start: String(start), end: String(end), title, invite: invite.join(',') });
+  return `${spaceId === null ? '/plans/new' : `/spaces/${spaceId}/events/new`}?${params}`;
+}
+
 export interface PlanParams {
   usernames: string[];
   weekday: number;

@@ -10,7 +10,7 @@ import {
   type SchoolWeek,
 } from '@/domain/schoolWeek';
 import type { ClassMeeting } from '@/domain/types';
-import { addDays, browserTimeZone, startOfWeek, todayIn, type DateKey } from '@/domain/zonedTime';
+import { addDays, TIME_ZONE, startOfWeek, todayIn, type DateKey } from '@/domain/zonedTime';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 
@@ -44,7 +44,7 @@ export interface MySchoolWeek {
  */
 export function useSchoolWeek(classes: readonly ClassMeeting[]): MySchoolWeek {
   const { profile } = useAuth();
-  const today = todayIn(browserTimeZone(), useNow());
+  const today = todayIn(TIME_ZONE, useNow());
   const monday = shownWeekStart(today, classes);
 
   // From the week before, so a break is still a break on its last days. Not

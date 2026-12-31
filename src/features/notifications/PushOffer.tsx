@@ -5,6 +5,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { detectInstallPlatform } from '@/domain/platform';
 import { isStandalone } from '@/lib/installPrompt';
+import { pretending } from '@/lib/pretend';
 import { enablePush, getPushState, pushAsked, setPushAsked } from '@/lib/push';
 import { messageOf } from '@/lib/supabaseErrors';
 
@@ -23,7 +24,8 @@ export default function PushOffer({ ready }: { ready: boolean }) {
   const toast = useToast();
 
   useEffect(() => {
-    if (!ready || !userId || pushAsked(userId)) return;
+    // Never in the tutorial: it is asked once, and this is not the moment.
+    if (!ready || !userId || pretending() || pushAsked(userId)) return;
     if (detectInstallPlatform(navigator.userAgent) === null && !isStandalone()) return;
     let cancelled = false;
 

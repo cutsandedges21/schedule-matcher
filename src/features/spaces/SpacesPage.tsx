@@ -171,7 +171,7 @@ function YourSpaces({ spaces }: { spaces: AsyncData<MySpace[]> }) {
           action={<Link to="/spaces/new" className={buttonClassName('primary')}>New space</Link>}
         />
       ) : (
-        <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <ul data-tour="spaces" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {list.map((space) => {
             const palette = spaceColor(space.id);
             return (

@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { askedNow, remember } from '@/lib/remembered';
 import { throwIfError } from '@/lib/supabaseErrors';
 import { EVENT_COLUMNS, rowToEvent, type EventRow } from '@/domain/planMappers';
+import { PROFILE_COLUMNS, rowToProfile, type ProfileRow } from '@/domain/mappers';
+import type { Profile } from '@/domain/types';
 import type { AttendeeResponse, SpaceEvent } from '@/domain/events';
 
 /**
@@ -39,7 +41,7 @@ export async function listSpaceEvents(spaceId: string, fromIso: string, toIso: s
   return rememberEach(((data ?? []) as unknown as EventRow[]).map(rowToEvent), asked);
 }
 
-/** Every space the student is in — RLS does the filtering. */
+/** Every space the student is in, and the plans in none — RLS does the filtering. */
 export async function listMyEvents(fromIso: string, toIso: string): Promise<SpaceEvent[]> {
   const filter = rangeFilter(fromIso, toIso);
   const asked = askedNow();
@@ -57,6 +59,20 @@ export async function getEvent(eventId: string): Promise<SpaceEvent | null> {
   const { data, error } = await supabase.from('space_events').select(EVENT_COLUMNS).eq('id', eventId).maybeSingle();
   throwIfError(error, 'Could not load this event.');
   return data ? rowToEvent(data as unknown as EventRow) : null;
+}
+
+/** Somebody who can be on an event: a member of its space, or a friend. */
+export interface EventPerson {
+  userId: string;
+  profile: Pick<Profile, 'username' | 'school'>;
+}
+
+/** Who is on a plan in no space. They need not be friends with each other, so not from the friends list. */
+export async function listPeople(userIds: readonly string[]): Promise<EventPerson[]> {
+  if (userIds.length === 0) return [];
+  const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).in('id', userIds);
+  throwIfError(error, 'Could not load who is on this plan.');
+  return ((data ?? []) as unknown as ProfileRow[]).map((row) => ({ userId: row.id, profile: rowToProfile(row) }));
 }
 
 export interface EventInput {
@@ -84,6 +100,23 @@ export async function createEvent(spaceId: string, input: EventInput, attendeeId
     p_attendee_ids: attendeeIds,
   });
   throwIfError(error, 'Could not create the event.');
+  return data as string;
+}
+
+/** A plan in no space. The friends on it are asked, and nobody else ever sees it. */
+export async function createPlan(input: EventInput, friendIds: string[]): Promise<string> {
+  const { data, error } = await supabase.rpc('create_plan', {
+    p_title: input.title.trim(),
+    p_starts_at: new Date(input.startsAt).toISOString(),
+    p_ends_at: new Date(input.endsAt).toISOString(),
+    p_timezone: input.timezone,
+    p_friend_ids: friendIds,
+    p_description: input.description,
+    p_location: input.location,
+    p_meeting_url: input.meetingUrl,
+    p_repeat_weekly_until: input.repeatWeeklyUntil,
+  });
+  throwIfError(error, 'Could not make the plan.');
   return data as string;
 }
 

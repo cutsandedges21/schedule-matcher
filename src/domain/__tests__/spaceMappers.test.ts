@@ -7,7 +7,6 @@ const row = {
   name: 'Calc 2 crew',
   description: null,
   kind: 'study',
-  timezone: 'America/Toronto',
   members_can_invite: true,
   created_at: '2027-01-01T00:00:00Z',
   updated_at: '2027-01-01T00:00:00Z',

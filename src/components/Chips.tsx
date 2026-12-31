@@ -22,7 +22,7 @@ export default function Chips<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`min-h-touch rounded-full px-4 text-base font-medium transition-colors ${
+            className={`min-h-touch max-w-full truncate rounded-full px-4 text-base font-medium transition-colors ${
               active ? 'bg-ink text-night' : 'bg-raised text-ink'
             }`}
           >

@@ -27,10 +27,11 @@ export const MINUTE_MS = 60_000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 
-/** Same check as the spaces/profiles timezone constraints in the migrations. */
-export const TIME_ZONE_PATTERN = /^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/;
-
-export const DEFAULT_TIME_ZONE = 'America/Toronto';
+/**
+ * The one clock of the app. Every class is on a campus in Montreal, so that is
+ * the clock every screen shows, wherever the phone is. Nobody picks one.
+ */
+export const TIME_ZONE = 'America/Toronto';
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -52,55 +53,6 @@ function partsFormatter(timeZone: string): Intl.DateTimeFormat {
     partsFormatters.set(timeZone, formatter);
   }
   return formatter;
-}
-
-export function isValidTimeZone(timeZone: string | null | undefined): timeZone is string {
-  if (!timeZone || !TIME_ZONE_PATTERN.test(timeZone)) return false;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The device's zone, or the Montreal default when the platform will not say. */
-export function browserTimeZone(fallback = DEFAULT_TIME_ZONE): string {
-  try {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return isValidTimeZone(zone) ? zone : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-/** Every zone the platform knows, for a picker; a short list where it cannot say. */
-export function supportedTimeZones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
-  try {
-    const zones = intl.supportedValuesOf?.('timeZone');
-    if (zones && zones.length > 0) return zones;
-  } catch {
-    /* fall through */
-  }
-  return [
-    'America/Toronto',
-    'America/Halifax',
-    'America/St_Johns',
-    'America/Winnipeg',
-    'America/Edmonton',
-    'America/Vancouver',
-    'America/New_York',
-    'America/Chicago',
-    'America/Denver',
-    'America/Los_Angeles',
-    'Europe/London',
-    'Europe/Paris',
-    'Asia/Kolkata',
-    'Asia/Tokyo',
-    'Australia/Sydney',
-    'UTC',
-  ];
 }
 
 // Offsets are constant within a 15-minute UTC bucket: every transition of a
@@ -294,24 +246,6 @@ export function formatSpanIn(startMs: number, endMs: number, timeZone: string): 
   // Midnight belongs to the day it closes, as in formatRangeIn.
   if (end.minute === 0 && daysBetween(start.date, end.date) === 1) return formatMinuteRange(start.minute, 1440);
   return formatRangeIn(startMs, endMs, timeZone);
-}
-
-/** "EDT", "GMT+5:30" — the zone's abbreviation at that instant. */
-export function zoneAbbreviation(epochMs: number, timeZone: string): string {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(
-      new Date(epochMs)
-    );
-    return parts.find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
-  } catch {
-    return timeZone;
-  }
-}
-
-/** "America/Toronto" -> "Toronto"; the city is what people recognise. */
-export function timeZoneCity(timeZone: string): string {
-  const last = timeZone.split('/').pop() ?? timeZone;
-  return last.replace(/_/g, ' ');
 }
 
 // ---------------------------------------------------------------------------

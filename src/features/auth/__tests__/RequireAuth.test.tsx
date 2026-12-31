@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // src/features/auth/__tests__/RequireAuth.test.tsx
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useEffect, useReducer } from 'react';
+import { Suspense, useEffect, useReducer } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,24 @@ vi.mock('../AuthProvider', () => ({
 }));
 vi.mock('@/features/school/api', () => ({ saveSchool: (id: string, school: string) => saveSchool(id, school) }));
 
+vi.mock('@/features/legal/AcceptDocuments', async () => {
+  const { rememberAccepted } = await import('@/features/legal/acceptance');
+  return {
+    default: ({ older, onDone }: { older?: boolean; onDone: () => void }) => (
+      <button
+        onClick={() => {
+          rememberAccepted(profile.id);
+          onDone();
+        }}
+      >
+        Accept{older && ' the new ones'}
+      </button>
+    ),
+  };
+});
+
 const { default: RequireAuth } = await import('../RequireAuth');
+const { rememberAccepted } = await import('@/features/legal/acceptance');
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const NOT_HERE = 'My college isn’t here';
 let people = 0;
@@ -38,9 +55,11 @@ let people = 0;
 function openApp() {
   render(
     <MemoryRouter>
-      <RequireAuth>
-        <p>Home screen</p>
-      </RequireAuth>
+      <Suspense>
+        <RequireAuth>
+          <p>Home screen</p>
+        </RequireAuth>
+      </Suspense>
     </MemoryRouter>
   );
 }
@@ -49,6 +68,7 @@ beforeEach(() => {
   localStorage.clear();
   saveSchool.mockReset().mockResolvedValue(undefined);
   profile = { id: `person-${++people}`, username: 'riley', school: null };
+  rememberAccepted(profile.id);
 });
 afterEach(cleanup);
 
@@ -93,6 +113,18 @@ it('asks the next person on the same phone', () => {
   press(NOT_HERE);
   cleanup();
   profile = { id: `person-${++people}`, username: 'sam', school: null };
+  rememberAccepted(profile.id);
+  openApp();
+  expect(screen.getByText('Which college are you at?')).toBeTruthy();
+});
+
+it('has an account from before accept the documents, before anything else', async () => {
+  localStorage.clear();
+  profile = { id: `person-${++people}`, username: 'riley', school: null };
+  openApp();
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept the new ones' }));
+  expect(await screen.findByText('Which college are you at?')).toBeTruthy();
+  cleanup();
   openApp();
   expect(screen.getByText('Which college are you at?')).toBeTruthy();
 });

@@ -44,7 +44,7 @@ export default function MonthGrid({
   onPick: (date: DateKey | null) => void;
 }) {
   return (
-    <div className="grid grid-cols-7 gap-1.5">
+    <div data-tour="month" className="grid grid-cols-7 gap-1.5">
       {[1, 2, 3, 4, 5, 6, 7].map((day) => (
         <span key={day} aria-hidden className="pb-1 text-center text-sm text-faint">
           {WEEKDAY_INITIALS[day]}

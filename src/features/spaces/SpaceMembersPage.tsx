@@ -82,7 +82,7 @@ export default function SpaceMembersPage() {
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
-      <ul className="flex flex-col gap-2">
+      <ul data-tour="members" className="flex flex-col gap-2">
         {sorted.map((member) => {
           const isMe = member.userId === me.userId;
           const canRemove = canRemoveMember({ id: me.userId, role: me.role }, { id: member.userId, role: member.role });

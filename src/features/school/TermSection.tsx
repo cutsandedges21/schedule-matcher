@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
 import { schoolById } from '@/domain/schools';
 import { currentOrNextTerm, formatRun, groupClassDays, type TermSettings } from '@/domain/schoolCalendar';
-import { addDays, browserTimeZone, formatDateKey, isDateKey, todayIn, type DateKey } from '@/domain/zonedTime';
+import { addDays, TIME_ZONE, formatDateKey, isDateKey, todayIn, type DateKey } from '@/domain/zonedTime';
 import Button from '@/components/Button';
 import { CheckboxField, TextField } from '@/components/Field';
 import { Card, Notice, Section } from '@/components/Layout';
@@ -35,7 +36,7 @@ export default function TermSection() {
   const schoolId = profile?.school ?? null;
   const toast = useToast();
   const { busy, run } = useBusyAction();
-  const today = todayIn(browserTimeZone(), Date.now());
+  const today = todayIn(TIME_ZONE, nowMs());
 
   const data = useAsyncData(
     () => loadTerm(userId, schoolId, today),
@@ -86,7 +87,7 @@ export default function TermSection() {
   }
 
   return (
-    <Section title="Your term">
+    <Section title="Your term" tour="term">
       <Card className="flex flex-col gap-4">
         <CheckboxField
           className="-my-1"

@@ -1,6 +1,7 @@
 // src/features/compare/PlanPage.tsx
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { supabase } from '@/lib/supabase';
 import { throwIfError, messageOf } from '@/lib/supabaseErrors';
 import { useAsyncData } from '@/lib/useAsyncData';
@@ -9,13 +10,13 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useFriends } from '@/features/friends/useFriends';
 import { useClassCalendar } from '@/features/school/useClassCalendar';
 import { createSpace, inviteByUsername, listMySpaces } from '@/features/spaces/api';
-import { spaceColor } from '@/features/spaces/spaceColor';
 import { friendDays, myDays, type ClassCalendar } from '@/domain/classDays';
 import { WEEKDAY_NAMES } from '@/domain/constants';
 import { EVENT_TITLE_MAX } from '@/domain/events';
 import {
   durationsWithin,
   joinNames,
+  newEventPath,
   parsePlanParams,
   startTimesWithin,
   timeLeft,
@@ -26,8 +27,7 @@ import { SPACE_NAME_MAX } from '@/domain/spaces';
 import type { MySpace } from '@/domain/spaceMappers';
 import { formatDuration, formatMinuteRange, formatMinutes } from '@/domain/time';
 import {
-  browserTimeZone,
-  DEFAULT_TIME_ZONE,
+  TIME_ZONE,
   epochToZoned,
   formatDateKey,
   MINUTE_MS,
@@ -42,7 +42,6 @@ import Button, { buttonClassName } from '@/components/Button';
 import Chips from '@/components/Chips';
 import EmptyState from '@/components/EmptyState';
 import { SelectField, TextField } from '@/components/Field';
-import Icon from '@/components/Icon';
 import { Notice, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { useToast } from '@/components/Toast';
@@ -51,15 +50,12 @@ import { useNow } from '@/lib/useNow';
 interface PlanContext {
   /** My spaces that already contain every friend in the plan, smallest first. */
   spaces: MySpace[];
-  /** The zone my weekly classes are in, so the zone the window was found in. */
-  zone: string;
 }
 
-async function loadContext(viewerId: string, friendIds: string[]): Promise<PlanContext> {
-  const [mine, memberships, profile] = await Promise.all([
+async function loadContext(friendIds: string[]): Promise<PlanContext> {
+  const [mine, memberships] = await Promise.all([
     listMySpaces(),
     supabase.from('space_members').select('space_id, user_id').in('user_id', friendIds),
-    supabase.from('profiles').select('timezone').eq('id', viewerId).maybeSingle(),
   ]);
   throwIfError(memberships.error, 'Could not check which spaces your friends are in.');
 
@@ -71,21 +67,20 @@ async function loadContext(viewerId: string, friendIds: string[]): Promise<PlanC
     spaces: mine
       .filter((space) => counts.get(space.id) === friendIds.length)
       .sort((a, b) => a.memberCount - b.memberCount),
-    zone: (profile.data as { timezone: string | null } | null)?.timezone ?? DEFAULT_TIME_ZONE,
   };
 }
 
 /**
  * From "we are all free Mondays 2 to 5" to an event form with the date, time
- * and people already in it. Events live in a space, so the last step is which
- * one: a space everyone is already in, or a new one that invites them.
+ * and people already in it. It can go in a space everyone is already in, or in
+ * a new one that invites them. Left alone, it stays between the people in it.
  */
 export default function PlanPage() {
   const [params] = useSearchParams();
   const plan = useMemo(() => parsePlanParams(params), [params]);
   const { session } = useAuth();
   const { friends, loading, error } = useFriends(session?.user.id);
-  const { calendar, loading: calendarLoading } = useClassCalendar(todayIn(browserTimeZone(), useNow()));
+  const { calendar, loading: calendarLoading } = useClassCalendar(todayIn(TIME_ZONE, useNow()));
 
   if (!plan) {
     return (
@@ -112,8 +107,11 @@ export default function PlanPage() {
     );
   }
 
-  return <PlanForm plan={plan} people={people} calendar={calendar} viewerId={session!.user.id} />;
+  return <PlanForm plan={plan} people={people} calendar={calendar} />;
 }
+
+const NO_SPACE = 'none';
+const NEW_SPACE = 'new';
 
 /** "Dec 29", for where the weekday has already been said. */
 const dayOfMonth = (date: DateKey) => formatDateKey(date).replace(/^\w+, /, '');
@@ -122,25 +120,20 @@ function PlanForm({
   plan,
   people,
   calendar,
-  viewerId,
 }: {
   plan: PlanParams;
   people: Pick<Profile, 'id' | 'username' | 'school'>[];
   calendar: ClassCalendar;
-  viewerId: string;
 }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { busy, run } = useBusyAction();
   const friendIds = people.map((p) => p.id);
-  const context = useAsyncData(
-    () => loadContext(viewerId, friendIds),
-    [viewerId, friendIds.join(',')],
-    'Could not load your spaces.'
-  );
+  const context = useAsyncData(() => loadContext(friendIds), [friendIds.join(',')], 'Could not load your spaces.');
+  /** A space's id, or one of these two. */
+  const [place, setPlace] = useState<string>(NO_SPACE);
 
-  const zone = context.data?.zone ?? DEFAULT_TIME_ZONE;
-  const now = epochToZoned(Date.now(), zone);
+  const now = epochToZoned(nowMs(), TIME_ZONE);
   // A window found in this very week is for that one date, and part of today
   // may be gone. One from the usual week holds on every ordinary week.
   const left: Interval | null = plan.date ? timeLeft(plan.window, plan.date, now) : plan.window;
@@ -165,15 +158,14 @@ function PlanForm({
 
   const compareLink = `/compare?with=${plan.usernames.join(',')}`;
 
-  function openEventForm(spaceId: string) {
-    const startsAt = zonedToEpoch(date, start, zone);
-    const query = new URLSearchParams({
-      start: String(startsAt),
-      end: String(startsAt + duration * MINUTE_MS),
-      title: title.trim(),
-      invite: friendIds.join(','),
-    });
-    navigate(`/spaces/${spaceId}/events/new?${query}`);
+  function openEventForm(spaceId: string | null) {
+    const startsAt = zonedToEpoch(date, start, TIME_ZONE);
+    navigate(newEventPath(spaceId, { start: startsAt, end: startsAt + duration * MINUTE_MS, title: title.trim(), invite: friendIds }));
+  }
+
+  function goOn() {
+    if (place === NEW_SPACE) startNewSpace();
+    else openEventForm(place === NO_SPACE ? null : place);
   }
 
   function startNewSpace() {
@@ -184,7 +176,6 @@ function PlanForm({
           name: people.map((p) => p.username).join(', ').slice(0, SPACE_NAME_MAX),
           kind: 'friends',
           description: '',
-          timezone: zone,
         });
       } catch (caught) {
         toast(messageOf(caught, 'Could not create the space.'), 'error');
@@ -216,7 +207,7 @@ function PlanForm({
     <main className="mx-auto flex max-w-2xl flex-col gap-7 px-4 pt-2">
       <BackButton to={compareLink} />
 
-      <section className="rounded-3xl bg-free p-6 text-night">
+      <section data-tour="plan-window" className="rounded-3xl bg-free p-6 text-night">
         <h1 className="text-title font-medium">
           {plan.date ? (
             <span className="whitespace-nowrap text-[clamp(1.5rem,7.6vw,2.5rem)]">
@@ -237,13 +228,15 @@ function PlanForm({
         </div>
       </section>
 
-      <TextField
-        label="What’s the plan?"
-        placeholder="Study session"
-        value={title}
-        maxLength={EVENT_TITLE_MAX}
-        onChange={(e) => setTitle(e.target.value)}
-      />
+      <div data-tour="plan-name">
+        <TextField
+          label="What’s the plan?"
+          placeholder="Study session"
+          value={title}
+          maxLength={EVENT_TITLE_MAX}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </div>
 
       {!plan.date && (
         <div>
@@ -252,7 +245,7 @@ function PlanForm({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div data-tour="plan-time" className="grid grid-cols-2 gap-2">
         <SelectField
           label="Starts"
           value={String(start)}
@@ -267,38 +260,28 @@ function PlanForm({
         />
       </div>
 
-      <Section title="Which space?">
-        {context.loading ? (
-          <Spinner inline label="Loading spaces" />
-        ) : (
-          <div className="flex flex-col gap-2">
-            {context.error && <Notice tone="warning">{context.error}</Notice>}
-            {spaces.slice(0, 5).map((space) => {
-              const palette = spaceColor(space.id);
-              return (
-                <button
-                  key={space.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => openEventForm(space.id)}
-                  className={`flex min-h-[64px] items-center justify-between gap-3 rounded-xl px-5 text-left text-lg font-medium disabled:opacity-40 ${palette.block} ${palette.text}`}
-                >
-                  <span className="min-w-0 truncate">{space.name}</span>
-                  <Icon name="chevron-right" className="h-5 w-5 shrink-0" />
-                </button>
-              );
-            })}
-            <Button
-              variant={spaces.length > 0 ? 'secondary' : 'primary'}
-              className="w-full"
-              disabled={busy || context.error !== null}
-              onClick={startNewSpace}
-            >
-              {busy ? 'Setting up…' : people.length === 1 ? 'New space for the two of you' : 'New space for this group'}
-            </Button>
-          </div>
+      <Section title="Add it to a space?" tour="plan-space">
+        <p className="mb-3 text-base text-muted">Optional. Without one, only the people in this plan see it.</p>
+        <Chips
+          label="Add it to a space"
+          value={place}
+          onChange={setPlace}
+          options={[
+            { value: NO_SPACE, label: 'No space' },
+            ...spaces.slice(0, 5).map((space) => ({ value: space.id, label: space.name })),
+            { value: NEW_SPACE, label: 'New space' },
+          ]}
+        />
+        {context.error && (
+          <Notice tone="warning" className="mt-3">
+            {context.error}
+          </Notice>
         )}
       </Section>
+
+      <Button className="w-full" disabled={busy} onClick={goOn}>
+        {busy ? 'Setting up…' : 'Continue'}
+      </Button>
     </main>
   );
 }

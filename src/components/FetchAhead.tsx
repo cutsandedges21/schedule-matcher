@@ -22,7 +22,7 @@ export default function FetchAhead() {
       await fetchPages();
       if (left) return;
       const { fetchScreens } = await import('@/features/ahead');
-      if (!left) await fetchScreens(userId, school);
+      if (!left) await fetchScreens(userId, school, () => left);
     }, AFTER_MS);
     return () => {
       left = true;

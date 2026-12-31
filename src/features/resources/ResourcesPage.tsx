@@ -1,5 +1,6 @@
 // src/features/resources/ResourcesPage.tsx
 import { useState, type FormEvent } from 'react';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
@@ -95,7 +96,7 @@ export default function ResourcesPage() {
 
   if (list.loading && !list.data) return <Spinner inline label="Loading links" />;
   const items = list.data ?? [];
-  const now = Date.now();
+  const now = nowMs();
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
@@ -131,7 +132,7 @@ export default function ResourcesPage() {
       {items.length === 0 ? (
         <InlineEmpty>Slides, shared docs, study guides: what the group keeps asking for.</InlineEmpty>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul data-tour="links" className="flex flex-col gap-2">
           {items.map((resource) => (
             <li key={resource.id} className="rounded-xl bg-surface">
               <a href={resource.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 pb-2 pt-4">

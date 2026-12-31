@@ -33,7 +33,7 @@ export default function WeekStrip({
   return (
     // Reaching into the page's padding keeps seven days at 44px each on the
     // narrowest phone. The days touch, so there is nothing to miss between them.
-    <div role="group" aria-label="Day" className="relative isolate -mx-2.5 flex">
+    <div role="group" aria-label="Day" data-tour="week-strip" className="relative isolate -mx-2.5 flex">
       {/* One marker that slides, like the pill in the navigation bar. It moves by
           `left` because a transform would park it a fraction of a pixel off the
           capsule it goes round. It lies over the capsules, so that in Full its

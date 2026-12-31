@@ -58,7 +58,7 @@ export default function NowCard({
   const mood: Mood = status.kind === 'busy' ? 'busy' : night ? 'asleep' : 'awake';
 
   return (
-    <section className={`flex flex-col gap-8 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
+    <section data-tour="now" className={`flex flex-col gap-8 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
       <div className="flex items-start justify-between gap-4">
         <Face mood={mood} />
         <p className="text-base font-medium">{date}</p>

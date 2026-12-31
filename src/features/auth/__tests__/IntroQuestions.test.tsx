@@ -81,7 +81,7 @@ describe('IntroQuestions', () => {
   it('ignores a second tap inside the lockout', () => {
     render(<IntroQuestions onDone={() => {}} />);
 
-    const first = () => screen.getAllByRole('button')[0];
+    const first = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Previous question')[0];
     fireEvent.click(first());
     fireEvent.click(first()); // same spot, same instant
 
@@ -92,7 +92,7 @@ describe('IntroQuestions', () => {
   it('accepts the next tap once the lockout has passed', () => {
     render(<IntroQuestions onDone={() => {}} />);
 
-    const first = () => screen.getAllByRole('button')[0];
+    const first = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Previous question')[0];
     fireEvent.click(first());
     act(() => {
       vi.advanceTimersByTime(CHOICE_LOCKOUT_MS);
@@ -100,5 +100,28 @@ describe('IntroQuestions', () => {
     fireEvent.click(first());
 
     expect(screen.getByText(QUESTIONS[2].prompt)).toBeDefined();
+  });
+
+  it('goes back a question with the answer still marked, and takes another', () => {
+    render(<IntroQuestions onDone={() => {}} />);
+    tap('Me and one friend');
+    tap('Previous question');
+    expect(screen.getByText(QUESTIONS[0].prompt)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Me and one friend' }).className).toContain('ring-ink');
+
+    tap('The whole group chat');
+    tap('We sort it out');
+    tap('Two minutes');
+    expect(screen.getByText(/The whole group chat\./)).toBeDefined();
+    tap('Previous question');
+    expect(screen.getByText(QUESTIONS[2].prompt)).toBeDefined();
+  });
+
+  it('does not let the second half of a double-tap on the arrow answer', () => {
+    render(<IntroQuestions onDone={() => {}} />);
+    tap('Me and one friend');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Three or four of us' }));
+    expect(screen.getByText(QUESTIONS[0].prompt)).toBeDefined();
   });
 });

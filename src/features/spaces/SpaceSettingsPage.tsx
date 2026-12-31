@@ -137,7 +137,7 @@ export default function SpaceSettingsPage() {
 
   return (
     <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
-      <div className="flex flex-col gap-3">
+      <div data-tour="what-they-see" className="flex flex-col gap-3">
         <h2 className="text-heading font-medium">What they see of your schedule</h2>
         <fieldset className="flex flex-col gap-2" disabled={busy}>
           <legend className="sr-only">What members of this space can see</legend>
@@ -196,7 +196,7 @@ export default function SpaceSettingsPage() {
           <p className="text-base text-muted">Only the owner and admins can change this space&rsquo;s name and settings.</p>
         )}
 
-        <div className="flex flex-col gap-2">
+        <div data-tour="leave-space" className="flex flex-col gap-2">
           {isOwner && !alone ? (
             <p className="text-sm text-muted">You own this space. To leave it, make someone else the owner in Members first.</p>
           ) : (

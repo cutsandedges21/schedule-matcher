@@ -186,10 +186,13 @@ time, a calendar, tasks, polls, saved links and notifications. Design:
 - **Availability privacy** is per space: hidden, free/busy only (default), or
   full details. Other spaces only ever see you as busy.
 - **Members can invite by default** in spaces created after migration 0020.
-- **The time zone is set once**, from the device that creates the space (Toronto
-  when the device will not say). No screen changes it. Events, polls and Find a
-  time use it. To fix one made on a trip:
-  `update public.spaces set timezone = 'America/Toronto' where id = '<space id>';`
+- **There is one clock**, Montreal's (`TIME_ZONE` in `src/domain/zonedTime.ts`).
+  No screen shows or asks for a time zone. The database still has the columns;
+  migration 0034 set them all to it.
+- **A plan does not need a space.** One without (migration 0033) is a
+  `space_events` row with no `space_id`, made by `create_plan()` and shown under
+  `/plans`. Only the people on it see it, only its organizer changes it, and it
+  goes with the organizer's account. Tasks, polls and managers need a space.
 
 ### Public spaces
 
@@ -420,12 +423,7 @@ the card is not repainted on every frame. `prefers-reduced-motion` stops it.
 `profiles.cosmetic` and `profiles.effect` (migrations 0007 and 0008) are left
 from card colours and effects, which are gone. Nothing reads or writes them.
 
-The picker is limited to the accounts in `src/domain/beta.ts`; everyone else
-sees what is coming. **That hides the UI and nothing more.** `profiles_update`
-lets a student set any column on their own row, `banner` included. Before
-banners move behind the paid Pass, revoke column-level update on
-`profiles(banner)` from `authenticated` and write it through a trigger or a
-security-definer setter that checks the Pass.
+Every student can pick one, under Settings, Customization.
 
 Banners do not show in friend search or pending requests, on purpose: those are
 people you are not connected to yet.
@@ -521,7 +519,17 @@ about them are easy to undo by accident:
   Adding a founder who does not operate anything would attach Law 25
   obligations to them. Credit belongs in About.
 
-Bump `LAST_UPDATED` whenever the wording of either document changes.
+Bump `LAST_UPDATED_EN`, `LAST_UPDATED_FR` and `LEGAL_VERSION` together whenever
+the wording of either document changes.
+
+Everyone picks a language, reads both to the end and accepts them
+(`src/features/legal/AcceptDocuments.tsx`): a new student first thing in
+onboarding, and **every other account the next time it opens the app after
+`LEGAL_VERSION` changed**. They see `WHAT_CHANGED` (`LegalLayout.tsx`) first, so
+rewrite that, in both languages, with every new version. `policy_acceptances`
+(migration 0032) keeps who accepted which version, in which language and when.
+**0032 has to be on the live database before this code is**, or nobody new can
+get past the first screen.
 
 Two things are still outstanding before the app charges anyone, and neither is
 a code change: designating a privacy officer under Quebec's Law 25, and French

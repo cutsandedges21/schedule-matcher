@@ -92,6 +92,7 @@ const CHANGES: Record<string, readonly Topic[]> = {
   sync_my_reminders: NOTHING,
   save_push_subscription: NOTHING,
   create_sign_in_code: NOTHING,
+  policy_acceptances: NOTHING,
   delete_push_subscription: NOTHING,
   report_space: NOTHING,
 
@@ -129,6 +130,7 @@ const CHANGES: Record<string, readonly Topic[]> = {
   space_events: EVENT,
   event_attendees: EVENT,
   create_space_event: EVENT,
+  create_plan: EVENT,
   create_poll: POLL,
   cast_vote: POLL,
   close_poll: POLL,

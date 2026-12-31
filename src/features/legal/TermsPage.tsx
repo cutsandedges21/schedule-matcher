@@ -33,7 +33,7 @@ import LegalLayout, {
  * in the same edit, and LegalLayout's LAST_UPDATED_EN/LAST_UPDATED_FR must
  * both move.
  */
-function TermsEn() {
+export function TermsEn() {
   return (
     <>
       <Section title="1. Agreement">
@@ -390,7 +390,7 @@ function TermsEn() {
   );
 }
 
-function TermsFr() {
+export function TermsFr() {
   return (
     <>
       <Section title="1. Entente">

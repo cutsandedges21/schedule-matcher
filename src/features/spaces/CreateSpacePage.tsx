@@ -14,7 +14,6 @@ import {
   type Visibility,
 } from '@/domain/spaces';
 import { PICKABLE_SCHOOLS } from '@/domain/schools';
-import { browserTimeZone } from '@/domain/zonedTime';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import { TextAreaField, TextField } from '@/components/Field';
@@ -51,8 +50,7 @@ export default function CreateSpacePage() {
       setServerError(null);
       try {
         // Nobody is asked: a group meets on the clock of whoever starts it.
-        const timezone = browserTimeZone();
-        const spaceId = await createSpace({ name: name.trim(), kind, description, timezone });
+        const spaceId = await createSpace({ name: name.trim(), kind, description });
         if (visibility === 'private') {
           toast('Space created. Invite your group next.');
           navigate(`/spaces/${spaceId}/members`, { replace: true });

@@ -29,7 +29,7 @@ function wordsFor({ status, onBreak }: FriendNow): string {
 /** What Compare shows before anyone is picked: every friend, and what they are doing this minute. */
 export default function RightNow({ friends, onPick }: { friends: FriendNow[]; onPick: (username: string) => void }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul data-tour="right-now" className="flex flex-col gap-2">
       {friends.map((friendNow) => {
         const { friend, status } = friendNow;
         const free = status?.kind === 'free';

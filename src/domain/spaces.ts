@@ -36,7 +36,6 @@ export const MAX_PUBLIC_SPACES = 5;
 export const REPORTS_TO_HOLD = 3;
 export const SPACE_NAME_MAX = 80;
 export const SPACE_DESCRIPTION_MAX = 500;
-export const DEFAULT_SPACE_TIMEZONE = 'America/Toronto';
 
 export interface SpaceKindInfo {
   id: SpaceKind;

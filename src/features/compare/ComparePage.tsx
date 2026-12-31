@@ -20,7 +20,7 @@ import {
 import { groupWeek } from '@/domain/groupWeek';
 import { joinNames } from '@/domain/plan';
 import { classItems, dayStatus } from '@/domain/today';
-import { addDays, browserTimeZone, epochToZoned, type ZonedParts } from '@/domain/zonedTime';
+import { addDays, TIME_ZONE, epochToZoned, type ZonedParts } from '@/domain/zonedTime';
 import type { Interval, Profile } from '@/domain/types';
 import { buttonClassName } from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
@@ -87,7 +87,7 @@ export default function ComparePage() {
   const ids = useMemo(() => (viewerId ? [viewerId, ...friends.map((f) => f.id)] : []), [viewerId, friends]);
   const schedules = useGroupSchedules(ids);
 
-  const now = epochToZoned(useNow(), browserTimeZone());
+  const now = epochToZoned(useNow(), TIME_ZONE);
   const { calendar, loading: calendarLoading } = useClassCalendar(now.date);
 
   // At 2 AM everybody is "free". Say nothing outside the hours we compare.
@@ -320,7 +320,7 @@ function Results({
 
         <WeekStrip days={days} freeByDay={freeByDay} selected={shownDay} onSelect={onDay} />
 
-        <Section title={people.length === 2 ? `Both free ${WEEKDAY_NAMES[shownDay]}` : `All free ${WEEKDAY_NAMES[shownDay]}`}>
+        <Section tour="free-times" title={people.length === 2 ? `Both free ${WEEKDAY_NAMES[shownDay]}` : `All free ${WEEKDAY_NAMES[shownDay]}`}>
           <FreeList
             day={shownDay}
             windows={freeByDay[shownDay]}
@@ -335,7 +335,7 @@ function Results({
       </div>
 
       <div className="flex flex-col gap-6">
-        <Section title={`Everyone’s ${WEEKDAY_NAMES[shownDay]}`}>
+        <Section tour="everyones-day" title={`Everyone’s ${WEEKDAY_NAMES[shownDay]}`}>
           <div className="mt-2">
             {/* A class tapped open in one week may not run in the other. */}
             <Lanes key={dated ? 'real' : 'usual'} people={shownPeople} day={shownDay} windows={freeByDay[shownDay]} />
@@ -350,7 +350,7 @@ function Results({
         )}
 
         {together.length > 0 && (
-          <Section title="Classes together">
+          <Section title="Classes together" tour="together">
             <ul className="flex flex-col gap-2">
               {together.map((s) => (
                 <li key={`${s.name}-${s.memberIds.join()}`} className="rounded-xl bg-surface px-5 py-3.5">

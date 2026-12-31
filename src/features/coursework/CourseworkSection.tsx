@@ -37,7 +37,7 @@ export default function CourseworkSection({ classes, now, zone }: { classes: rea
   const isTime = daysToUpdate(data.sync, now) === 0;
 
   return (
-    <section className="flex flex-col gap-2">
+    <section data-tour="due-soon" className="flex flex-col gap-2">
       <Link to="/coursework" className={rowClassName}>
         {/* As big as the dates under it, so the words line up. */}
         <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-full bg-raised">

@@ -1,4 +1,5 @@
 // src/features/spaces/ActivityList.tsx
+import { nowMs } from '@/lib/pretend';
 import { describeActivity, type ActivityItem } from '@/domain/spaceMappers';
 import { relativeTime } from '@/domain/relativeTime';
 
@@ -6,11 +7,11 @@ import { relativeTime } from '@/domain/relativeTime';
 export default function ActivityList({
   items,
   viewerId,
-  nowMs = Date.now(),
+  at = nowMs(),
 }: {
   items: ActivityItem[];
   viewerId: string;
-  nowMs?: number;
+  at?: number;
 }) {
   return (
     <ul className="flex flex-col gap-3 rounded-2xl bg-surface p-5">
@@ -18,7 +19,7 @@ export default function ActivityList({
         <li key={item.id}>
           <p className="text-base leading-snug">{describeActivity(item, viewerId)}</p>
           <p className="text-sm text-muted">
-            <time dateTime={item.createdAt}>{relativeTime(Date.parse(item.createdAt), nowMs)}</time>
+            <time dateTime={item.createdAt}>{relativeTime(Date.parse(item.createdAt), at)}</time>
           </p>
         </li>
       ))}

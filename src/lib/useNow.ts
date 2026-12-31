@@ -1,5 +1,6 @@
 // src/lib/useNow.ts
 import { useEffect, useState } from 'react';
+import { nowMs } from './pretend';
 
 const MINUTE = 60_000;
 
@@ -9,7 +10,7 @@ const MINUTE = 60_000;
  * reloaded, so without this "Free till 2:30" would still be up at three.
  */
 export function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(nowMs);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -18,7 +19,7 @@ export function useNow(): number {
     };
     const tick = () => {
       clearTimeout(timer);
-      setNow(Date.now());
+      setNow(nowMs());
       wait();
     };
     const onVisible = () => {

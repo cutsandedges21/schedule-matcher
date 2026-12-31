@@ -46,6 +46,10 @@ const KNOWN_PATTERNS = [
   '/u/:username',
   '/compare',
   '/compare/:username',
+  '/plan',
+  '/plans/new',
+  '/plans/:eventId',
+  '/plans/:eventId/edit',
   '/privacy',
   '/terms',
 ] as const;

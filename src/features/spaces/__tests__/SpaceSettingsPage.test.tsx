@@ -11,7 +11,6 @@ const space = {
   name: 'Calc 2 crew',
   kind: 'class',
   description: 'Before the final',
-  timezone: 'Europe/Paris',
   membersCanInvite: true,
   visibility: 'private',
   school: null,
@@ -50,13 +49,13 @@ afterEach(() => {
 });
 
 describe('SpaceSettingsPage', () => {
-  it('saves a new name without sending a time zone, so the space keeps the one it has', async () => {
+  it('saves a new name, and sends no time zone', async () => {
     show();
     expect(saveButton().disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Calc 2, winter' } });
     await act(async () => void fireEvent.click(saveButton()));
 
-    // Strict, because a `timezone` left undefined would still be a zone somebody meant to send.
+    // Strict, so that a `timezone` left undefined would show.
     expect(sent.mock.calls).toStrictEqual([
       ['spaces', { name: 'Calc 2, winter', kind: 'class', description: 'Before the final', members_can_invite: true }],
     ]);

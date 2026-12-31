@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { compareTasks, filterTasks, isOverdue, type TaskView } from '@/domain/tasks';
-import { browserTimeZone } from '@/domain/zonedTime';
+import { TIME_ZONE } from '@/domain/zonedTime';
 import { buttonClassName } from '@/components/Button';
 import Icon from '@/components/Icon';
 import { Card, InlineEmpty, Notice, PageHeader } from '@/components/Layout';
@@ -29,7 +29,7 @@ export default function MyTasksPage() {
   const actions = useTaskActions(tasks, userId);
   const [view, setView] = useState<(typeof VIEWS)[number]['value']>('mine');
   const [expanded, setExpanded] = useState<string | null>(null);
-  const zone = browserTimeZone();
+  const zone = TIME_ZONE;
   const now = useNow();
 
   if (tasks.loading && !tasks.data) return <Spinner label="Loading your tasks" />;

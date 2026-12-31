@@ -8,8 +8,8 @@ import { useNow } from '@/lib/useNow';
 import { CLASS_COLORS } from '@/domain/color';
 import { classItems, dayStatus, type DayItem } from '@/domain/today';
 import { formatMinutes } from '@/domain/time';
-import { browserTimeZone, epochToZoned, formatDateKey, formatRangeIn } from '@/domain/zonedTime';
-import { occurrencesInRange, responseOf, type Occurrence } from '@/domain/events';
+import { TIME_ZONE, epochToZoned, formatDateKey, formatRangeIn } from '@/domain/zonedTime';
+import { eventPath, occurrencesInRange, responseOf, type Occurrence } from '@/domain/events';
 import { isOverdue } from '@/domain/tasks';
 import { relativeDue } from '@/domain/relativeTime';
 import { buttonClassName } from '@/components/Button';
@@ -27,7 +27,6 @@ import { listMyTasks } from '@/features/tasks/api';
 import { listOpenPolls, myVotedPollIds } from '@/features/polls/api';
 import { listMyClassDays } from '@/features/school/api';
 import PushOffer from '@/features/notifications/PushOffer';
-import PolicyNotice from '@/features/legal/PolicyNotice';
 import NowCard, { AddScheduleCard } from './NowCard';
 
 const DAY = 86_400_000;
@@ -54,7 +53,7 @@ export default function HomePage() {
   const { session, profile } = useAuth();
   const userId = session?.user.id ?? '';
   const now = useNow();
-  const zone = browserTimeZone();
+  const zone = TIME_ZONE;
   const today = epochToZoned(now, zone);
 
   const schedule = useSchedule(userId);
@@ -112,7 +111,7 @@ export default function HomePage() {
       .filter((o) => responseOf(o.event, userId) === 'pending')
       .map(({ event, start, end }) => ({
         key: `e-${event.id}-${start}`,
-        to: `/spaces/${event.spaceId}/events/${event.id}`,
+        to: eventPath(event),
         title: event.title,
         detail: formatRangeIn(start, end, zone),
         action: 'Reply',
@@ -185,13 +184,12 @@ export default function HomePage() {
           </Link>
         )}
 
-        <PolicyNotice />
         <PushOffer ready={inTouch} />
       </div>
 
       <div className="flex flex-col gap-6">
         {items.length > 0 && (
-          <Section title="Today">
+          <Section title="Today" tour="today">
             <ul className="flex flex-col gap-2">
               {items.map((item) => (
                 <li key={item.key}>
@@ -205,7 +203,7 @@ export default function HomePage() {
         <CourseworkSection classes={schedule.classes} now={now} zone={zone} />
 
         {asks.length > 0 && (
-          <Section title="Waiting on you">
+          <Section title="Waiting on you" tour="waiting">
             <ul className="flex flex-col gap-2">
               {asks.slice(0, 4).map((ask) => (
                 <li key={ask.key}>
@@ -220,11 +218,11 @@ export default function HomePage() {
         )}
 
         {laterPlans.length > 0 && (
-          <Section title="Coming up">
+          <Section title="Coming up" tour="coming-up">
             <ul className="flex flex-col gap-2">
               {laterPlans.slice(0, 3).map(({ event, start, end }) => (
                 <li key={`${event.id}-${start}`}>
-                  <Link to={`/spaces/${event.spaceId}/events/${event.id}`} className={rowClassName}>
+                  <Link to={eventPath(event)} className={rowClassName}>
                     <DateChip date={epochToZoned(start, zone).date} />
                     <TwoLines
                       title={event.title}
@@ -267,7 +265,7 @@ function planItem(o: Occurrence, today: string, zone: string): DayItem[] {
       startMinute: start.date < today ? 0 : start.minute,
       endMinute: end.date > today ? 1440 : end.minute,
       color: null,
-      href: `/spaces/${o.event.spaceId}/events/${o.event.id}`,
+      href: eventPath(o.event),
     },
   ];
 }

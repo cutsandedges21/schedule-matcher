@@ -4,6 +4,7 @@ import { useHandOver } from '@/lib/useHandOver';
 import IconChoices from '@/features/appIcon/IconChoices';
 import Button from '@/components/Button';
 import { PageHeader } from '@/components/Layout';
+import StickyAction from '@/components/StickyAction';
 
 const FADE_MS = 140;
 
@@ -24,15 +25,17 @@ export default function IconStep({ onPicked }: { onPicked: () => void }) {
   return (
     <main
       ref={page}
-      className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]"
+      className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))]"
     >
       <PageHeader title="Pick your app icon" subtitle="Your phone keeps the one you add the app with." />
       <div className="flex flex-1 flex-col justify-center py-8">
         <IconChoices />
       </div>
-      <Button onClick={() => void next()} className="w-full">
-        Continue
-      </Button>
+      <StickyAction>
+        <Button onClick={() => void next()} className="w-full">
+          Continue
+        </Button>
+      </StickyAction>
     </main>
   );
 }

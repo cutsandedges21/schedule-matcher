@@ -11,7 +11,6 @@ import {
   formatTimeIn,
   isDateKey,
   isoWeekday,
-  isValidTimeZone,
   offsetMinutesAt,
   parseTimeInput,
   startOfWeek,
@@ -145,13 +144,5 @@ describe('inputs and validation', () => {
     expect(parseTimeInput('9:05')).toBeNull();
     expect(toTimeInput(545)).toBe('09:05');
     expect(toTimeInput(1440)).toBe('23:59');
-  });
-
-  it('accepts real zones and refuses made-up ones', () => {
-    expect(isValidTimeZone('America/Toronto')).toBe(true);
-    expect(isValidTimeZone('UTC')).toBe(true);
-    expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false);
-    expect(isValidTimeZone('')).toBe(false);
-    expect(isValidTimeZone('America/Toronto; drop table')).toBe(false);
   });
 });

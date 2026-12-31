@@ -31,10 +31,6 @@ const calculus: ClassMeeting = {
 };
 vi.mock('@/features/schedule/useSchedule', () => ({ useSchedule: () => ({ classes: [calculus] }) }));
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u1' } } }) }));
-vi.mock('@/domain/zonedTime', async (original) => ({
-  ...(await original<typeof import('@/domain/zonedTime')>()),
-  browserTimeZone: () => ZONE,
-}));
 
 const { default: CourseworkPage } = await import('../CourseworkPage');
 const { default: CourseworkSection } = await import('../CourseworkSection');

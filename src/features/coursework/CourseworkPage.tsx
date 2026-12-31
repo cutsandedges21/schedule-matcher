@@ -6,7 +6,7 @@ import NotFoundPage from '@/features/error/NotFoundPage';
 import { useSchedule } from '@/features/schedule/useSchedule';
 import { PREVIOUS_DAYS, byWeek, classOf, daysToUpdate, finished, isToDo, previous, shown, upcoming, type Category, type CourseworkItem } from '@/domain/coursework';
 import { relativeTime } from '@/domain/relativeTime';
-import { browserTimeZone } from '@/domain/zonedTime';
+import { TIME_ZONE } from '@/domain/zonedTime';
 import { messageOf } from '@/lib/supabaseErrors';
 import { useNow } from '@/lib/useNow';
 import Button, { buttonClassName } from '@/components/Button';
@@ -32,7 +32,7 @@ export default function CourseworkPage() {
   const { data, loading, error, setData } = useCoursework();
   const [removing, setRemoving] = useState(false);
   const now = useNow();
-  const zone = browserTimeZone();
+  const zone = TIME_ZONE;
   const toast = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -161,7 +161,7 @@ export default function CourseworkPage() {
       {weeks
         .filter((group) => group.title !== 'Later')
         .map((group) => (
-          <Section key={group.title} title={group.title}>
+          <Section key={group.title} title={group.title} tour={group.title === 'This week' ? 'due-this-week' : undefined}>
             <ul className="flex flex-col gap-2">{group.items.map(row)}</ul>
           </Section>
         ))}
@@ -185,7 +185,7 @@ export default function CourseworkPage() {
       )}
 
       {(sync.lastOkAt !== null || data.items.length > 0) && (
-        <Button variant="ghost" size="sm" disabled={removing} onClick={() => void remove()} className="mt-2 text-coral">
+        <Button data-tour="omnivox-remove" variant="ghost" size="sm" disabled={removing} onClick={() => void remove()} className="mt-2 text-coral">
           {removing ? 'Removing…' : 'Remove my Omnivox data'}
         </Button>
       )}

@@ -5,7 +5,7 @@ import { formatHourLabel } from '@/domain/time';
 import { WEEKDAYS, WEEKDAY_LABELS, WEEKDAY_NAMES } from '@/domain/constants';
 import { HOUR_HEIGHT_PX, HourLabels, HourRules } from '@/components/HourGrid';
 import { classesInWeek, type SchoolWeek } from '@/domain/schoolWeek';
-import { browserTimeZone, parseDateKey, todayIn } from '@/domain/zonedTime';
+import { TIME_ZONE, parseDateKey, todayIn } from '@/domain/zonedTime';
 import type { ClassMeeting } from '@/domain/types';
 import { minuteFromOffset } from '@/domain/gridTime';
 import { useNow } from '@/lib/useNow';
@@ -75,7 +75,7 @@ export default function ScheduleGrid({
 
   const now = useNow();
   const clock = new Date(now);
-  const todayKey = todayIn(browserTimeZone(), now);
+  const todayKey = todayIn(TIME_ZONE, now);
   /** By date where there are dates: on a weekend the week shown is the next one. */
   const isToday = (day: number) => (week ? week[day - 1].date === todayKey : day === (clock.getDay() || 7));
   /** Why there are no classes that day, or null when there are. */
@@ -163,7 +163,7 @@ export default function ScheduleGrid({
 
   return (
     <>
-      <div className="px-4 pt-3 lg:hidden">
+      <div data-tour="day-or-week" className="px-4 pt-3 lg:hidden">
         <ViewToggle value={view} onChange={selectView} />
       </div>
 
@@ -191,6 +191,7 @@ export default function ScheduleGrid({
           `lg:static` because DesktopNav is itself sticky at a higher z-index,
           and this would otherwise slide underneath it. */}
       <div
+        data-tour="day-names"
         className={
           weekView
             ? `sticky top-0 z-10 flex bg-ground/90 py-2 backdrop-blur lg:static ${WEEK_GUTTER}`
@@ -218,7 +219,7 @@ export default function ScheduleGrid({
           from bleeding up into the sticky, z-10 box above it — with no gap,
           that half-line-height rise landed the label's top behind the sticky
           background and clipped it. */}
-      <div className={`flex pb-6 pt-2 ${weekView ? WEEK_GUTTER : 'px-4'}`}>
+      <div data-tour="timetable" className={`flex pb-6 pt-2 ${weekView ? WEEK_GUTTER : 'px-4'}`}>
         <HourLabels hours={hours} gridHeight={gridHeight} formatLabel={formatHourLabel} />
 
         {/* One day, phone only. */}

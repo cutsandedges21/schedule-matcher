@@ -24,7 +24,7 @@ export default function FriendRow({
   const full = selected.length >= MAX_GROUP_FRIENDS;
 
   return (
-    <div>
+    <div data-tour="faces">
       <ul className="flex gap-1 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none]">
         {friends.map((friend) => {
           const on = selected.includes(friend.username);

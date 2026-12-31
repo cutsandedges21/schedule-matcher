@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { friendScheduleKey, loadFriendSchedule } from './friendSchedule';
 import { removeFriend } from './useFriends';
 import { friendDays, myDays, weekFor } from '@/domain/classDays';
-import { browserTimeZone, todayIn } from '@/domain/zonedTime';
+import { TIME_ZONE, todayIn } from '@/domain/zonedTime';
 import { shortName } from '@/features/compare/people';
 import BreakCard, { UsualWeekNote } from '@/features/schedule/BreakCard';
 import ScheduleGrid from '@/features/schedule/ScheduleGrid';
@@ -31,7 +31,7 @@ export default function FriendSchedulePage() {
   const { busy, run } = useBusyAction();
   /** Whose usual week was asked for during a break. By id, so the next friend starts at their own. */
   const [usualFor, setUsualFor] = useState<string | null>(null);
-  const today = todayIn(browserTimeZone(), useNow());
+  const today = todayIn(TIME_ZONE, useNow());
   const { calendar, loading: calendarLoading } = useClassCalendar(today);
 
   const viewerId = session!.user.id;
@@ -130,7 +130,7 @@ export default function FriendSchedulePage() {
 
       {/* The official account comes back on its own, so there is nothing to offer. */}
       {!mine && !who.pinned && (
-        <Button variant="ghost" size="sm" className="mx-4 text-coral" disabled={busy} onClick={() => void remove()}>
+        <Button data-tour="remove-friend" variant="ghost" size="sm" className="mx-4 text-coral" disabled={busy} onClick={() => void remove()}>
           Remove friend
         </Button>
       )}

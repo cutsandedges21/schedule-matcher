@@ -23,29 +23,37 @@ import { listSponsors } from '@/features/sponsors/api';
 import { listSpaceTasks } from '@/features/tasks/api';
 import { addMonths, monthDays, monthOf } from '@/domain/month';
 import { campusFor } from '@/domain/sponsors';
-import { browserTimeZone, todayIn, zonedToEpoch } from '@/domain/zonedTime';
+import { TIME_ZONE, todayIn, zonedToEpoch } from '@/domain/zonedTime';
+import { nowMs } from '@/lib/pretend';
 import { askedNow, recall, remember, type RememberedKey } from '@/lib/remembered';
 
 /** A student in more spaces than this waits a moment for the others. */
 const SPACES_AHEAD = 4;
 const DAY = 86_400_000;
 
-/** What is remembered already, or the answer. Undefined when it failed: the screen will ask again and say so. */
-async function ahead<T>(key: RememberedKey, load: () => Promise<T>): Promise<T | undefined> {
+type Ahead = <T>(key: RememberedKey, load: () => Promise<T>) => Promise<T | undefined>;
+
+/**
+ * What is remembered already, or the answer. Undefined when it failed: the screen will ask again and say so.
+ * Undefined too once `left` says nobody is waiting any more, which ends every list below.
+ */
+const aheadUnless = (left: () => boolean): Ahead => async <T>(key: RememberedKey, load: () => Promise<T>) => {
+  if (left()) return undefined;
   const known = recall<T>(key);
   if (known !== undefined) return known;
   const asked = askedNow();
   try {
     const answer = await load();
+    if (left()) return undefined;
     // The screen itself may have been opened, and answered, in the meantime.
     if (recall(key) === undefined) remember(key, answer, asked);
     return answer;
   } catch {
     return undefined;
   }
-}
+};
 
-async function friendsAhead(userId: string): Promise<void> {
+async function friendsAhead(ahead: Ahead, userId: string): Promise<void> {
   const mine = await ahead('friends:mine', () => loadFriends(userId));
   // The official account is everyone's friend and has no classes.
   const friends = (mine?.friends ?? []).filter((f) => !f.pinned);
@@ -61,9 +69,9 @@ async function friendsAhead(userId: string): Promise<void> {
   }
 }
 
-async function calendarAhead(userId: string, school: string | null): Promise<void> {
-  const zone = browserTimeZone();
-  const today = todayIn(zone, Date.now());
+async function calendarAhead(ahead: Ahead, userId: string, school: string | null): Promise<void> {
+  const zone = TIME_ZONE;
+  const today = todayIn(zone, nowMs());
   const week = schoolWeekDates(today);
   const everyone = classCalendarDates(today);
   const month = monthOf(today);
@@ -83,7 +91,7 @@ async function calendarAhead(userId: string, school: string | null): Promise<voi
   await ahead('availability:mine', () => getMyAvailability(userId));
 }
 
-async function spacesAhead(school: string | null): Promise<void> {
+async function spacesAhead(ahead: Ahead, school: string | null): Promise<void> {
   const spaces = await ahead('spaces:mine', listMySpaces);
   await ahead('spaces:invitations', listMyInvitations);
   await ahead('spaces:public', listPublicSpaces);
@@ -93,12 +101,12 @@ async function spacesAhead(school: string | null): Promise<void> {
   await ahead('notices:list', listNotifications);
   await ahead('notices:settings', getNotificationPreferences);
   for (const space of (spaces ?? []).slice(0, SPACES_AHEAD)) {
-    const zone = space.timezone;
-    const month = monthOf(todayIn(zone, Date.now()));
+    const zone = TIME_ZONE;
+    const month = monthOf(todayIn(zone, nowMs()));
     await ahead(`spaces:one:${space.id}`, () => loadSpace(space.id));
     await Promise.all([
       ahead(`events:${space.id}:next`, () => {
-        const now = Date.now();
+        const now = nowMs();
         return listSpaceEvents(space.id, new Date(now).toISOString(), new Date(now + 30 * DAY).toISOString());
       }),
       ahead(`events:${space.id}:${month}`, () =>
@@ -116,6 +124,7 @@ async function spacesAhead(school: string | null): Promise<void> {
   }
 }
 
-export async function fetchScreens(userId: string, school: string | null): Promise<void> {
-  await Promise.all([friendsAhead(userId), calendarAhead(userId, school), spacesAhead(school)]);
+export async function fetchScreens(userId: string, school: string | null, left: () => boolean): Promise<void> {
+  const ahead = aheadUnless(left);
+  await Promise.all([friendsAhead(ahead, userId), calendarAhead(ahead, userId, school), spacesAhead(ahead, school)]);
 }

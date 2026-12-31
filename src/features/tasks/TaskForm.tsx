@@ -69,7 +69,7 @@ export default function TaskForm(props: TaskFormProps) {
   const set = (patch: Partial<TaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const eventOptions = [
     { value: '', label: 'No event' },
-    ...events.map((e) => ({ value: e.id, label: `${e.title} · ${formatRangeIn(e.startsAt, e.endsAt, e.timezone)}` })),
+    ...events.map((e) => ({ value: e.id, label: `${e.title} · ${formatRangeIn(e.startsAt, e.endsAt, timezone)}` })),
   ];
 
   function submit(e: FormEvent) {

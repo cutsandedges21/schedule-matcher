@@ -32,14 +32,17 @@ export function Section({
   action,
   children,
   className,
+  tour,
 }: {
   title: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** What the tutorial (features/tour/steps.ts) finds it by. */
+  tour?: string;
 }) {
   return (
-    <section className={className}>
+    <section className={className} data-tour={tour}>
       <div className="flex min-h-touch items-center justify-between gap-3">
         <h2 className="text-heading font-medium">{title}</h2>
         {action}
@@ -59,8 +62,8 @@ export function MoreLink({ to, children }: { to: string; children: ReactNode }) 
   );
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-2xl bg-surface p-5', className)}>{children}</div>;
+export function Card({ children, className, tour }: { children: ReactNode; className?: string; tour?: string }) {
+  return <div data-tour={tour} className={cn('rounded-2xl bg-surface p-5', className)}>{children}</div>;
 }
 
 /** One tappable line in a list. Use with `rowClassName` on a Link or a button. */

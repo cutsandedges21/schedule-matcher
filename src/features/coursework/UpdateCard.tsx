@@ -7,7 +7,7 @@ import { Card } from '@/components/Layout';
 export default function UpdateCard({ daysLeft }: { daysLeft: number }) {
   const isTime = daysLeft === 0;
   return (
-    <Card className="flex items-center justify-between gap-4">
+    <Card tour="omnivox-update" className="flex items-center justify-between gap-4">
       <div className="min-w-0">
         <p className="text-base font-medium">{isTime ? 'Time to check Omnivox again' : `Check again in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`}</p>
         <p className="mt-0.5 text-sm text-muted">{isTime ? 'Log in to see if anything changed.' : 'Or log in now to see if anything changed.'}</p>

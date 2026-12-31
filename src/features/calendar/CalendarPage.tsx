@@ -10,7 +10,7 @@ import { CLASS_COLORS } from '@/domain/color';
 import { shown } from '@/domain/coursework';
 import { classItems } from '@/domain/today';
 import { addMonths, monthDays, monthLabel, monthOf } from '@/domain/month';
-import { browserTimeZone, epochToZoned, formatDateKey, isoWeekday, todayIn, zonedToEpoch } from '@/domain/zonedTime';
+import { TIME_ZONE, epochToZoned, formatDateKey, isoWeekday, todayIn, zonedToEpoch } from '@/domain/zonedTime';
 import { Notice, PageHeader, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { listMyEvents } from '@/features/events/api';
@@ -26,7 +26,7 @@ import MonthGrid, { MonthArrows } from './MonthGrid';
 export default function CalendarPage() {
   const { session, profile } = useAuth();
   const userId = session?.user.id ?? '';
-  const zone = browserTimeZone();
+  const zone = TIME_ZONE;
   const now = useNow();
   const today = todayIn(zone, now);
   const [month, setMonth] = useState(() => monthOf(today));
@@ -111,7 +111,7 @@ export default function CalendarPage() {
           {events.loading && !events.data ? (
             <Spinner inline label="Loading your calendar" />
           ) : (
-            <Section title={picked ? formatDateKey(picked, 'long') : 'Coming up'}>
+            <Section title={picked ? formatDateKey(picked, 'long') : 'Coming up'} tour="agenda">
               {off?.weekday === null && <p className="mb-2 rounded-xl bg-free-dim px-4 py-3 text-base text-free">{off.reason}. No classes.</p>}
               {(items.length > 0 || !off) && (
                 <AgendaList

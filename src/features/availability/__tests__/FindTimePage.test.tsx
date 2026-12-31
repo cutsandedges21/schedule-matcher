@@ -19,13 +19,8 @@ vi.mock('../api', () => ({ fetchSpaceAvailability: async () => [riley] }));
 vi.mock('@/features/sponsors/WhereToMeet', () => ({ default: () => null }));
 
 const me = { userId: 'me', role: 'owner', profile: { username: 'riley', school: null } };
-let zone: string;
 vi.mock('@/features/spaces/SpaceLayout', () => ({
-  useSpace: () => ({ space: { id: 's1', timezone: zone }, members: [me], me }),
-}));
-vi.mock('@/domain/zonedTime', async (original) => ({
-  ...(await original<typeof import('@/domain/zonedTime')>()),
-  browserTimeZone: () => 'America/Toronto',
+  useSpace: () => ({ space: { id: 's1' }, members: [me], me }),
 }));
 
 const { default: FindTimePage } = await import('../FindTimePage');
@@ -52,17 +47,9 @@ afterEach(() => {
 });
 
 describe('FindTimePage', () => {
-  it('says whose clock the times are on, right where they are read', async () => {
-    zone = 'Europe/Paris';
+  it('lists the times that work, and says nothing about a time zone', async () => {
     const times = await find();
     expect(times.getAllByRole('listitem').length).toBeGreaterThan(0);
-    expect(times.getByText('Times are in Paris time.')).toBeDefined();
-  });
-
-  it('says nothing when it is the clock on your wall', async () => {
-    zone = 'America/Toronto';
-    const times = await find();
-    expect(times.getAllByRole('listitem').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Times are in/)).toBeNull();
+    expect(screen.queryByText(/Times are in|time zone/i)).toBeNull();
   });
 });

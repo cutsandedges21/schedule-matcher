@@ -1,8 +1,9 @@
 // src/features/polls/PollsPage.tsx
 import { Link } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { pollIsOpen, type Poll } from '@/domain/polls';
-import { formatInstantIn } from '@/domain/zonedTime';
+import { formatInstantIn, TIME_ZONE } from '@/domain/zonedTime';
 import { buttonClassName } from '@/components/Button';
 import Icon from '@/components/Icon';
 import { Badge, InlineEmpty, Notice, Section, rowClassName } from '@/components/Layout';
@@ -14,7 +15,7 @@ export default function PollsPage() {
   const { space } = useSpace();
   const polls = useAsyncData(() => listPolls(space.id), [space.id], 'Could not load the polls.', `polls:${space.id}`);
   const voted = useAsyncData(myVotedPollIds, [], 'Could not load your votes.', 'polls:voted');
-  const now = Date.now();
+  const now = nowMs();
 
   if (polls.loading && !polls.data) return <Spinner inline label="Loading polls" />;
 
@@ -34,7 +35,7 @@ export default function PollsPage() {
               {poll.eventId
                 ? 'Planned'
                 : isOpen && poll.deadline !== null
-                  ? `Closes ${formatInstantIn(poll.deadline, space.timezone)}`
+                  ? `Closes ${formatInstantIn(poll.deadline, TIME_ZONE)}`
                   : `${poll.options.length} options`}
             </span>
           </span>
@@ -53,7 +54,7 @@ export default function PollsPage() {
       {polls.error && <Notice tone="warning">{polls.error}</Notice>}
 
       {open.length > 0 ? (
-        <ul className="flex flex-col gap-2">{open.map(card)}</ul>
+        <ul data-tour="polls" className="flex flex-col gap-2">{open.map(card)}</ul>
       ) : (
         <InlineEmpty>Nothing to vote on. Ask the group something.</InlineEmpty>
       )}

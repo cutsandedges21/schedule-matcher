@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { addMonths, monthLabel, monthOf } from '@/domain/month';
-import { browserTimeZone, epochToZoned, formatDateKey, timeZoneCity, todayIn, zonedToEpoch } from '@/domain/zonedTime';
+import { TIME_ZONE, epochToZoned, formatDateKey, todayIn, zonedToEpoch } from '@/domain/zonedTime';
 import { buttonClassName } from '@/components/Button';
 import { Notice, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
@@ -17,7 +17,7 @@ import MonthGrid, { MonthArrows } from './MonthGrid';
 
 export default function SpaceCalendarPage() {
   const { space, me } = useSpace();
-  const zone = space.timezone;
+  const zone = TIME_ZONE;
   const now = useNow();
   const today = todayIn(zone, now);
   const [month, setMonth] = useState(() => monthOf(today));
@@ -72,7 +72,7 @@ export default function SpaceCalendarPage() {
           </Section>
         )}
 
-        <div className="flex gap-2">
+        <div data-tour="calendar-add" className="flex gap-2">
           <Link to={`/spaces/${space.id}/availability`} className={buttonClassName('primary', 'flex-1')}>
             Find a time
           </Link>
@@ -80,11 +80,6 @@ export default function SpaceCalendarPage() {
             New event
           </Link>
         </div>
-
-        {/* Only worth saying when it is not the clock on their wall. */}
-        {zone !== browserTimeZone() && (
-          <p className="text-sm text-muted">Times are in {timeZoneCity(zone)} time.</p>
-        )}
       </div>
     </div>
   );

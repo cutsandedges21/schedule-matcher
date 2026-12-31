@@ -1,6 +1,8 @@
 // src/features/auth/IntroQuestions.tsx
 import { useRef, useState } from 'react';
 import Button from '@/components/Button';
+import Icon from '@/components/Icon';
+import StickyAction from '@/components/StickyAction';
 import {
   QUESTIONS,
   payoff,
@@ -28,6 +30,9 @@ const PHOTO = { src: '/about/us-4.jpg', alt: 'Me at work in a black shirt' };
  *
  * Answers live here and nowhere else. They are never written to Supabase, to
  * localStorage, or to app_events; when this component unmounts they are gone.
+ *
+ * A slip is one tap to undo: the arrow goes back a question, and the answer
+ * given there stays marked.
  *
  * Unlike AboutIntro there is no timer: the student advances on tap, so a fast
  * reader moves immediately and a slow one takes as long as they like. That is
@@ -64,6 +69,26 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
     setIndex((current) => current + 1);
   }
 
+  function goBack() {
+    // Counts as a tap too, or the second half of a double-tap would answer.
+    lastChoiceAt.current = Date.now();
+    setIndex((current) => Math.max(0, current - 1));
+  }
+
+  // On the first question it only keeps its place, so nothing jumps on the second.
+  const back = (
+    <button
+      type="button"
+      aria-label="Previous question"
+      onClick={goBack}
+      className={`mt-4 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface active:bg-raised ${
+        index === 0 ? 'invisible' : ''
+      }`}
+    >
+      <Icon name="arrow-left" className="h-5 w-5" />
+    </button>
+  );
+
   if (index < QUESTIONS.length) {
     const question = QUESTIONS[index];
 
@@ -82,6 +107,8 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
           ))}
         </div>
 
+        {back}
+
         {/* Keyed by index so React remounts on every answer and the enter
             animation actually replays — without the key it is one element
             whose text changed, and CSS animations do not re-fire for that. */}
@@ -97,7 +124,9 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
                 key={option.value}
                 type="button"
                 onClick={() => choose(question.id, option.value)}
-                className="min-h-[68px] rounded-2xl bg-surface px-6 py-4 text-left text-lg font-medium leading-snug active:bg-ink active:text-night"
+                className={`min-h-[68px] rounded-2xl bg-surface px-6 py-4 text-left text-lg font-medium leading-snug active:bg-ink active:text-night ${
+                  answers[question.id] === option.value ? 'ring-2 ring-inset ring-ink' : ''
+                }`}
               >
                 {option.label}
               </button>
@@ -113,7 +142,8 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
   const result = payoff(answers as Answers);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
+      {back}
       <div className="question-enter flex flex-1 flex-col justify-center gap-5">
         <p className="text-base text-muted">{result.recap}</p>
 
@@ -149,9 +179,11 @@ export default function IntroQuestions({ onDone }: { onDone: () => void }) {
         <p className="text-lg font-medium leading-snug">{result.signoff}</p>
       </div>
 
-      <Button onClick={onDone} className="w-full">
-        Continue
-      </Button>
+      <StickyAction>
+        <Button onClick={onDone} className="w-full">
+          Continue
+        </Button>
+      </StickyAction>
     </main>
   );
 }

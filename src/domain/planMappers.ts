@@ -13,7 +13,7 @@ import {
   type MemberAvailability,
   type MemberStatus,
 } from './availability';
-import { DEFAULT_TIME_ZONE } from './zonedTime';
+import { TIME_ZONE } from './zonedTime';
 
 const ms = (iso: string) => Date.parse(iso);
 const msOrNull = (iso: string | null) => (iso ? Date.parse(iso) : null);
@@ -27,7 +27,7 @@ export const EVENT_COLUMNS =
 
 export interface EventRow {
   id: string;
-  space_id: string;
+  space_id: string | null;
   title: string;
   description: string | null;
   location: string | null;
@@ -302,7 +302,7 @@ export function availabilityToMembers(
     return {
       id: row.user_id,
       label: labelOf(row.user_id),
-      timezone: row.timezone ?? DEFAULT_TIME_ZONE,
+      timezone: row.timezone ?? TIME_ZONE,
       status,
       weekly: (row.classes ?? []).map((c) => ({
         days: c.days,

@@ -1,17 +1,23 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { usernameSchema } from '@/domain/schema';
 import { detectInstallPlatform } from '@/domain/platform';
 import { iconNeedsReload } from '@/lib/appIcon';
 import { isStandalone } from '@/lib/installPrompt';
+import { isAppleTouch } from '@/lib/push';
 import { newCopyStaysIn, useSignInCode } from '@/lib/staySignedIn';
 import { useAuth } from './AuthProvider';
 import { consumeRedirect } from './redirect';
+import { useUsernameCheck } from './useUsernameCheck';
 import Button from '@/components/Button';
 import InstallInstructions from '@/components/InstallInstructions';
+import Icon from '@/components/Icon';
 import { PageHeader } from '@/components/Layout';
+import StickyAction from '@/components/StickyAction';
 import CollegeButtons from '@/features/school/CollegeButtons';
+import AcceptDocuments from '@/features/legal/AcceptDocuments';
+import { useTour } from '@/features/tour/TourHost';
 import AboutIntro from './AboutIntro';
 import IconStep from './IconStep';
 import IntroQuestions from './IntroQuestions';
@@ -36,16 +42,43 @@ async function profileExists(userId: string): Promise<boolean> {
   return data !== null;
 }
 
-/** Survives the reload between picking an icon and adding the app. */
-const PICKED_KEY = 'sm:icon-picked';
+const TAKEN = 'That username is taken. Try another.';
 
-type Step = 'icon' | 'install' | 'intro' | 'questions' | 'username';
+const STEPS = ['icon', 'install', 'intro', 'questions', 'username'] as const;
+type Step = (typeof STEPS)[number];
+
+/**
+ * How far they got. Survives the reload between picking an icon and adding the
+ * app, and any other: a phone throws a tab away while its owner is off reading
+ * a message, and starting over is where people give up.
+ */
+const STEP_KEY = 'sm:onboarding-step';
+
+function savedStep(): Step | null {
+  try {
+    const saved = sessionStorage.getItem(STEP_KEY);
+    return STEPS.find((step) => step === saved) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStep(step: Step | null): void {
+  try {
+    if (step) sessionStorage.setItem(STEP_KEY, step);
+    else sessionStorage.removeItem(STEP_KEY);
+  } catch {
+    /* Private windows can refuse. A reload then starts over. */
+  }
+}
 
 function firstStep(): Step {
-  if (isStandalone()) return 'intro';
-  // On a computer the icon can change at any time, so there it is not asked.
-  if (!detectInstallPlatform(navigator.userAgent)) return 'install';
-  return sessionStorage.getItem(PICKED_KEY) ? 'install' : 'icon';
+  // A computer has no home screen, so there both of the first two are left out.
+  const hasHomeScreen = detectInstallPlatform(navigator.userAgent) !== null || isAppleTouch();
+  const toInstall = hasHomeScreen && !isStandalone();
+  const saved = savedStep();
+  if (saved && (toInstall || STEPS.indexOf(saved) >= STEPS.indexOf('intro'))) return saved;
+  return toInstall ? 'icon' : 'intro';
 }
 
 export default function OnboardingPage() {
@@ -56,10 +89,14 @@ export default function OnboardingPage() {
   const [error, setError] = useState<string | null>(null);
   const [schoolError, setSchoolError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** The privacy policy and the terms come before every step, also for someone who comes back halfway. */
+  const [accepted, setAccepted] = useState(false);
+  const afterDocuments = useCallback(() => setAccepted(true), []);
   /**
-   * icon → install → intro → questions → username. The icon comes before the
-   * app is added because a phone keeps the one it was added with. Install leads, so that everything
-   * after it happens in the app the student is actually going to keep using.
+   * icon → install → intro → questions → username, then the tutorial. The icon
+   * comes before the app is added because a phone keeps the one it was added
+   * with. Install leads, so that everything after it happens in the app the
+   * student is actually going to keep using.
    *
    * On iPhone a home-screen app gets its own storage container, separate from
    * Safari's, so anyone who follows the instructions and switches over arrives
@@ -74,6 +111,13 @@ export default function OnboardingPage() {
    * previous attempt and has come back through the installed app.
    */
   const [step, setStep] = useState<Step>(firstStep);
+  useEffect(() => saveStep(step), [step]);
+
+  const nameIs = useUsernameCheck(username, session?.user.id);
+
+  // Fetched while they are still reading, so the tutorial opens right on Finish.
+  const tour = useTour();
+  useEffect(() => tour?.preload(), [tour]);
 
   // Only Apple's browsers know this word, and only there is the new copy signed out.
   useSignInCode(step === 'install' && 'standalone' in navigator, true);
@@ -87,7 +131,9 @@ export default function OnboardingPage() {
   const destination = useRef('/');
 
   function finish() {
-    navigate(destination.current, { replace: true });
+    saveStep(null);
+    if (tour) void tour.start({ returnTo: destination.current, fresh: true });
+    else navigate(destination.current, { replace: true });
   }
 
   /**
@@ -113,7 +159,7 @@ export default function OnboardingPage() {
     const parsed = usernameSchema.safeParse(username.trim().toLowerCase());
     setError(parsed.success ? null : parsed.error.issues[0].message);
     setSchoolError(school ? null : 'Pick your college to finish.');
-    if (!parsed.success || !school) return;
+    if (!parsed.success || !school || nameIs === 'taken') return;
 
     setSaving(true);
     const { error: insertError } = await supabase.from('profiles').insert({
@@ -123,7 +169,6 @@ export default function OnboardingPage() {
       avatar_url: session!.user.user_metadata.avatar_url ?? null,
       school,
     });
-    setSaving(false);
 
     if (insertError) {
       if (insertError.code === '23505' && (await profileExists(session!.user.id))) {
@@ -132,9 +177,10 @@ export default function OnboardingPage() {
         await afterProfileSaved();
         return;
       }
+      setSaving(false);
       setError(
         insertError.code === '23505'
-          ? 'That username is taken. Try another.'
+          ? TAKEN
           : 'Could not save your username. Try again.'
       );
       return;
@@ -144,15 +190,18 @@ export default function OnboardingPage() {
   }
 
   function afterIcon() {
-    sessionStorage.setItem(PICKED_KEY, '1');
+    // Written now rather than after the next draw: the reload does not wait.
+    saveStep('install');
     if (!iconNeedsReload()) setStep('install');
   }
+
+  if (!accepted) return <AcceptDocuments onDone={afterDocuments} />;
 
   if (step === 'icon') return <IconStep onPicked={afterIcon} />;
 
   if (step === 'install') {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))]">
         {/*
           A concrete consequence rather than an adjective. "Convenient" persuades
           nobody; what is true of a bookmark buried in a tab list, and every
@@ -180,21 +229,23 @@ export default function OnboardingPage() {
           {newCopyStaysIn() ? 'You should already be signed in.' : 'You might have to sign in once more.'}
         </p>
 
-        <Button onClick={() => setStep('intro')} className="mt-4 w-full">
-          I&rsquo;ve added it
-        </Button>
+        <StickyAction>
+          <Button onClick={() => setStep('intro')} className="w-full">
+            I&rsquo;ve added it
+          </Button>
 
-        {/*
-          The escape stays, quietly. The app is a PWA and genuinely does work in
-          a browser, so a button claiming otherwise would be a lie — and on iOS
-          only Safari and Chrome can install at all, so a student in an in-app
-          browser (Instagram, Snapchat) physically cannot complete this step.
-          Removing the way out would strand exactly those people on the screen
-          before they have an account.
-        */}
-        <Button variant="ghost" onClick={() => setStep('intro')} className="mt-1 w-full">
-          Skip, use it in the browser
-        </Button>
+          {/*
+            The escape stays, quietly. The app is a PWA and genuinely does work in
+            a browser, so a button claiming otherwise would be a lie — and on iOS
+            only Safari and Chrome can install at all, so a student in an in-app
+            browser (Instagram, Snapchat) physically cannot complete this step.
+            Removing the way out would strand exactly those people on the screen
+            before they have an account.
+          */}
+          <Button variant="ghost" onClick={() => setStep('intro')} className="mt-1 w-full">
+            Skip, use it in the browser
+          </Button>
+        </StickyAction>
       </main>
     );
   }
@@ -207,8 +258,10 @@ export default function OnboardingPage() {
     return <IntroQuestions onDone={afterQuestions} />;
   }
 
+  const problem = error ?? (nameIs === 'taken' ? TAKEN : null);
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))]">
       <PageHeader title="Pick a username" subtitle="It’s how friends find you." />
 
       <form onSubmit={handleSubmit} className="mt-7 flex flex-1 flex-col">
@@ -218,7 +271,10 @@ export default function OnboardingPage() {
           <input
             id="username"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              setError(null);
+            }}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -227,12 +283,11 @@ export default function OnboardingPage() {
             className="h-[60px] w-full bg-transparent px-1.5 outline-none"
             style={{ fontSize: '1.25rem' }}
           />
+          {!problem && nameIs === 'free' && <Icon name="check" className="h-5 w-5 shrink-0" />}
         </div>
-        {error ? (
-          <p id="username-help" className="mt-2 text-base text-coral">{error}</p>
-        ) : (
-          <p id="username-help" className="mt-2 text-sm text-muted">Lowercase letters, numbers and underscores.</p>
-        )}
+        <p id="username-help" role="status" className={`mt-2 ${problem ? 'text-base text-coral' : 'text-sm text-muted'}`}>
+          {problem ?? (nameIs === 'free' ? 'Nobody has that one yet.' : 'Lowercase letters, numbers and underscores.')}
+        </p>
 
         {/* Required: breaks and days off come from it, here and on friends' screens. */}
         <fieldset className="mt-8" aria-describedby="school-help">
@@ -251,11 +306,11 @@ export default function OnboardingPage() {
           />
         </fieldset>
 
-        <div className="mt-auto pt-8">
+        <StickyAction>
           <Button type="submit" disabled={saving} className="w-full">
             {saving ? 'Saving…' : 'Finish'}
           </Button>
-        </div>
+        </StickyAction>
       </form>
     </main>
   );

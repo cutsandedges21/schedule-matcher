@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { memberBusy } from '@/domain/availability';
 import { overlapsAny } from '@/domain/intervals';
-import type { SpaceMember } from '@/domain/spaceMappers';
+import type { EventPerson } from './api';
 import { fetchSpaceAvailability } from '@/features/availability/api';
 
 export interface ConflictReport {
@@ -22,8 +22,9 @@ export interface ConflictReport {
  * form still works, it just has no warning to show.
  */
 export function useConflicts(
-  spaceId: string,
-  members: readonly SpaceMember[],
+  /** Null for a plan in no space, which has nobody's schedules to go by. */
+  spaceId: string | null,
+  members: readonly EventPerson[],
   viewerId: string,
   memberIds: readonly string[],
   start: number | null,
@@ -34,7 +35,7 @@ export function useConflicts(
   const idsKey = [...memberIds].sort().join(',');
 
   useEffect(() => {
-    if (start === null || end === null || end <= start || idsKey === '') {
+    if (spaceId === null || start === null || end === null || end <= start || idsKey === '') {
       setReport(null);
       return;
     }

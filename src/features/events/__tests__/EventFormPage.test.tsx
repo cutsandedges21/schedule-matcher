@@ -14,18 +14,13 @@ vi.mock('../api', () => ({
 vi.mock('../useConflicts', () => ({ useConflicts: () => null }));
 
 const me = { userId: 'me', role: 'owner', profile: { username: 'riley' } };
-let zone: string;
 vi.mock('@/features/spaces/SpaceLayout', () => ({
-  useSpace: () => ({ space: { id: 's1', name: 'Calc 2 crew', timezone: zone }, members: [me], me }),
-}));
-vi.mock('@/domain/zonedTime', async (original) => ({
-  ...(await original<typeof import('@/domain/zonedTime')>()),
-  browserTimeZone: () => 'America/Toronto',
+  useSpace: () => ({ space: { id: 's1', name: 'Calc 2 crew' }, members: [me], me }),
 }));
 
 const { default: EventFormPage } = await import('../EventFormPage');
 
-/** Three in the afternoon in Paris, nine in the morning in Montreal. */
+/** Nine in the morning in Montreal. */
 const START = Date.parse('2027-02-02T14:00:00Z');
 const END = Date.parse('2027-02-02T15:00:00Z');
 
@@ -57,33 +52,24 @@ afterEach(() => {
 });
 
 describe('EventFormPage', () => {
-  it('plans on the space’s clock, and says so in plain sight when it is not yours', async () => {
-    zone = 'Europe/Paris';
+  it('plans on Montreal’s clock, and never mentions a time zone', async () => {
     await open('/spaces/s1/events/new');
-    expect(screen.getByText('Times are in Paris time.').closest('details')).toBeNull();
+    expect(screen.queryByText(/Times are in|time zone/i)).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
 
     type('What is it?', 'Study session');
     type('Date', '2027-02-02');
-    type('Starts', '15:00');
-    type('Ends', '16:00');
+    type('Starts', '09:00');
+    type('Ends', '10:00');
     await press('Create event');
     expect(api.createEvent).toHaveBeenCalledWith(
       's1',
-      expect.objectContaining({ startsAt: START, endsAt: END, timezone: 'Europe/Paris' }),
+      expect.objectContaining({ startsAt: START, endsAt: END, timezone: 'America/Toronto' }),
       null,
     );
   });
 
-  it('says nothing when it is the clock on your wall, and never offers another', async () => {
-    zone = 'America/Toronto';
-    await open('/spaces/s1/events/new');
-    expect(screen.queryByText(/Times are in/)).toBeNull();
-    expect(screen.queryByText(/time zone/i)).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
-  });
-
-  it('leaves an event on the clock it was planned in', async () => {
-    zone = 'America/Toronto';
+  it('shows an event from when spaces had a clock of their own on Montreal’s, at the same moment', async () => {
     api.getEvent.mockResolvedValue({
       id: 'e1',
       spaceId: 's1',
@@ -102,14 +88,13 @@ describe('EventFormPage', () => {
       attendees: [],
     } satisfies SpaceEvent);
     await open('/spaces/s1/events/e1/edit');
-    expect([valueOf('Starts'), valueOf('Ends')]).toEqual(['15:00', '16:00']);
-    expect(screen.getByText('Times are in Paris time.')).toBeDefined();
+    expect([valueOf('Starts'), valueOf('Ends')]).toEqual(['09:00', '10:00']);
 
     type('What is it?', 'Study session, moved upstairs');
     await press('Save changes');
     expect(api.updateEvent).toHaveBeenCalledWith(
       'e1',
-      expect.objectContaining({ startsAt: START, endsAt: END, timezone: 'Europe/Paris' }),
+      expect.objectContaining({ startsAt: START, endsAt: END, timezone: 'America/Toronto' }),
     );
   });
 });

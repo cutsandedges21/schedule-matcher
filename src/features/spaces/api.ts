@@ -67,7 +67,6 @@ export interface SpaceDraft {
   name: string;
   kind: SpaceKind;
   description: string;
-  timezone: string;
 }
 
 export async function createSpace(draft: SpaceDraft): Promise<string> {
@@ -75,7 +74,6 @@ export async function createSpace(draft: SpaceDraft): Promise<string> {
     p_name: draft.name,
     p_kind: draft.kind,
     p_description: draft.description,
-    p_timezone: draft.timezone,
   });
   throwIfError(error, 'Could not create the space.');
   return data as string;
@@ -83,7 +81,7 @@ export async function createSpace(draft: SpaceDraft): Promise<string> {
 
 export async function updateSpace(
   spaceId: string,
-  patch: Partial<Omit<SpaceDraft, 'timezone'> & { membersCanInvite: boolean }>
+  patch: Partial<SpaceDraft & { membersCanInvite: boolean }>
 ): Promise<Space> {
   const row: Record<string, unknown> = {};
   if (patch.name !== undefined) row.name = patch.name;

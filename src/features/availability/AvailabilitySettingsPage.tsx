@@ -1,12 +1,13 @@
 // src/features/availability/AvailabilitySettingsPage.tsx
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
 import { draftToInstants } from '@/domain/events';
 import {
-  browserTimeZone,
+  TIME_ZONE,
   formatRangeIn,
   isDateKey,
   parseTimeInput,
@@ -21,11 +22,10 @@ import Icon from '@/components/Icon';
 import { Badge, Card, Notice, PageHeader, Section } from '@/components/Layout';
 import SegmentedControl from '@/components/SegmentedControl';
 import Spinner from '@/components/Spinner';
-import TimeZoneSelect from '@/components/TimeZoneSelect';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import TermSection from '@/features/school/TermSection';
-import { addBlock, deleteBlock, getMyAvailability, savePreferences, saveTimezone } from './api';
+import { addBlock, deleteBlock, getMyAvailability, savePreferences } from './api';
 
 const KIND_OPTIONS: { value: 'busy' | 'free'; label: string }[] = [
   { value: 'busy', label: 'I’m busy' },
@@ -41,10 +41,9 @@ export default function AvailabilitySettingsPage() {
   const data = useAsyncData(() => getMyAvailability(userId), [userId], 'Could not load your availability.', 'availability:mine');
 
   // Only what has been picked and not saved, so the saved values can still arrive.
-  const [pickedZone, setPickedZone] = useState<string | null>(null);
   const [edited, setEdited] = useState<AvailabilityPreferences | null>(null);
   const [kind, setKind] = useState<'busy' | 'free'>('busy');
-  const [date, setDate] = useState(() => todayIn(browserTimeZone(), Date.now()));
+  const [date, setDate] = useState(() => todayIn(TIME_ZONE, nowMs()));
   const [start, setStart] = useState(13 * 60);
   const [end, setEnd] = useState(15 * 60);
   const [label, setLabel] = useState('');
@@ -53,22 +52,7 @@ export default function AvailabilitySettingsPage() {
   if (data.loading && !data.data) return <Spinner label="Loading your availability" />;
 
   const saved = data.data;
-  const displayZone = saved?.timezone ?? browserTimeZone();
-  const zone = pickedZone ?? displayZone;
   const prefs = edited ?? saved?.preferences ?? null;
-
-  function saveZone() {
-    void run(async () => {
-      try {
-        await saveTimezone(userId, zone);
-        await data.reload();
-        setPickedZone(null);
-        toast('Time zone saved.');
-      } catch (caught) {
-        toast(messageOf(caught, 'Could not save your time zone.'), 'error');
-      }
-    });
-  }
 
   function savePrefs() {
     if (!prefs) return;
@@ -93,8 +77,8 @@ export default function AvailabilitySettingsPage() {
     setBlockError(null);
     if (!isDateKey(date)) return setBlockError('Pick a date.');
     if (start === end) return setBlockError('The end has to be after the start.');
-    const { startsAt, endsAt } = draftToInstants({ date, startMinute: start, endMinute: end, timezone: displayZone });
-    if (endsAt <= Date.now()) return setBlockError('That time has already passed.');
+    const { startsAt, endsAt } = draftToInstants({ date, startMinute: start, endMinute: end, timezone: TIME_ZONE });
+    if (endsAt <= nowMs()) return setBlockError('That time has already passed.');
 
     void run(async () => {
       try {
@@ -129,7 +113,7 @@ export default function AvailabilitySettingsPage() {
 
       <TermSection />
 
-      <Section title="Just this once">
+      <Section title="Just this once" tour="just-once">
         <Card>
           <form onSubmit={add} className="flex flex-col gap-4">
             <SegmentedControl label="This time I am" options={KIND_OPTIONS} value={kind} onChange={setKind} />
@@ -177,7 +161,7 @@ export default function AvailabilitySettingsPage() {
                   <span className="block truncate text-base font-medium">
                     {block.label ?? (block.kind === 'busy' ? 'Busy' : 'Free')}
                   </span>
-                  <span className="block truncate text-sm text-muted">{formatRangeIn(block.start, block.end, displayZone)}</span>
+                  <span className="block truncate text-sm text-muted">{formatRangeIn(block.start, block.end, TIME_ZONE)}</span>
                 </span>
                 {block.label && <Badge tone={block.kind === 'busy' ? 'grey' : 'green'}>{block.kind === 'busy' ? 'Busy' : 'Free'}</Badge>}
                 <button
@@ -196,7 +180,7 @@ export default function AvailabilitySettingsPage() {
       </Section>
 
       {prefs && (
-        <Section title="Hours you like">
+        <Section title="Hours you like" tour="hours">
           <Card className="flex flex-col gap-4">
             <p className="text-base text-muted">Times outside these still show up, just lower in the list.</p>
             <div className="grid grid-cols-2 gap-2">
@@ -236,18 +220,6 @@ export default function AvailabilitySettingsPage() {
           </Card>
         </Section>
       )}
-
-      <Section title="Time zone">
-        <Card className="flex flex-col gap-3">
-          <TimeZoneSelect value={zone} onChange={setPickedZone} label="Your classes are in" />
-          {!saved?.timezone && <p className="text-sm text-butter">Not saved yet. Spaces assume Montreal until you save.</p>}
-          {zone !== saved?.timezone && (
-            <Button variant="secondary" disabled={busy} onClick={saveZone}>
-              Save time zone
-            </Button>
-          )}
-        </Card>
-      </Section>
     </main>
   );
 }

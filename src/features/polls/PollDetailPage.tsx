@@ -1,6 +1,7 @@
 // src/features/polls/PollDetailPage.tsx
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { messageOf } from '@/lib/supabaseErrors';
@@ -15,7 +16,7 @@ import {
   type PollOption,
 } from '@/domain/polls';
 import { joinNames } from '@/domain/plan';
-import { formatInstantIn } from '@/domain/zonedTime';
+import { formatInstantIn, TIME_ZONE } from '@/domain/zonedTime';
 import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -55,7 +56,7 @@ export default function PollDetailPage() {
   const data = poll.data;
   if (!data) return <Notice tone="warning">{poll.error ?? 'This poll was deleted.'}</Notice>;
 
-  const now = Date.now();
+  const now = nowMs();
   const open = pollIsOpen(data, now);
   const res = results.data;
   const outcome = res ? pollOutcome(res) : { kind: 'hidden' as const };
@@ -146,7 +147,7 @@ export default function PollDetailPage() {
         <p className="mt-2 text-base text-muted">
           {open ? (data.allowMultiple ? 'Pick all that work.' : 'Pick one.') : 'Closed.'}
           {data.anonymous && ' Nobody sees who picked what.'}
-          {open && data.deadline !== null && ` Closes ${formatInstantIn(data.deadline, space.timezone)}.`}
+          {open && data.deadline !== null && ` Closes ${formatInstantIn(data.deadline, TIME_ZONE)}.`}
         </p>
       </header>
 
@@ -179,7 +180,7 @@ export default function PollDetailPage() {
         </Notice>
       )}
 
-      <div>
+      <div data-tour="poll-options">
         <ul className="flex flex-col gap-2">
           {data.options.map((option) => {
             const result = res?.options.find((o) => o.id === option.id);

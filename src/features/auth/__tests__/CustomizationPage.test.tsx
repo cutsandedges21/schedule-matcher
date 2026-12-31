@@ -6,8 +6,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '@/domain/types';
 
-const TESTER = 'schedulematcher.info@gmail.com';
-let email = TESTER;
 let start: string | null = null;
 
 /** Every write, with a handle to let it succeed or fail when the test says so. */
@@ -30,7 +28,7 @@ vi.mock('../AuthProvider', () => ({
   useAuth: () => {
     const [profile, setProfile] = useState<Partial<Profile>>({ id: 'me', username: 'riley', school: 'vanier', banner: start });
     return {
-      session: { user: { id: 'me', email } },
+      session: { user: { id: 'me' } },
       profile,
       patchProfile: (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch })),
     };
@@ -39,8 +37,7 @@ vi.mock('../AuthProvider', () => ({
 
 const { default: CustomizationPage } = await import('../CustomizationPage');
 
-function open(as: string, banner: string | null) {
-  email = as;
+function open(banner: string | null) {
   start = banner;
   writes = [];
   render(
@@ -56,8 +53,8 @@ const picked = () => screen.getAllByRole<HTMLInputElement>('radio').filter((r) =
 afterEach(cleanup);
 
 describe('CustomizationPage', () => {
-  it('offers the banner and nothing else, and saves only that', async () => {
-    open(TESTER, null);
+  it('offers everyone the banner and nothing else, and saves only that', async () => {
+    open(null);
     expect(screen.getAllByRole('group')).toHaveLength(1);
     expect(screen.getAllByRole('radio')).toHaveLength(25);
     expect(picked()).toEqual(['None']);
@@ -71,7 +68,7 @@ describe('CustomizationPage', () => {
   });
 
   it('goes back to the saved banner when a save fails, and says so', async () => {
-    open(TESTER, 'hue-120');
+    open('hue-120');
     await pick('Red');
     await finish(0, true);
     await pick('Blue');
@@ -82,7 +79,7 @@ describe('CustomizationPage', () => {
 
   // Trying colours on a bad connection: neither of these was ever saved.
   it('does not settle on a banner that was never saved', async () => {
-    open(TESTER, 'hue-120');
+    open('hue-120');
     await pick('Red');
     await pick('Blue');
     await finish(0, false);
@@ -92,17 +89,10 @@ describe('CustomizationPage', () => {
   });
 
   it('keeps a banner from before the wheel pickable', async () => {
-    open(TESTER, 'dusk');
+    open('dusk');
     expect(picked()).toEqual(['Dusk']);
     await pick('Red');
     await pick('Dusk');
     expect(writes.at(-1)?.values).toEqual({ banner: 'dusk' });
-  });
-
-  it('shows everyone else what is coming, with nothing to pick', () => {
-    open('someone.else@gmail.com', null);
-    expect(screen.getByText('Banners are coming soon.')).toBeDefined();
-    expect(screen.getAllByText('@riley')).toHaveLength(2);
-    expect(screen.queryByRole('radio')).toBeNull();
   });
 });

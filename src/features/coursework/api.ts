@@ -36,6 +36,13 @@ export async function loadCoursework(): Promise<Coursework | null> {
   };
 }
 
+/** Whether this student has any of it. The tutorial only shows what they will find in their own app. */
+export async function hasCoursework(): Promise<boolean> {
+  const { data, error } = await supabase.from('coursework_sync').select('enabled').maybeSingle();
+  throwIfError(error, FAILED);
+  return data !== null;
+}
+
 export function useCoursework() {
   return useAsyncData(loadCoursework, [], FAILED, 'coursework:mine');
 }

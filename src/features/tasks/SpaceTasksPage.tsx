@@ -1,6 +1,7 @@
 // src/features/tasks/SpaceTasksPage.tsx
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { nowMs } from '@/lib/pretend';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import {
@@ -11,6 +12,7 @@ import {
   type SpaceTask,
   type TaskView,
 } from '@/domain/tasks';
+import { TIME_ZONE } from '@/domain/zonedTime';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import { InlineEmpty, Notice } from '@/components/Layout';
@@ -40,7 +42,7 @@ export default function SpaceTasksPage() {
   const [params, setParams] = useSearchParams();
   const tasks = useAsyncData(() => listSpaceTasks(space.id), [space.id], 'Could not load the tasks.', `tasks:${space.id}`);
   const events = useAsyncData(
-    () => listSpaceEvents(space.id, new Date().toISOString(), new Date(Date.now() + 120 * 86_400_000).toISOString()),
+    () => listSpaceEvents(space.id, new Date(nowMs()).toISOString(), new Date(nowMs() + 120 * 86_400_000).toISOString()),
     [space.id],
     'Could not load events.',
     `events:${space.id}:ahead`
@@ -83,7 +85,7 @@ export default function SpaceTasksPage() {
     role: me.role,
     labelOf,
     usernameOf,
-    timezone: space.timezone,
+    timezone: TIME_ZONE,
     nowMs: now,
     expanded: expanded === task.id,
     onToggleExpanded: () => setExpanded(expanded === task.id ? null : task.id),
@@ -105,7 +107,7 @@ export default function SpaceTasksPage() {
     editor && (
       <TaskForm
         spaceId={space.id}
-        timezone={space.timezone}
+        timezone={TIME_ZONE}
         members={members}
         viewerId={me.userId}
         events={events.data ?? []}
@@ -189,7 +191,7 @@ export default function SpaceTasksPage() {
           })}
 
           {loose.length > 0 ? (
-            <ul className="flex flex-col gap-2">
+            <ul data-tour="tasks" className="flex flex-col gap-2">
               {loose.map((task) => (
                 <li key={task.id}>
                   <TaskItem {...itemProps(task)} />

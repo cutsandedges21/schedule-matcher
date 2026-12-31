@@ -1,42 +1,19 @@
 // src/features/auth/CustomizationPage.tsx
 import { useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { canPickCosmetics } from '@/domain/beta';
 import ProfileCard from '@/features/friends/ProfileCard';
 import BackButton from '@/components/BackButton';
-import { Notice, PageHeader, Section } from '@/components/Layout';
+import { Notice, PageHeader } from '@/components/Layout';
 import BannerPicker from './BannerPicker';
 import { useAuth } from './AuthProvider';
 
 export default function CustomizationPage() {
-  const { session, profile, patchProfile } = useAuth();
+  const { profile, patchProfile } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const saved = useRef(profile?.banner ?? null);
   const latest = useRef(saved.current);
 
   if (!profile) return null;
-
-  // Private beta. The nav row on Settings is visible to everyone now, so
-  // anyone can land here — testers get the real picker below, everyone else
-  // gets a "coming soon" placeholder instead of a silent bounce back to
-  // Settings. This is still only a UI gate, not enforcement — profiles_update
-  // still permits the write. See domain/beta.ts.
-  if (!canPickCosmetics(session?.user.email, session?.user.id)) {
-    return (
-      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-2">
-        <BackButton to="/settings" />
-        <PageHeader title="Your friend card" subtitle="Banners are coming soon." />
-
-        {/* Their own card twice, so nobody has to imagine the difference. */}
-        <Section title="You, right now">
-          <ProfileCard profile={profile} />
-        </Section>
-        <Section title="What&rsquo;s coming">
-          <ProfileCard profile={{ ...profile, banner: 'dusk' }} />
-        </Section>
-      </main>
-    );
-  }
 
   /**
    * Optimistic: patch the cached profile first so the card changes under the

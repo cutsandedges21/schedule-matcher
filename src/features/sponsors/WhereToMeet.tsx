@@ -41,7 +41,7 @@ export default function WhereToMeet({
   if (!show || !userId || sponsors.length === 0) return null;
 
   return (
-    <Section title="Where to meet">
+    <Section title="Where to meet" tour="where-to-meet">
       {/* A swipeable row on a phone, with the next card peeking in. A mouse
           cannot swipe, so on a laptop they stack. */}
       <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">

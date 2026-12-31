@@ -3,7 +3,7 @@ import type { Break } from '@/domain/schoolWeek';
 import { WEEKDAYS, WEEKDAY_INITIALS } from '@/domain/constants';
 import {
   addDays,
-  browserTimeZone,
+  TIME_ZONE,
   daysBetween,
   eachDateKey,
   formatDateKey,
@@ -33,7 +33,7 @@ interface Props {
  * again, and every school day left until then.
  */
 export default function BreakCard({ onBreak, onShowClasses, name }: Props) {
-  const today = todayIn(browserTimeZone(), useNow());
+  const today = todayIn(TIME_ZONE, useNow());
   const { reason, backOn } = onBreak;
   const daysLeft = backOn ? daysBetween(today, backOn) : 0;
   const days = backOn && daysLeft > 0 ? schoolDaysUntil(backOn, today) : [];

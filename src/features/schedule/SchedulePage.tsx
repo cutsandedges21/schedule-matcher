@@ -242,7 +242,7 @@ export default function SchedulePage() {
       <div className="mx-4 mt-2 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
         {classes.length > 0 && omnivox && <NavRow to="/coursework/connect" label="Update from Omnivox" description="Log in to see if your classes changed" />}
         {classes.length > 0 && <NavRow to="/upload" label={omnivox ? 'Use a screenshot instead' : 'New schedule'} description="Upload another screenshot" />}
-        <NavRow to="/schedule/availability" label="Breaks and hours" description="Days off, busy times, your time zone" />
+        <NavRow to="/schedule/availability" label="Breaks and hours" description="Days off, busy times, hours you like" />
       </div>
     </main>
   );

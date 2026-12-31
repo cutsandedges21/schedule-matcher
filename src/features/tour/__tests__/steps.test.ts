@@ -1,0 +1,48 @@
+// src/features/tour/__tests__/steps.test.ts
+import { describe, expect, it } from 'vitest';
+import { PARTS, tourSteps } from '../steps';
+
+
+describe.each([
+  ['a phone', false, false],
+  ['a computer', true, false],
+  ['a phone, with Omnivox', false, true],
+  ['a computer, with Omnivox', true, true],
+])('the stops on %s', (_name, wide, omnivox) => {
+  const steps = tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox }, wide);
+
+  it('have a name of their own', () => {
+    expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
+  });
+
+  it('go through every part, once, in order', () => {
+    const order = steps.map((s) => s.part).filter((part, i, all) => part !== all[i - 1]);
+    expect(order).toEqual(PARTS.map((p) => p.id));
+  });
+
+  it('are short enough to read', () => {
+    for (const { id, title, body } of steps) {
+      expect(title.split(' ').length, id).toBeLessThanOrEqual(5);
+      expect(body.split(' ').length, id).toBeLessThanOrEqual(32);
+    }
+  });
+
+  it('cover every page in the menu and every page of Settings', () => {
+    const pages = new Set(steps.map((s) => s.path.split('?')[0]));
+    for (const page of ['/', '/schedule', '/compare', '/spaces', '/calendar', '/tasks', '/friends', '/notifications', '/settings',
+      '/settings/notifications', '/settings/customization', '/schedule/availability', '/upload', '/plan', '/spaces/new']) {
+      expect(pages, page).toContain(page);
+    }
+  });
+
+  it('show Omnivox to those who have it, and no sign of it to anyone else', () => {
+    const about = steps.filter((s) => s.path.startsWith('/coursework') || /omnivox|due dates/i.test(s.title + s.id));
+    expect(about.length > 0).toBe(omnivox);
+    expect(steps.some((s) => s.id === 'due-dates-tab')).toBe(omnivox && !wide);
+    if (omnivox) for (const page of ['/coursework', '/coursework/connect']) expect(steps.map((s) => s.path), page).toContain(page);
+  });
+
+  it('never mention a time zone, or money for a coffee', () => {
+    for (const { title, body } of steps) expect(`${title} ${body}`).not.toMatch(/time zone|coffee/i);
+  });
+});

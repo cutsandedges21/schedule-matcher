@@ -14,7 +14,6 @@ export interface Space {
   name: string;
   description: string | null;
   kind: SpaceKind;
-  timezone: string;
   membersCanInvite: boolean;
   visibility: Visibility;
   /** The college a public space is for, or null for any. */
@@ -144,7 +143,6 @@ export interface SpaceRow {
   name: string;
   description: string | null;
   kind: string;
-  timezone: string;
   members_can_invite: boolean;
   /** Both missing until migration 0023 is applied. */
   visibility?: string;
@@ -266,7 +264,6 @@ export function rowToSpace(row: SpaceRow): Space {
     name: row.name,
     description: row.description,
     kind: row.kind as SpaceKind,
-    timezone: row.timezone,
     membersCanInvite: row.members_can_invite,
     visibility: row.visibility === 'public' ? 'public' : 'private',
     school: row.school ?? null,

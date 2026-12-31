@@ -4,8 +4,9 @@ import { useAsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { shareOrCopy } from '@/lib/clipboard';
+import { nowMs } from '@/lib/pretend';
 import { inviteLinkState } from '@/domain/spaces';
-import { browserTimeZone, epochToZoned, formatDateKey } from '@/domain/zonedTime';
+import { TIME_ZONE, epochToZoned, formatDateKey } from '@/domain/zonedTime';
 import type { Space, SpaceInvite } from '@/domain/spaceMappers';
 import type { Profile } from '@/domain/types';
 import { useProfileSearch } from '@/features/friends/useProfileSearch';
@@ -44,7 +45,7 @@ const USES_OPTIONS = [
 ] as const;
 
 function formatInstant(iso: string): string {
-  return formatDateKey(epochToZoned(Date.parse(iso), browserTimeZone()).date);
+  return formatDateKey(epochToZoned(Date.parse(iso), TIME_ZONE).date);
 }
 
 export default function InvitePanel({
@@ -154,14 +155,14 @@ export default function InvitePanel({
     });
   }
 
-  const now = Date.now();
+  const now = nowMs();
   const activeLinks = (links.data ?? []).filter((invite) => inviteLinkState(invite, now) === 'active');
   const pendingList = pending.data ?? [];
   const invitedIds = new Set(pendingList.map((invitation) => invitation.invitee.id));
   const shareWord = typeof navigator !== 'undefined' && 'share' in navigator ? 'Share' : 'Copy';
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-surface p-5">
+    <div data-tour="invite-people" className="flex flex-col gap-3 rounded-2xl bg-surface p-5">
       <h2 className="text-heading font-medium">Invite people</h2>
 
       <div className="flex flex-col gap-2">

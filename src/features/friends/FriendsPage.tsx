@@ -36,7 +36,7 @@ export default function FriendsPage() {
         }}
       />
 
-      <div className="flex flex-col gap-2">
+      <div data-tour="add-friends" className="flex flex-col gap-2">
         <InviteLinkButton username={profile?.username ?? ''}>Send your invite link</InviteLinkButton>
         <FriendSearch userId={session!.user.id} onSent={reload} />
       </div>
@@ -44,7 +44,7 @@ export default function FriendsPage() {
       {sortedFriends.length === 0 ? (
         <InlineEmpty>Nobody yet. Send your link to the group chat.</InlineEmpty>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul data-tour="friends" className="flex flex-col gap-2">
           {sortedFriends.map((friend) => (
             <FriendCard key={friend.id} friend={friend} />
           ))}

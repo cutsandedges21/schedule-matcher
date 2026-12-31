@@ -11,7 +11,7 @@ export default function IconPicker() {
   const current = useAppIcon();
 
   return (
-    <section>
+    <section data-tour="app-icon">
       <h2 className="text-heading font-medium">App icon</h2>
       <div className="mt-3 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
         <IconChoices className="px-3 pb-4 pt-5" />

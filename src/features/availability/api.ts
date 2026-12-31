@@ -13,8 +13,6 @@ export interface AvailabilityBlock {
 }
 
 export interface MyAvailability {
-  /** Null when never set; the app then uses the device zone for display and the server Montreal. */
-  timezone: string | null;
   preferences: AvailabilityPreferences;
   /** False until saved once — the signal that counts a student with no classes. */
   preferencesSaved: boolean;
@@ -22,8 +20,7 @@ export interface MyAvailability {
 }
 
 export async function getMyAvailability(userId: string): Promise<MyAvailability> {
-  const [profile, prefs, blocks] = await Promise.all([
-    supabase.from('profiles').select('timezone').eq('id', userId).maybeSingle(),
+  const [prefs, blocks] = await Promise.all([
     supabase
       .from('availability_preferences')
       .select('earliest_minute, latest_minute, avoid_weekends')
@@ -36,13 +33,11 @@ export async function getMyAvailability(userId: string): Promise<MyAvailability>
       .gt('ends_at', new Date(Date.now() - 86_400_000).toISOString())
       .order('starts_at'),
   ]);
-  throwIfError(profile.error, 'Could not load your time zone.');
   throwIfError(prefs.error, 'Could not load your preferences.');
   throwIfError(blocks.error, 'Could not load your one-off changes.');
 
   const p = prefs.data as { earliest_minute: number; latest_minute: number; avoid_weekends: boolean } | null;
   return {
-    timezone: (profile.data as { timezone: string | null } | null)?.timezone ?? null,
     preferences: p
       ? { earliestMinute: p.earliest_minute, latestMinute: p.latest_minute, avoidWeekends: p.avoid_weekends }
       : { ...DEFAULT_PREFERENCES },
@@ -57,11 +52,6 @@ export async function getMyAvailability(userId: string): Promise<MyAvailability>
       })
     ),
   };
-}
-
-export async function saveTimezone(userId: string, timezone: string): Promise<void> {
-  const { error } = await supabase.from('profiles').update({ timezone }).eq('id', userId);
-  throwIfError(error, 'Could not save your time zone.');
 }
 
 export async function savePreferences(userId: string, prefs: AvailabilityPreferences): Promise<void> {

@@ -48,6 +48,20 @@ describe('ReviewForm', () => {
     expect(onChange.mock.calls[0][0][0].name).toBe('BIO 102');
   });
 
+  it('keeps a class name one line of text, however long it is on screen', () => {
+    const onChange = vi.fn();
+    render(
+      <ReviewForm value={[draft()]} onChange={onChange} warnings={[]} saving={false} onSave={vi.fn()} />
+    );
+    const name = screen.getByLabelText('Class');
+
+    // fireEvent returns false when the key was stopped.
+    expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
+    fireEvent.change(name, { target: { value: 'Program Development \n in a Graphical\nEnvironment' } });
+
+    expect(onChange.mock.calls[0][0][0].name).toBe('Program Development in a Graphical Environment');
+  });
+
   it('reports an added class through onChange', () => {
     const onChange = vi.fn();
     render(

@@ -8,9 +8,16 @@ interface ToastItem {
   id: number;
   message: string;
   tone: Tone;
+  action?: ToastAction;
 }
 
-type ShowToast = (message: string, tone?: Tone) => void;
+/** One thing to do about it, such as Undo. It closes the toast. */
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
+type ShowToast = (message: string, tone?: Tone, action?: ToastAction) => void;
 
 /** A no-op outside the provider, so a page rendered alone in a test still works. */
 const ToastContext = createContext<ShowToast>(() => {});
@@ -20,6 +27,8 @@ export function useToast(): ShowToast {
 }
 
 const TOAST_MS = 3500;
+/** Long enough to read it, notice the button and reach it. */
+const ACTION_TOAST_MS = 7000;
 const MAX_TOASTS = 3;
 
 const TONES: Record<Tone, string> = {
@@ -52,12 +61,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback<ShowToast>(
-    (message, tone = 'success') => {
+    (message, tone = 'success', action) => {
       const id = nextId.current++;
-      setToasts((current) => [...current, { id, message, tone }].slice(-MAX_TOASTS));
+      setToasts((current) => [...current, { id, message, tone, action }].slice(-MAX_TOASTS));
       timers.current.set(
         id,
-        setTimeout(() => dismiss(id), TOAST_MS)
+        setTimeout(() => dismiss(id), action ? ACTION_TOAST_MS : TOAST_MS)
       );
     },
     [dismiss]
@@ -82,6 +91,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={`pointer-events-auto flex max-w-sm items-center gap-2 rounded-full py-1 pl-5 pr-2 text-base font-medium shadow-toast ${TONES[toast.tone]}`}
           >
             <span className="flex-1">{toast.message}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.action?.onPress();
+                  dismiss(toast.id);
+                }}
+                className="min-h-touch px-3 font-semibold underline underline-offset-4"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => dismiss(toast.id)}

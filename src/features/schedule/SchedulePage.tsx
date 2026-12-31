@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import ScheduleOffer, { useScheduleOffer } from '@/features/coursework/ScheduleOffer';
+import { useCoursework } from '@/features/coursework/api';
 import { useSchedule, saveSchedule } from './useSchedule';
 import { useSchoolWeek } from './useSchoolWeek';
 import ScheduleGrid from './ScheduleGrid';
@@ -26,6 +28,8 @@ export default function SchedulePage() {
   const { classes, loading, error, reload } = useSchedule(session?.user.id);
   const { today, week, onBreak, loading: calendarLoading } = useSchoolWeek(classes);
   const { state } = useLocation();
+  const coursework = useCoursework();
+  const found = useScheduleOffer(classes);
 
   // Every hook stays above the `loading` early return below — a hook declared
   // after it would only run on some renders, which React treats as an error.
@@ -174,6 +178,9 @@ export default function SchedulePage() {
     );
   }
 
+  /** They have Omnivox here, so a screenshot is the backup. */
+  const omnivox = Boolean(coursework.data);
+
   return (
     <main>
       <header className="flex items-center justify-between gap-3 px-4 pt-2">
@@ -186,10 +193,28 @@ export default function SchedulePage() {
       </header>
 
       {error && <Notice tone="error" className="mx-4 mt-3">{error}</Notice>}
+      {found && !error && (
+        <div className="mx-4 mt-3">
+          <ScheduleOffer found={found} hasClasses={classes.length > 0} />
+        </div>
+      )}
 
       {classes.length === 0 ? (
         // Classes that failed to load are not missing, so no invite to add them.
-        !error && (
+        !error && !found && (omnivox ? (
+          <EmptyState
+            level={2}
+            className="mt-4"
+            title="Add your classes"
+            body="Log in to Omnivox and they come in by themselves."
+            action={
+              <div className="flex flex-col gap-2">
+                <Link to="/coursework/connect" className={buttonClassName('primary')}>Get them from Omnivox</Link>
+                <Link to="/upload" className={buttonClassName('ghost')}>Upload a screenshot instead</Link>
+              </div>
+            }
+          />
+        ) : (
           <EmptyState
             level={2}
             className="mt-4"
@@ -197,7 +222,7 @@ export default function SchedulePage() {
             body="Screenshot your schedule and we’ll read it. It takes a minute."
             action={<Link to="/upload" className={buttonClassName('primary')}>Upload a screenshot</Link>}
           />
-        )
+        ))
       ) : onBreak && !showClasses ? (
         <div className="mx-4 mt-3">
           <BreakCard onBreak={onBreak} onShowClasses={() => setShowClasses(true)} />
@@ -215,7 +240,8 @@ export default function SchedulePage() {
       )}
 
       <div className="mx-4 mt-2 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
-        {classes.length > 0 && <NavRow to="/upload" label="New schedule" description="Upload another screenshot" />}
+        {classes.length > 0 && omnivox && <NavRow to="/coursework/connect" label="Update from Omnivox" description="Log in to see if your classes changed" />}
+        {classes.length > 0 && <NavRow to="/upload" label={omnivox ? 'Use a screenshot instead' : 'New schedule'} description="Upload another screenshot" />}
         <NavRow to="/schedule/availability" label="Breaks and hours" description="Days off, busy times, your time zone" />
       </div>
     </main>

@@ -3,7 +3,7 @@ import { ALL_WEEKDAYS, WEEKDAY_INITIALS, WEEKDAY_LABELS } from '@/domain/constan
 import { toTimeInputValue, parseTimeToMinutes } from '@/domain/time';
 import type { ExtractedClass } from '@/domain/types';
 import Button from '@/components/Button';
-import { TextField } from '@/components/Field';
+import { GrowingField, TextField } from '@/components/Field';
 import Icon from '@/components/Icon';
 
 interface Props {
@@ -36,10 +36,10 @@ export default function ClassCard({ value, onChange, onRemove }: Props) {
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
-      <TextField
+      <GrowingField
         label="Class"
         value={value.name}
-        onChange={(e) => onChange({ ...value, name: e.target.value })}
+        onText={(name) => onChange({ ...value, name })}
         placeholder="Calculus 2"
         className="text-lg"
       />

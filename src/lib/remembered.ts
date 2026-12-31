@@ -11,6 +11,7 @@ type Topic =
   | 'availability'
   | 'calendar'
   | 'classes'
+  | 'coursework'
   | 'events'
   | 'friends'
   | 'links'
@@ -101,6 +102,10 @@ const CHANGES: Record<string, readonly Topic[]> = {
   class_term_settings: ['calendar'],
   availability_preferences: ['availability'],
   availability_blocks: ['availability'],
+  coursework: ['coursework'],
+  schedule_checked: ['coursework'],
+  show_coursework: ['coursework'],
+  disconnect_coursework: ['coursework'],
   notifications: ['notices'],
   notification_preferences: ['notices'],
 

@@ -51,6 +51,9 @@ const EventFormPage = lazyPage(() => import('@/features/events/EventFormPage'));
 const EventDetailPage = lazyPage(() => import('@/features/events/EventDetailPage'));
 const SpaceTasksPage = lazyPage(() => import('@/features/tasks/SpaceTasksPage'));
 const MyTasksPage = lazyPage(() => import('@/features/tasks/MyTasksPage'));
+const CourseworkPage = lazyPage(() => import('@/features/coursework/CourseworkPage'));
+const ConnectCourseworkPage = lazyPage(() => import('@/features/coursework/ConnectCourseworkPage'));
+const CheckSchedulePage = lazyPage(() => import('@/features/coursework/CheckSchedulePage'));
 const PollsPage = lazyPage(() => import('@/features/polls/PollsPage'));
 const NewPollPage = lazyPage(() => import('@/features/polls/NewPollPage'));
 const PollDetailPage = lazyPage(() => import('@/features/polls/PollDetailPage'));
@@ -79,6 +82,9 @@ function AppRoutes() {
                 <Route path="/schedule/availability" element={shell(<AvailabilitySettingsPage />)} />
                 <Route path="/calendar" element={shell(<CalendarPage />)} />
                 <Route path="/tasks" element={shell(<MyTasksPage />)} />
+                <Route path="/coursework" element={shell(<CourseworkPage />)} />
+                <Route path="/coursework/connect" element={<RequireAuth><ConnectCourseworkPage /></RequireAuth>} />
+                <Route path="/schedule/omnivox" element={<RequireAuth><CheckSchedulePage /></RequireAuth>} />
                 <Route path="/upload" element={<RequireAuth><UploadPage /></RequireAuth>} />
                 <Route path="/friends" element={shell(<FriendsPage />)} />
                 <Route path="/spaces" element={shell(<SpacesPage />)} />

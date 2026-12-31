@@ -76,19 +76,26 @@ export default function NowCard({
 }
 
 /** What the card is before there is a schedule to read. */
-export function AddScheduleCard() {
+export function AddScheduleCard({ omnivox = false }: { omnivox?: boolean }) {
   return (
     <section className="flex flex-col gap-8 rounded-3xl bg-surface p-6">
       <Face mood="asleep" />
       <div>
         <h1 className="text-title font-medium">Add your classes</h1>
         <p className="mt-2 text-base text-muted">
-          Screenshot your schedule. We read it, and your friends can see when you&rsquo;re free.
+          {omnivox ? 'Log in to Omnivox and they come in by themselves.' : 'Screenshot your schedule. We read it, and your friends can see when you’re free.'}
         </p>
       </div>
-      <Link to="/upload" className={buttonClassName('primary', 'w-full')}>
-        Upload a screenshot
-      </Link>
+      <div className="flex flex-col gap-2">
+        {omnivox && (
+          <Link to="/coursework/connect" className={buttonClassName('primary', 'w-full')}>
+            Get them from Omnivox
+          </Link>
+        )}
+        <Link to="/upload" className={buttonClassName(omnivox ? 'ghost' : 'primary', 'w-full')}>
+          Upload a screenshot{omnivox && ' instead'}
+        </Link>
+      </div>
     </section>
   );
 }

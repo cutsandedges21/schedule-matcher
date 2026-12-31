@@ -5,6 +5,7 @@ import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom';
 import { buildWeek, type Break } from '@/domain/schoolWeek';
 import type { ClassMeeting } from '@/domain/types';
+import type { Coursework } from '@/features/coursework/api';
 
 /**
  * Covers the edit-mode behaviour from the plan's Task 6 browser checklist.
@@ -45,6 +46,9 @@ vi.mock('../useSchoolWeek', () => ({
     loading: calendarLoading,
   }),
 }));
+
+let omnivox: Coursework | null = null;
+vi.mock('@/features/coursework/api', () => ({ useCoursework: () => ({ data: omnivox, loading: false, error: null }) }));
 
 const { default: SchedulePage } = await import('../SchedulePage');
 
@@ -267,8 +271,8 @@ describe('SchedulePage unsaved-changes warning', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'My schedule' })).toBeDefined());
 
     // A listener left registered here would warn on every page close for the
-    // rest of the session.
-    expect(unloadWouldWarn()).toBe(false);
+    // rest of the session. It goes just after the page is drawn, so wait for it.
+    await waitFor(() => expect(unloadWouldWarn()).toBe(false));
   });
 
   it('stops warning after edits are discarded', () => {
@@ -404,5 +408,50 @@ describe('SchedulePage when the classes fail to load', () => {
     renderPage();
     expect(screen.getByText('Could not load your schedule.')).toBeDefined();
     expect(screen.queryByRole('heading', { name: 'Add your classes' })).toBeNull();
+  });
+});
+
+describe('with Omnivox', () => {
+  const found = (over: object = {}): Coursework => ({
+    sync: { status: 'ok', lastOkAt: 1, hidden: [] },
+    items: [],
+    schedule: { term: '20271', missed: 0, classes: [{ name: 'BIO 101', instructor: null, room: null, courseCode: null, section: null, days: [1], startMinute: 600, endMinute: 650, ...over }] },
+  });
+  const links = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+  beforeEach(() => {
+    currentClasses = [];
+    loadError = null;
+    onBreak = null;
+  });
+  afterEach(() => {
+    cleanup();
+    omnivox = null;
+  });
+
+  it('a screenshot is the backup, and the only way for everybody else', () => {
+    omnivox = { ...found(), schedule: null };
+    renderPage();
+    expect(links().slice(0, 2)).toEqual(['/coursework/connect', '/upload']);
+    expect(screen.getByRole('link', { name: 'Upload a screenshot instead' })).toBeDefined();
+    cleanup();
+    omnivox = null;
+    renderPage();
+    expect(links()).not.toContain('/coursework/connect');
+    expect(screen.getByRole('link', { name: 'Upload a screenshot' })).toBeDefined();
+  });
+
+  it('offers the classes that came in, and is quiet once they are the same', () => {
+    omnivox = found();
+    renderPage();
+    expect(links()).toContain('/schedule/omnivox');
+    expect(screen.getByText('Your Winter 2027 classes are here')).toBeDefined();
+    cleanup();
+    currentClasses = [meeting()];
+    renderPage();
+    expect(links()).not.toContain('/schedule/omnivox');
+    cleanup();
+    omnivox = found({ days: [2] });
+    renderPage();
+    expect(screen.getByText('Omnivox has a Winter 2027 schedule for you')).toBeDefined();
   });
 });

@@ -5,6 +5,7 @@
 // itself will ask, under the same key.
 import { getMyAvailability } from '@/features/availability/api';
 import { groupKey, loadGroupSchedules } from '@/features/compare/useGroupSchedules';
+import { loadCoursework } from '@/features/coursework/api';
 import { listMyEvents, listSpaceEvents } from '@/features/events/api';
 import { friendScheduleKey, type FriendSchedule } from '@/features/friends/friendSchedule';
 import { loadFriends } from '@/features/friends/useFriends';
@@ -77,6 +78,7 @@ async function calendarAhead(userId: string, school: string | null): Promise<voi
     )
   );
   await ahead(`classes:${userId}`, () => loadSchedule(userId));
+  await ahead('coursework:mine', loadCoursework);
   await ahead(`calendar:term:${school}:${today}`, () => loadTerm(userId, school, today));
   await ahead('availability:mine', () => getMyAvailability(userId));
 }

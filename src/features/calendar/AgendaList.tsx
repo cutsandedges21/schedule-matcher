@@ -13,6 +13,8 @@ export interface AgendaItem {
   end: number;
   title: string;
   detail?: string | null;
+  /** Said instead of the hours, for something with no start and end: "Due 11:59 PM". */
+  when?: string;
   href?: string;
   tone: AgendaTone;
   /** The space's or class's colour, as a full literal background class. */
@@ -59,7 +61,7 @@ export default function AgendaList({
               )}
               <TwoLines
                 title={<span className={cancelled ? 'text-muted line-through' : ''}>{item.title}</span>}
-                detail={[formatSpanIn(item.start, item.end, timeZone), item.detail].filter(Boolean).join(', ')}
+                detail={[item.when ?? formatSpanIn(item.start, item.end, timeZone), item.detail].filter(Boolean).join(', ')}
               />
               {item.tone === 'proposed' && <Badge tone="yellow">Voting</Badge>}
               {cancelled && <Badge tone="red">Cancelled</Badge>}

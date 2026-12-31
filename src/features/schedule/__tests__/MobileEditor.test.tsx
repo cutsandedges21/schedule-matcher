@@ -167,9 +167,9 @@ describe('MobileEditor', () => {
     openFirstClass();
 
     // Scoped to the sheet: the grid block behind it legitimately shows the name.
-    // getByText does not match input values, so this asserts the name appears
-    // nowhere as static text inside the card.
-    expect(sheet().queryByText('BIO 101')).toBeNull();
+    // Not in the field, which holds its text as a child: this asserts the name
+    // appears nowhere as static text inside the card.
+    expect(sheet().queryByText('BIO 101', { ignore: 'textarea' })).toBeNull();
     expect((sheet().getByDisplayValue('BIO 101') as HTMLInputElement).value).toBe('BIO 101');
   });
 

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 // src/features/spaces/__tests__/InvitePanel.test.tsx
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+// The search waits before it asks, and one second is short on a busy computer.
+configure({ asyncUtilTimeout: 4000 });
 
 const person = (id: string, username: string, displayName: string) => ({ id, username, displayName });
 const LUCAS = person('l', 'sirlucasf', 'Lucas Ferland');

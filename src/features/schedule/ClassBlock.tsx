@@ -1,4 +1,5 @@
 // src/features/schedule/ClassBlock.tsx
+import type { CSSProperties } from 'react';
 import { CLASS_COLORS } from '@/domain/color';
 import { formatMinuteRange, formatMinutesCompact } from '@/domain/time';
 import { WEEKDAY_LABELS } from '@/domain/constants';
@@ -8,9 +9,11 @@ import type { PositionedBlock } from '@/domain/layout';
 // Approximate rendered line heights, used only to decide whether the *optional*
 // third line fits: name and time always render, and a 50-minute class (~53px)
 // has room for exactly those two.
-const NAME_LINE_PX = 20;
+const NAME_LINE_PX = 23;
 const DETAIL_LINE_PX = 17;
 const BLOCK_CHROME_PX = 20; // py-2 padding and the gap between blocks
+const WEEK_LINE_PX = 13;
+const WEEK_CHROME_PX = 30; // the same for a phone's week, and the start time
 
 interface Props {
   block: PositionedBlock;
@@ -50,6 +53,12 @@ export default function ClassBlock({
   const showInstructor =
     !!block.meeting.instructor && heightPx >= BLOCK_CHROME_PX + NAME_LINE_PX + 2 * DETAIL_LINE_PX;
 
+  // A long name gets a second line when nothing else has to go for it.
+  const twoLines = heightPx >= BLOCK_CHROME_PX + 2 * NAME_LINE_PX + (showInstructor ? 2 : 1) * DETAIL_LINE_PX;
+
+  // In a phone's week a line holds one word, so the name takes the lines there are, above the start time.
+  const weekLines = Math.min(6, Math.max(2, Math.floor((heightPx - WEEK_CHROME_PX) / WEEK_LINE_PX)));
+
   const positioning = {
     top: `${block.topPct}%`,
     height: `${block.heightPct}%`,
@@ -72,8 +81,9 @@ export default function ClassBlock({
           being cut to "Calc…", and the start time is all that fits under it. */}
       <p
         className={`w-full font-semibold ${
-          week ? 'line-clamp-2 hyphens-auto break-words text-[11px] leading-[1.15] lg:truncate lg:text-base lg:leading-tight' : 'truncate text-lg leading-tight'
+          week ? 'line-clamp-2 [-webkit-line-clamp:var(--lines)] hyphens-auto break-words text-[11px] leading-[1.15] lg:truncate lg:text-base lg:leading-tight' : `${twoLines ? 'line-clamp-2' : 'truncate'} text-lg leading-tight`
         }`}
+        style={week ? ({ '--lines': weekLines } as CSSProperties) : undefined}
       >
         {name}
       </p>

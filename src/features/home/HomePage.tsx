@@ -18,6 +18,9 @@ import { Badge, Notice, Section, rowClassName, type BadgeTone } from '@/componen
 import Spinner from '@/components/Spinner';
 import Tile from '@/components/Tile';
 import TwoLines from '@/components/TwoLines';
+import CourseworkSection from '@/features/coursework/CourseworkSection';
+import ScheduleOffer, { useScheduleOffer } from '@/features/coursework/ScheduleOffer';
+import { useCoursework } from '@/features/coursework/api';
 import { listMyInvitations, listMySpaces } from '@/features/spaces/api';
 import { listMyEvents } from '@/features/events/api';
 import { listMyTasks } from '@/features/tasks/api';
@@ -55,6 +58,8 @@ export default function HomePage() {
   const today = epochToZoned(now, zone);
 
   const schedule = useSchedule(userId);
+  const omnivox = Boolean(useCoursework().data);
+  const found = useScheduleOffer(schedule.classes);
   const friends = useFriends(userId);
   // Quietly absent on failure: today then reads as an ordinary weekday.
   const classDay = useAsyncData(() => listMyClassDays(today.date, today.date), [today.date, profile?.school], '', `calendar:${profile?.school}:${today.date}`);
@@ -166,8 +171,9 @@ export default function HomePage() {
             hour={Math.floor(today.minute / 60)}
           />
         ) : (
-          <AddScheduleCard />
+          !found && <AddScheduleCard omnivox={omnivox} />
         )}
+        {found && !schedule.loading && !schedule.error && <ScheduleOffer found={found} hasClasses={hasSchedule} />}
 
         {noFriends ? (
           <Link to="/friends" className={buttonClassName(hasSchedule ? 'primary' : 'secondary', 'w-full')}>
@@ -195,6 +201,8 @@ export default function HomePage() {
             </ul>
           </Section>
         )}
+
+        <CourseworkSection classes={schedule.classes} now={now} zone={zone} />
 
         {asks.length > 0 && (
           <Section title="Waiting on you">

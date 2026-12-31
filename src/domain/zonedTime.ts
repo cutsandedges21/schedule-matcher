@@ -235,7 +235,7 @@ export function todayIn(timeZone: string, nowMs: number): DateKey {
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-function dateFormatter(style: 'short' | 'long' | 'weekday'): Intl.DateTimeFormat {
+function dateFormatter(style: 'short' | 'long' | 'weekday' | 'month'): Intl.DateTimeFormat {
   let formatter = dateFormatters.get(style);
   if (!formatter) {
     const options: Intl.DateTimeFormatOptions =
@@ -243,15 +243,17 @@ function dateFormatter(style: 'short' | 'long' | 'weekday'): Intl.DateTimeFormat
         ? { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }
         : style === 'weekday'
           ? { timeZone: 'UTC', weekday: 'short' }
-          : { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' };
+          : style === 'month'
+            ? { timeZone: 'UTC', month: 'short' }
+            : { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' };
     formatter = new Intl.DateTimeFormat('en-US', options);
     dateFormatters.set(style, formatter);
   }
   return formatter;
 }
 
-/** "Mon, Oct 20" (short), "Monday, October 20" (long), "Mon" (weekday). */
-export function formatDateKey(key: DateKey, style: 'short' | 'long' | 'weekday' = 'short'): string {
+/** "Mon, Oct 20" (short), "Monday, October 20" (long), "Mon" (weekday), "Oct" (month). */
+export function formatDateKey(key: DateKey, style: 'short' | 'long' | 'weekday' | 'month' = 'short'): string {
   const { year, month, day } = parseDateKey(key);
   // Noon UTC, formatted in UTC: the calendar date can never slip a day.
   return dateFormatter(style).format(new Date(Date.UTC(year, month - 1, day, 12)));

@@ -1,11 +1,13 @@
 // src/features/calendar/CalendarPage.tsx
 import { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useCoursework } from '@/features/coursework/api';
 import { useSchedule } from '@/features/schedule/useSchedule';
 import { listMyClassDays } from '@/features/school/api';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { CLASS_COLORS } from '@/domain/color';
+import { shown } from '@/domain/coursework';
 import { classItems } from '@/domain/today';
 import { addMonths, monthDays, monthLabel, monthOf } from '@/domain/month';
 import { browserTimeZone, epochToZoned, formatDateKey, isoWeekday, todayIn, zonedToEpoch } from '@/domain/zonedTime';
@@ -13,11 +15,11 @@ import { Notice, PageHeader, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { listMyEvents } from '@/features/events/api';
 import AgendaList, { type AgendaItem } from './AgendaList';
-import { eventItems, planMarks } from './agenda';
+import { dueItems, eventItems, planMarks } from './agenda';
 import MonthGrid, { MonthArrows } from './MonthGrid';
 
 /**
- * Every plan in every space the student is in, on their own clock, over the
+ * Every plan in every space the student is in and everything due from Omnivox, on their own clock, over the
  * days they have class and the days they do not. The list under the month is
  * what is coming; tapping a day narrows it to that day, classes included.
  */
@@ -40,6 +42,8 @@ export default function CalendarPage() {
     `events:mine:${month}`
   );
   const schedule = useSchedule(userId);
+  // Absent for a student without Omnivox here, and on failure.
+  const coursework = useCoursework().data;
   // Quietly absent on failure: every weekday then reads as an ordinary one.
   const classDays = useAsyncData(
     () => listMyClassDays(days[0], days[days.length - 1]),
@@ -49,7 +53,10 @@ export default function CalendarPage() {
   );
   const exceptions = new Map((classDays.data ?? []).map((d) => [d.date, d]));
 
-  const plans = eventItems(events.data ?? [], from, to, userId, { showSpace: true });
+  const plans = [
+    ...eventItems(events.data ?? [], from, to, userId, { showSpace: true }),
+    ...dueItems(shown(coursework?.items ?? [], coursework?.sync.hidden ?? []), schedule.classes, from, to, zone),
+  ];
   const marks = planMarks(plans, zone);
   for (const date of days) {
     const mark = marks.get(date) ?? {};

@@ -2,15 +2,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { NavTab } from '@/domain/navTabs';
-import { SPIN_FACES, heldTurn, isDrag, rollAt, rollMs, swipeTurn } from '@/domain/reel';
+import { FACES, SPIN_FACES, faceAt, heldTurn, isDrag, rollAt, rollMs, swipeTurn } from '@/domain/reel';
 import './navReel.css';
 
-/** The words sit around a drum, the two of them taking turns. An even number, so the round closes. */
-const FACES = 8;
-const FACE_DEG = 360 / FACES;
+/** The two words take turns around the drum. */
+const DRUM = Array.from({ length: FACES }, (_, face) => face);
 /** Close together, so there is always a word in the window, but the next one waits just outside it (navReel.css). */
 const FACE_PX = 24;
-const RADIUS = FACE_PX / 2 / Math.tan(Math.PI / FACES);
+const RADIUS = FACE_PX / 2 / Math.tan(Math.PI / 8);
 /** Far enough to be a swipe and not a finger resting. */
 const MOVED_PX = 4;
 /** The browser may still send the tap that ends a swipe. */
@@ -18,13 +17,17 @@ const TAP_AFTER_MS = 400;
 /** Only the end of a swipe says how fast it was. */
 const SPEED_MS = 80;
 
-const turned = (place: number) => `rotateX(${place * FACE_DEG}deg)`;
+function turned(face: number, place: number): string {
+  const { down, height } = faceAt(face, place);
+  return `translateY(${(down * RADIUS).toFixed(3)}px) scaleY(${height.toFixed(4)})`;
+}
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 interface Roll {
   from: number;
   to: number;
-  animation: Animation;
+  /** One for each face, all started together. */
+  animations: Animation[];
 }
 
 interface Finger {
@@ -55,20 +58,21 @@ export default function NavReel({ tab, other, onOther, active }: { tab: NavTab; 
   const finger = useRef<Finger | null>(null);
   const swipedAt = useRef(-Infinity);
 
+  const faces = () => [...(drum.current?.children ?? [])] as HTMLElement[];
+
   function put(next: number) {
     place.current = next;
-    if (drum.current) drum.current.style.transform = turned(next);
+    faces().forEach((element, face) => (element.style.transform = turned(face, next)));
   }
 
   /** Stops a roll where it is, and says where that was. */
   function hold(): number {
     const now = roll.current;
     if (now) {
-      const { currentTime, effect } = now.animation;
-      const length = Number(effect?.getTiming().duration);
+      const time = Number(now.animations[0].currentTime ?? 0);
       roll.current = null;
-      put(rollAt(now.from, now.to, Number(currentTime ?? 0) / length));
-      now.animation.cancel();
+      put(rollAt(now.from, now.to, time / rollMs(now.from, now.to)));
+      now.animations.forEach((animation) => animation.cancel());
     }
     return place.current;
   }
@@ -80,14 +84,19 @@ export default function NavReel({ tab, other, onOther, active }: { tab: NavTab; 
     const element = drum.current;
     if (!element || from === to || !('animate' in element)) return;
     if (still()) {
-      if (Math.abs(to - from) >= 1) element.parentElement?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+      if (Math.abs(to - from) >= 1) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
       return;
     }
-    const frames = Array.from({ length: 41 }, (_, i) => ({ transform: turned(rollAt(from, to, i / 40)) }));
-    const animation = element.animate(frames, { duration: rollMs(from, to) });
-    roll.current = { from, to, animation };
-    animation.onfinish = () => {
-      if (roll.current?.animation === animation) roll.current = null;
+    const places = Array.from({ length: 41 }, (_, i) => rollAt(from, to, i / 40));
+    const animations = faces().map((element, face) =>
+      element.animate(
+        places.map((at) => ({ transform: turned(face, at) })),
+        { duration: rollMs(from, to) }
+      )
+    );
+    roll.current = { from, to, animations };
+    animations[0].onfinish = () => {
+      if (roll.current?.animations === animations) roll.current = null;
     };
   }
 
@@ -185,14 +194,12 @@ export default function NavReel({ tab, other, onOther, active }: { tab: NavTab; 
         onKeyDown={onKeyDown}
       >
         <span aria-hidden className="nav-reel-glass">
-          <span className="nav-reel-window">
-            <span ref={drum} className="nav-reel-drum" style={{ transform: turned(place.current) }}>
-              {Array.from({ length: FACES }, (_, i) => (
-                <span key={i} style={{ transform: `rotateX(${-i * FACE_DEG}deg) translateZ(${RADIUS}px)` }}>
-                  {i % 2 === 0 ? tab.label : other.label}
-                </span>
-              ))}
-            </span>
+          <span ref={drum} className="nav-reel-drum">
+            {DRUM.map((face) => (
+              <span key={face} style={{ transform: turned(face, place.current) }}>
+                {face % 2 === 0 ? tab.label : other.label}
+              </span>
+            ))}
           </span>
         </span>
       </Link>

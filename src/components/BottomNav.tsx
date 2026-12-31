@@ -26,9 +26,9 @@ export default function BottomNav() {
 }
 
 /**
- * Whether this student has tests and due dates from Omnivox. The bar stays while
- * pages change, so it asks again when a page forgot the answer: they may have
- * just been removed.
+ * Whether this student has the tests and due dates page, also when nothing is on
+ * it yet. The bar stays while pages change, so it asks again once a page changed
+ * something about it.
  */
 function useHasDueDates(pathname: string): boolean {
   const { data, reload } = useCoursework();

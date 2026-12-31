@@ -1,6 +1,6 @@
 // src/domain/__tests__/reel.test.ts
 import { describe, expect, it } from 'vitest';
-import { SPIN_FACES, heldTurn, isDrag, rollAt, rollMs, swipeTurn } from '../reel';
+import { FACES, SPIN_FACES, faceAt, heldTurn, isDrag, rollAt, rollMs, swipeTurn } from '../reel';
 
 describe('swipeTurn', () => {
   it('turns up for a swipe up and down for a swipe down', () => {
@@ -41,6 +41,35 @@ describe('heldTurn', () => {
   it('never passes the next word', () => {
     expect(heldTurn(-500, 32)).toBeLessThanOrEqual(0.9);
     expect(heldTurn(500, 32)).toBeGreaterThanOrEqual(-0.9);
+  });
+});
+
+describe('faceAt', () => {
+  const faces = Array.from({ length: FACES }, (_, i) => i);
+
+  it('has one whole face in the middle at every stop, and it is the right word', () => {
+    for (let place = -11; place <= 11; place++) {
+      const whole = faces.filter((face) => faceAt(face, place).height > 0.999);
+      expect(whole).toHaveLength(1);
+      expect(faceAt(whole[0], place).down).toBeCloseTo(0);
+      expect(whole[0] % 2).toBe(Math.abs(place % 2));
+    }
+  });
+
+  // Two words over each other is what Safari made of a real 3D drum.
+  it('never puts two words over each other', () => {
+    for (let place = -5; place <= 5; place += 0.01) {
+      const seen = faces.map((face) => faceAt(face, place)).filter(({ height }) => height > 0);
+      seen.sort((a, b) => a.down - b.down);
+      for (let i = 1; i < seen.length; i++) expect(seen[i].down - seen[i - 1].down).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('changes ends only while it is gone', () => {
+    for (let place = -5; place <= 5; place += 0.01) {
+      const [now, next] = [faceAt(0, place), faceAt(0, place + 0.01)];
+      if (Math.abs(next.down - now.down) > 0.1) expect([now.height, next.height]).toEqual([0, 0]);
+    }
   });
 });
 

@@ -33,6 +33,22 @@ export function heldTurn(dy: number, faceHeight: number): number {
   return -0.9 * Math.tanh(dy / faceHeight / 0.9);
 }
 
+/** Faces on the drum. The one going out of sight at the top is the next one in at the bottom. */
+export const FACES = 4;
+
+/**
+ * Where a face sits when the reel stands at `place`: how far below the middle,
+ * in drum radiuses, and how much of its height is left as it turns away. Worked
+ * out here and drawn flat: Safari shows the back of a drum made with CSS 3D
+ * through its front.
+ */
+export function faceAt(face: number, place: number): { down: number; height: number } {
+  const off = ((((face - place + FACES / 2) % FACES) + FACES) % FACES) - FACES / 2;
+  const angle = (off * Math.PI) / 4;
+  // Past the edge of the window. Gone altogether, because this is where it changes ends.
+  return { down: Math.sin(angle), height: Math.abs(off) >= 1.5 ? 0 : Math.cos(angle) };
+}
+
 /** The part of a roll before it first reaches its stop, and the part of that at full speed. */
 const BRAKED = 0.74;
 const RUN = 0.3;

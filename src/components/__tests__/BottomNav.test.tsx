@@ -150,11 +150,13 @@ describe('BottomNav for a student with due dates from Omnivox', () => {
     );
   }
   const reel = () => document.querySelector<HTMLElement>('.nav-reel')!;
-  /** The word in the window. A turn of one face is 45 degrees. */
+  /** The word in the middle of the window, at its full height. */
   function word() {
-    const degrees = Number(/rotateX\((-?[\d.]+)deg\)/.exec(document.querySelector<HTMLElement>('.nav-reel-drum')!.style.transform)![1]);
-    expect(Math.abs(degrees % 45)).toBe(0);
-    return (degrees / 45) % 2 === 0 ? 'Schedule' : 'Due dates';
+    const whole = [...document.querySelectorAll<HTMLElement>('.nav-reel-drum > span')].filter((face) =>
+      /translateY\(-?0\.000px\) scaleY\(1\.0000\)/.test(face.style.transform)
+    );
+    expect(whole).toHaveLength(1);
+    return whole[0].textContent;
   }
   function swipe(dy: number, dx = 0) {
     const at = (x: number, y: number) => ({ pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y });

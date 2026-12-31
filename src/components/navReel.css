@@ -55,17 +55,11 @@
     inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
-/* The words fade where the drum turns away. No `perspective`: with it, Chrome
-   draws them blurred for as long as they move. */
-.nav-reel-window {
-  position: absolute;
-  inset: 0;
-  mask-image: linear-gradient(transparent, black 30%, black 70%, transparent);
-}
+/* The words fade where the drum turns away. */
 .nav-reel-drum {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
+  mask-image: linear-gradient(transparent, black 30%, black 70%, transparent);
 }
 .nav-reel-drum > span {
   position: absolute;
@@ -74,5 +68,4 @@
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  backface-visibility: hidden;
 }

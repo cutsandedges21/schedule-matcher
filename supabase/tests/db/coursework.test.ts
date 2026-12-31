@@ -174,17 +174,27 @@ describe('what to show', () => {
   const hidden = async () => (await db.admin<{ hidden: string[] }>(`select hidden from public.coursework_sync where user_id = $1`, [moss.id]))[0].hidden.sort();
   const all = [item('1'), extra('event'), extra('calendar')];
 
-  it('starts with the academic calendar, never keeps what is switched off, and lets go of it at once', async () => {
-    expect(await sync(all)).toBe(2);
-    expect(await titles()).toEqual(['Test 1', 'The calendar']);
-    await show('calendar', false);
+  it('starts without community events, and keeps everything whatever is switched off', async () => {
+    expect(await hidden()).toEqual(['event']);
+    expect(await sync(all)).toBe(3);
+    const everything = ['Test 1', 'The calendar', 'The event'];
+    expect(await titles()).toEqual(everything);
     for (const kind of ['event', 'calendar']) {
-      await show(kind, true);
-      await sync(all);
-      expect(await titles()).toEqual(['Test 1', `The ${kind}`]);
       await show(kind, false);
-      expect(await titles()).toEqual(['Test 1']);
+      expect(await titles()).toEqual(everything);
+      expect(await sync(all)).toBe(3);
+      expect(await titles()).toEqual(everything);
+      await show(kind, true);
+      expect(await titles()).toEqual(everything);
     }
+    expect(await hidden()).toEqual([]);
+  });
+
+  it('lets a calendar line of last week be renamed, instead of there twice', async () => {
+    const past = (id: string) => ({ ...extra('calendar', id), due_at: inDays(-7) });
+    await sync([past('old name'), extra('calendar', 'ahead')]);
+    await sync([past('new name'), extra('calendar', 'ahead')]);
+    expect(await titles()).toEqual(['The ahead', 'The new name']);
   });
 
   it('keeps tests, assignments and homework that are only hidden', async () => {

@@ -46,7 +46,7 @@ export async function setCourseworkDone(id: string, doneAt: number | null): Prom
   throwIfError(error, 'Could not save that. Try again.');
 }
 
-/** Community and calendar are deleted when off, and come back with the next update. The rest is only hidden. */
+/** Off only hides it: everything a login brought stays, so on shows it again at once. */
 export async function showCoursework(what: Category, on: boolean): Promise<void> {
   const { error } = await supabase.rpc('show_coursework', { p_what: what, p_on: on });
   throwIfError(error, 'Could not save that. Try again.');

@@ -340,43 +340,37 @@ describe('what to show', () => {
     await flip('Homework');
     expect(showWhat).toHaveBeenLastCalledWith('homework', true);
     expect(screen.getAllByText(/WeBWorK/)).toHaveLength(2);
-    expect(screen.queryByText(/next update/)).toBeNull();
   });
 
-  it('brings in community events under the name of the community, with nothing to tick', async () => {
-    let on = false;
-    answer = () => has(on ? [quiz, movie] : [quiz], { hidden: on ? [] : ['event'] })();
-    showWhat.mockImplementation(async (_: string, wanted: boolean) => void (on = wanted));
+  it('shows community events at once under the name of the community, with nothing to tick, however often it is switched', async () => {
+    answer = has([quiz, movie], { hidden: ['event'] });
     await page();
-    await flip('Community');
-    expect(showWhat).toHaveBeenLastCalledWith('event', true);
+    expect(screen.queryByText('Movie night')).toBeNull();
+    // From here on the server is not asked for anything.
+    answer = async () => {
+      throw new Error('asked again');
+    };
+    for (const on of [true, false, true]) {
+      await flip('Community');
+      expect(showWhat).toHaveBeenLastCalledWith('event', on);
+      expect(screen.queryByText('Movie night') !== null).toBe(on);
+    }
     const row = screen.getByText('Movie night').closest('li')!;
     expect(row.textContent).toContain('6:00 PM · Film club');
     await press(/Movie night/);
     expect(within(row).getByText('Tomorrow')).toBeDefined();
     expect(within(row).queryByRole('button', { name: /^(Mark as done|Not done yet)$/ })).toBeNull();
     expect(row.querySelector('.rounded-full.h-2')).toBeNull();
-    // They are here, so there is nothing to wait for.
-    expect(screen.queryByText(/next update/)).toBeNull();
   });
 
-  it('says when there is nothing to show before the next update', async () => {
-    answer = has([quiz]);
-    await page();
-    await flip('Calendar');
-    expect(isOn('Calendar')).toBe(true);
-    expect(screen.getByText('Calendar will come in with your next update')).toBeDefined();
-  });
-
-  it('keeps a second switch that was tapped while the first was still loading', async () => {
+  it('keeps a second switch that was tapped while the first was still being saved', async () => {
     answer = has([quiz, homework]);
     await page();
-    let arrive!: () => void;
-    const slow = new Promise<void>((ok) => (arrive = ok));
-    answer = async () => (await slow, has([quiz, homework], { hidden: ['calendar'] })());
+    let saved!: () => void;
+    showWhat.mockReturnValueOnce(new Promise<void>((ok) => (saved = ok)));
     await flip('Community');
     await flip('Homework');
-    await act(async () => arrive());
+    await act(async () => saved());
     expect([isOn('Community'), isOn('Homework')]).toEqual([true, false]);
     expect(screen.queryByText('WeBWorK 3')).toBeNull();
   });

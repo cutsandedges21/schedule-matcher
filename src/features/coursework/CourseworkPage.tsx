@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import NotFoundPage from '@/features/error/NotFoundPage';
 import { useSchedule } from '@/features/schedule/useSchedule';
-import { CATEGORIES, PREVIOUS_DAYS, byWeek, classOf, daysToUpdate, finished, isToDo, previous, shown, upcoming, type Category, type CourseworkItem } from '@/domain/coursework';
+import { PREVIOUS_DAYS, byWeek, classOf, daysToUpdate, finished, isToDo, previous, shown, upcoming, type Category, type CourseworkItem } from '@/domain/coursework';
 import { relativeTime } from '@/domain/relativeTime';
 import { browserTimeZone } from '@/domain/zonedTime';
 import { messageOf } from '@/lib/supabaseErrors';
@@ -20,7 +20,7 @@ import LaterSection from './LaterSection';
 import ScheduleOffer, { useScheduleOffer } from './ScheduleOffer';
 import ShowSwitches from './ShowSwitches';
 import UpdateCard from './UpdateCard';
-import { disconnectCoursework, loadCoursework, setCourseworkDone, showCoursework, useCoursework } from './api';
+import { disconnectCoursework, setCourseworkDone, showCoursework, useCoursework } from './api';
 
 const PREVIOUS = `${PREVIOUS_DAYS / 7} weeks`;
 
@@ -84,12 +84,6 @@ export default function CourseworkPage() {
     change(on);
     try {
       await showCoursework(what, on);
-      // Not from a class, so none were kept while they were off.
-      if (!on || !['event', 'calendar'].includes(what)) return;
-      const fresh = await loadCoursework();
-      // The items only: another switch may have been tapped meanwhile.
-      if (fresh) setData((current) => (current ? { ...current, items: fresh.items } : fresh));
-      if (fresh && !fresh.items.some((i) => i.kind === what)) toast(`${CATEGORIES.find((c) => c.id === what)?.label} will come in with your next update`);
     } catch (caught) {
       change(!on);
       toast(messageOf(caught, 'Could not save that. Try again.'), 'error');

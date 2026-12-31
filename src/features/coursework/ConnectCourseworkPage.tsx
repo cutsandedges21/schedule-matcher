@@ -138,7 +138,7 @@ export default function ConnectCourseworkPage() {
               <p className="text-base">We read your main page and your class schedule. Your password is used once and never saved.</p>
             ) : (
               <ul className="flex list-disc flex-col gap-2 pl-5 text-base marker:text-muted">
-                <li>Each time you log in, we read your Omnivox main page and your class schedule. We keep the name, class and date of your tests and due dates, and the time, room and teacher of your classes.</li>
+                <li>Each time you log in, we read your Omnivox main page and your class schedule. We keep the name, class and date of your tests and due dates, the time, room and teacher of your classes, and the college’s community events and calendar. You choose what shows.</li>
                 <li>You check your classes before they are saved. Friends see your schedule the way they do now, never your tests or due dates.</li>
                 <li>Your password is used once to log in. We never save it.</li>
                 <li>Then we close Omnivox. We keep what lets it recognise us, encrypted, for 30 days, so it may skip the 2-step code next time.</li>

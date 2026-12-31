@@ -1,7 +1,11 @@
 // src/components/BottomNav.tsx
+import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { NAV_TABS, activeNavIndex } from '@/domain/navTabs';
+import { DUE_DATES_TAB, NAV_TABS, activeNavIndex } from '@/domain/navTabs';
 import { usesSettingsNav } from '@/domain/settingsNav';
+import { useCoursework } from '@/features/coursework/api';
+import { recall } from '@/lib/remembered';
+import NavReel from './NavReel';
 import SettingsTabs from './SettingsTabs';
 
 export default function BottomNav() {
@@ -21,8 +25,27 @@ export default function BottomNav() {
   );
 }
 
+/**
+ * Whether this student has tests and due dates from Omnivox. The bar stays while
+ * pages change, so it asks again when a page forgot the answer: they may have
+ * just been removed.
+ */
+function useHasDueDates(pathname: string): boolean {
+  const { data, reload } = useCoursework();
+  const asked = useRef(pathname);
+  useEffect(() => {
+    if (asked.current === pathname) return;
+    asked.current = pathname;
+    if (recall('coursework:mine') === undefined) void reload();
+  }, [pathname, reload]);
+  return Boolean(data);
+}
+
 function MainTabs({ pathname }: { pathname: string }) {
-  const index = activeNavIndex(pathname);
+  const hasDueDates = useHasDueDates(pathname);
+  const onDueDates = hasDueDates && pathname === DUE_DATES_TAB.to;
+  // The due dates are the other side of the Schedule tab.
+  const index = activeNavIndex(onDueDates ? '/schedule' : pathname);
 
   return (
     <ul className="relative flex">
@@ -46,19 +69,23 @@ function MainTabs({ pathname }: { pathname: string }) {
         />
       )}
 
-      {NAV_TABS.map((tab) => (
+      {NAV_TABS.map((tab, i) => (
         <li key={tab.to} className="relative z-10 min-w-0 flex-1">
-          <NavLink
-            to={tab.to}
-            end={tab.to === '/'}
-            className={({ isActive }) =>
-              `flex h-12 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
-                isActive ? 'text-night' : 'text-ink'
-              }`
-            }
-          >
-            {tab.label}
-          </NavLink>
+          {hasDueDates && tab.to === '/schedule' ? (
+            <NavReel tab={tab} other={DUE_DATES_TAB} onOther={onDueDates} active={i === index} />
+          ) : (
+            <NavLink
+              to={tab.to}
+              end={tab.to === '/'}
+              className={({ isActive }) =>
+                `flex h-12 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
+                  isActive ? 'text-night' : 'text-ink'
+                }`
+              }
+            >
+              {tab.label}
+            </NavLink>
+          )}
         </li>
       ))}
     </ul>

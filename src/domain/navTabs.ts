@@ -28,6 +28,13 @@ export const NAV_TABS: readonly NavTab[] = [
   { to: '/spaces', label: 'Spaces' },
 ];
 
+/**
+ * The other word on the Schedule tab, for a student whose tests and due dates
+ * come from Omnivox. A swipe up or down on the tab goes there and back
+ * (components/NavReel). Nobody else has this page.
+ */
+export const DUE_DATES_TAB: NavTab = { to: '/coursework', label: 'Due dates' };
+
 /** The desktop header has the room for the rest. */
 export const DESKTOP_NAV_TABS: readonly NavTab[] = [
   ...NAV_TABS,

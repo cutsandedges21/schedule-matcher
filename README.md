@@ -185,7 +185,7 @@ time, a calendar, tasks, polls, links, files and notifications. Design:
 
 ### Files in spaces
 
-"Links and files" takes files too (migration 0031). They live in the private
+"Resources" in a space takes links and files (migration 0031). They live in the private
 `space-files` storage bucket, one folder per space, and open through links that
 work for an hour. Only members can get one.
 

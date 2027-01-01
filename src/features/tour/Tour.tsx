@@ -79,8 +79,10 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
 
   const [at, setAt] = useState(startAt);
   const [view, setView] = useState<View>('card');
+  const dark = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLButtonElement>(null);
 
   const index = steps.findIndex((s) => s.id === at);
@@ -117,8 +119,8 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
     if (index < 0 && at !== WELCOME && at !== FINISH) go(steps[0].id);
   }, [index, at, steps, go]);
 
-  const stop: Stop = { key: at, here, target: step?.target ?? null, press: step?.press };
-  useSpotlight({ stop, wide, light, card });
+  const stop: Stop = { key: at, page: path, here, target: step?.target ?? null, press: step?.press };
+  useSpotlight({ stop, wide, dark, light, card, words });
 
   // The app stays on screen and out of reach.
   useLayoutEffect(() => {
@@ -169,6 +171,7 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
 
   return createPortal(
     <div ref={layer} className="tour fixed inset-0 z-[60] touch-none text-base">
+      <div ref={dark} aria-hidden className="tour-dark" />
       <div ref={light} aria-hidden className="tour-light" />
       <div
         ref={card}
@@ -231,13 +234,15 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
                 </button>
               </span>
             </div>
-            <div key={step.id} aria-live="polite" className="tour-words">
-              <h2 id="tour-title" className="text-heading font-medium">
-                {step.title}
-              </h2>
-              <p id="tour-body" className="mt-1 leading-snug">
-                {step.body}
-              </p>
+            <div ref={words}>
+              <div key={step.id} aria-live="polite" className="tour-words">
+                <h2 id="tour-title" className="text-heading font-medium">
+                  {step.title}
+                </h2>
+                <p id="tour-body" className="pt-1 leading-snug">
+                  {step.body}
+                </p>
+              </div>
             </div>
             <div className="mt-4 flex items-center gap-1">
               {previous && (

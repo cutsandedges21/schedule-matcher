@@ -22,6 +22,10 @@ describe.each([
     expect(order).toEqual(PARTS.map((p) => p.id));
   });
 
+  it('are ten at most in each part', () => {
+    for (const { id } of PARTS) expect(steps.filter((s) => s.part === id).length, id).toBeLessThanOrEqual(10);
+  });
+
   it('are short enough to read', () => {
     for (const { id, title, body } of steps) {
       expect(title.split(' ').length, id).toBeLessThanOrEqual(5);
@@ -49,9 +53,9 @@ describe.each([
   });
 });
 
-it('show a college’s dates only where there are some', () => {
-  const stops = (dates: typeof collegeDates) =>
-    tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox: false, collegeDates: dates }, false).map((s) => s.id);
-  expect(stops(collegeDates)).toContain('college-dates');
-  expect(stops([])).toEqual(stops(collegeDates).filter((id) => id !== 'college-dates'));
+it('speak of a college’s dates only where there are some', () => {
+  const calendar = (dates: typeof collegeDates) =>
+    tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox: false, collegeDates: dates }, false).find((s) => s.path === '/calendar')!.body;
+  expect(calendar(collegeDates)).toMatch(/deadlines and exam days/);
+  expect(calendar([])).not.toMatch(/college/);
 });

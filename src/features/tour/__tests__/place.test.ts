@@ -1,6 +1,6 @@
 // src/features/tour/__tests__/place.test.ts
 import { describe, expect, it } from 'vitest';
-import { around, blend, ease, GAP, lightOn, MARGIN, PAD, placeCard, scrollFor, type Box } from '../place';
+import { allBut, around, GAP, glide, lightOn, MARGIN, PAD, placeCard, scrollFor, type Box, type Glide } from '../place';
 
 const box = (x: number, y: number, w: number, h: number, r = 0): Box => ({ x, y, w, h, r });
 const view = { w: 1280, h: 860 };
@@ -23,6 +23,21 @@ describe('lightOn', () => {
   it('is never rounder than a pill', () => {
     const light = lightOn(box(50, 50, 200, 44, 9999), area);
     expect(light.r).toBe(light.h / 2);
+  });
+});
+
+describe('allBut', () => {
+  const sheet = 'M0 0H9999V9999H0z';
+
+  it('cuts a round hole where the light is', () => {
+    expect(allBut(box(10, 20, 100, 60, 8))).toBe(
+      `${sheet}M18 20h84a8 8 0 0 1 8 8v44a8 8 0 0 1 -8 8h-84a8 8 0 0 1 -8 -8v-44a8 8 0 0 1 8 -8z`
+    );
+  });
+
+  it('leaves no corner sticking out of a hole that is nearly shut', () => {
+    expect(allBut(box(0, 0, 4, 10, 20))).toContain('M2 0h0a2 2');
+    expect(allBut(box(50, 50, 0, 0, 20))).toBe(sheet);
   });
 });
 
@@ -80,7 +95,50 @@ it('draws one box around several', () => {
   expect(around([box(10, 20, 100, 40, 20), box(50, 80, 200, 30, 6)])).toEqual(box(10, 20, 240, 90, 20));
 });
 
-it('moves from one box to the other and stops there', () => {
-  expect(blend(box(0, 0, 10, 10), box(100, 50, 20, 30, 8), ease(0))).toEqual(box(0, 0, 10, 10));
-  expect(blend(box(0, 0, 10, 10), box(100, 50, 20, 30, 8), ease(4))).toEqual(box(100, 50, 20, 30, 8));
+describe('glide', () => {
+  const FRAME = 1000 / 60;
+  /** Every place it is at on the way there, a frame at a time. */
+  const path = (it: Glide, goal: number, frames = 120, ms = FRAME) => {
+    const places = [it.at];
+    for (let i = 0; i < frames && !glide(it, goal, ms); i++) places.push(it.at);
+    return [...places, it.at];
+  };
+  const steps = (places: number[]) => places.slice(1).map((p, i) => p - places[i]);
+
+  it('goes one way only, and ends exactly there, within a second', () => {
+    const places = path({ at: 0, speed: 0 }, 500);
+    expect(places.at(-1)).toBe(500);
+    expect(Math.min(...steps(places))).toBeGreaterThanOrEqual(0);
+    expect(places.length * FRAME).toBeLessThan(1000);
+  });
+
+  it('never changes speed with a jolt', () => {
+    const moves = [0, ...steps(path({ at: 0, speed: 0 }, 500))];
+    const jolts = moves.slice(1).map((m, i) => Math.abs(m - moves[i]));
+    expect(Math.max(...jolts)).toBeLessThan(500 * 0.04);
+  });
+
+  it('keeps going at the same speed when the goal changes on the way', () => {
+    const it = { at: 0, speed: 0 };
+    for (let i = 0; i < 6; i++) glide(it, 500, FRAME);
+    const { at, speed } = it;
+    glide(it, 900, 1);
+    expect(it.at - at).toBeCloseTo(speed, 0);
+    expect(it.speed).toBeGreaterThan(speed);
+  });
+
+  it('keeps a light on a page that is moving, whatever the frame rate', () => {
+    // From a target at 100 on a page at 0, to one at 900 that ends up at 300.
+    const scroll = { at: 0, speed: 0 };
+    const light = { at: 100, speed: 0 };
+    let before = 100;
+    for (const ms of [8, 8, 33, 16, 16, 50, 16, 8, 8, 16, 16, 16, 33, 16, 16]) {
+      glide(scroll, 600, ms);
+      glide(light, 300, ms);
+      const onPage = scroll.at + light.at;
+      expect(onPage).toBeGreaterThanOrEqual(before);
+      expect(onPage).toBeLessThanOrEqual(900);
+      before = onPage;
+    }
+  });
 });

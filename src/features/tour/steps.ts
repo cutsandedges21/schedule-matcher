@@ -27,6 +27,7 @@ export interface Step {
   /** What to light up, as CSS selectors. With more than one, the light covers them all. */
   target: string | readonly string[];
   title: string;
+  /** Between two stars, `**Edit**`, is bold: something to tap, called what it is called on the screen. */
   body: string;
   /** Tapped first, for what only shows once something is opened. */
   press?: string;
@@ -59,7 +60,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/',
       target: [tour('now'), 'main a[href="/compare"]'],
       title: 'Are you free right now?',
-      body: 'Green means free, and until when. In class, it says which one and where. The button under it shows which friends are free too.',
+      body: 'Green means free, and until when. In class, it says which one and where. **Who’s free?** under it shows which friends are free too.',
     },
     {
       id: 'today',
@@ -110,8 +111,8 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       target: [tour('coming-up'), 'main a[href="/calendar"]', 'main a[href="/tasks"]'],
       title: 'What’s next',
       body: omnivox
-        ? 'Your plans for the week. Calendar adds your due dates, and Tasks has everything you took on. Here’s what’s inside.'
-        : 'Your plans for the week. Calendar has the rest, and Tasks has everything you took on. Here’s what’s inside.',
+        ? 'Your plans for the week. **Calendar** adds your due dates, and **Tasks** has everything you took on. Here’s what’s inside.'
+        : 'Your plans for the week. **Calendar** has the rest, and **Tasks** has everything you took on. Here’s what’s inside.',
     },
     {
       id: 'calendar-month',
@@ -129,7 +130,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/tasks',
       target: ['main [aria-label="Which tasks"]', 'main ul'],
       title: 'Tick things off',
-      body: 'This is from every space. Tap the circle when something is done, and it moves to Done.',
+      body: 'This is from every space. Tap the **circle** when something is done, and it moves to **Done**.',
     },
     {
       id: 'bar',
@@ -138,8 +139,8 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       target: wide ? 'nav[aria-label="Main"]' : 'nav[aria-label="Main"] ul',
       title: 'Getting around',
       body: wide
-        ? 'Every part of the app is up here, on every page. Your own picture is Settings. A number means something new.'
-        : 'These four are always down here. Friends, notifications and Settings are at the top. A number means something new.',
+        ? 'Every part of the app is up here, on every page. Your own picture is **Settings**. A number means something new.'
+        : 'These four are always down here. **Friends**, **notifications** and **Settings** are at the top. A number means something new.',
     },
 
     // -------------------------------------------------------------- Schedule
@@ -151,7 +152,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       title: 'Your classes',
       body: wide
         ? 'Every class has its own colour, and it’s the same one on your friends’ phones. The line is the current time.'
-        : 'Every class has its own colour, the same one your friends see. The line is the current time. Up top, switch to another day or the whole week.',
+        : 'Every class has its own colour, the same one your friends see. The line is the current time. Up top, switch to another **day** or the whole **week**.',
     },
     {
       id: 'class',
@@ -168,7 +169,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/schedule',
       target: 'main > header button',
       title: 'Fix a mistake',
-      body: 'Change a time, a room or a name, or add a class that is missing.',
+      body: '**Edit** lets you change a time, a room or a name, or add a missing class.',
     },
     {
       id: 'new-schedule',
@@ -177,8 +178,8 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       target: [...(omnivox ? ['main a[href="/coursework/connect"]'] : []), 'main a[href="/upload"]', 'main a[href="/schedule/availability"]'],
       title: 'New term, new schedule',
       body: omnivox
-        ? 'Log in to Omnivox again, and you check what changed before it’s saved. Or use a new screenshot. Breaks and hours comes later, with Settings.'
-        : 'A new screenshot replaces the old classes. Breaks and hours comes later, with Settings.',
+        ? '**Update from Omnivox** logs you in again, and you check what changed before it’s saved. Or **use a screenshot instead**. You’ll see **Breaks and hours** later, with Settings.'
+        : '**New schedule** takes another screenshot and replaces the old classes. **Breaks and hours** comes later, with Settings.',
     },
     {
       id: 'upload',
@@ -186,7 +187,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/upload',
       target: ['main button.rounded-3xl', 'main button.w-full'],
       title: 'Adding your classes',
-      body: 'Screenshot your schedule in Omnivox and choose it here. It’s read right on your device and the picture stays there. You check it, done. Typing works too.',
+      body: 'Screenshot your schedule in Omnivox and choose it here. It’s read right on your device and the picture stays there. You check it, done. Or **type them in instead**.',
     },
     omnivox &&
       !wide && {
@@ -195,7 +196,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
         path: '/schedule',
         target: 'nav[aria-label="Main"] .nav-reel',
         title: 'This tab has two sides',
-        body: 'Swipe it up or down and Schedule turns into Due dates. Swipe or tap to come back.',
+        body: 'Swipe it up or down and **Schedule** turns into **Due dates**. Swipe or tap to come back.',
       },
     omnivox && {
       id: 'due-dates-update',
@@ -203,7 +204,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/coursework',
       target: [tour('omnivox-update'), 'main [aria-label="What to show"]', 'main details'],
       title: 'Once a week is enough',
-      body: 'Teachers keep adding things, so this counts down to your next login. Under it, pick what shows. Previous has the last two weeks.',
+      body: 'Teachers keep adding things, so this counts down to your next login. Under it, pick what shows. **Previous** has the last two weeks.',
     },
     omnivox && {
       id: 'due-dates',
@@ -219,7 +220,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/coursework',
       target: tour('omnivox-remove'),
       title: 'Changed your mind?',
-      body: 'This deletes everything that came from Omnivox. Nothing changes in Omnivox.',
+      body: '**Remove my Omnivox data** deletes everything that came from there. Nothing changes in Omnivox.',
     },
 
     // --------------------------------------------------------------- Friends
@@ -237,7 +238,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/friends',
       target: 'section[aria-label="Friend requests"]',
       title: 'Friend requests',
-      body: 'Accept, and you see each other’s schedules. The X turns it down.',
+      body: '**Accept**, and you see each other’s schedules. The **X** turns it down.',
     },
     {
       id: 'invite-link',
@@ -245,7 +246,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/friends',
       target: `${tour('add-friends')} > button`,
       title: 'Add a whole group chat',
-      body: 'Send this link anywhere. Whoever opens it can add you, even if they’re new here.',
+      body: '**Send your invite link** anywhere. Whoever opens it can add you, even if they’re new here.',
     },
     {
       id: 'search',
@@ -253,7 +254,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/friends',
       target: `${tour('add-friends')} > section`,
       title: 'Or look someone up',
-      body: 'Type a name or a username, then tap Add.',
+      body: 'Type a name or a username, then tap **Add**.',
     },
     {
       id: 'friend-card',
@@ -261,7 +262,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/friends',
       target: `${tour('friends')} > li`,
       title: 'Each friend has a card',
-      body: 'Their name opens their schedule. Compare lines it up with yours.',
+      body: 'Their name opens their schedule. **Compare** lines it up with yours.',
     },
     {
       id: 'friend-week',
@@ -295,7 +296,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/compare?with=maya_k,theo_b',
       target: tour('faces'),
       title: 'Compare up to five',
-      body: 'Tap a face to add someone or take them out. The green tag means free right now.',
+      body: 'Tap a **face** to add someone or take them out. The green tag means free right now.',
     },
     {
       id: 'week-strip',
@@ -303,7 +304,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/compare?with=maya_k,theo_b',
       target: tour('week-strip'),
       title: 'Your week together',
-      body: 'Green is when all of you are free. Tap a day to look closer.',
+      body: 'Green is when all of you are free. Tap a **day** to look closer.',
     },
     {
       id: 'free-times',
@@ -311,7 +312,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/compare?with=maya_k,theo_b',
       target: tour('free-times'),
       title: 'The times that work',
-      body: 'Every gap you share that day. Plan turns one into something real.',
+      body: 'Every gap you share that day. **Plan** turns one into something real.',
     },
     {
       id: 'where-to-meet',
@@ -345,7 +346,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: plan,
       target: tour('plan-window'),
       title: 'Making a plan',
-      body: 'Tap Plan on a free time and you land here, with the day and the people filled in.',
+      body: 'Tap **Plan** on a free time and you land here, with the day and the people filled in.',
     },
     {
       id: 'plan-name',
@@ -377,7 +378,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: newPlan,
       target: [tour('event-people'), 'main form details', 'main form button[type="submit"]'],
       title: 'Who to invite',
-      body: 'Tap a face to add or leave out. More options has a link, notes and a weekly repeat.',
+      body: 'Tap a **face** to add or leave out. **More options** has a link, notes and a weekly repeat.',
     },
     {
       id: 'answer',
@@ -401,7 +402,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: `${space}/events/${EVENTS.practice}`,
       target: tour('change-event'),
       title: 'When plans change',
-      body: 'Edit it, cancel it, or add a task for it. The people invited are told.',
+      body: '**Edit** it, **cancel** it, or **add a task** for it. The people invited are told.',
     },
 
     // ---------------------------------------------------------------- Spaces
@@ -411,7 +412,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/spaces',
       target: tour('spaces'),
       title: 'A space is a group',
-      body: 'For a class, a project, a club or your roommates. The star keeps one at the front, and the lock means people need an invite.',
+      body: 'For a class, a project, a club or your roommates. The **star** keeps one at the front, and the lock means people need an invite.',
     },
     {
       id: 'public',
@@ -419,7 +420,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/spaces?show=public',
       target: `${tour('public-spaces')} > li`,
       title: 'Public spaces',
-      body: 'Any student can join these. You see when they meet next and if you’re free. The flag reports a bad one.',
+      body: 'Any student can join these. You see when they meet next and if you’re free. The **flag** reports a bad one.',
     },
     {
       id: 'space-form',
@@ -427,7 +428,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/spaces/new',
       target: 'main form',
       title: 'Start your own',
-      body: 'Name it, choose private or public, and say what kind it is. Got an invite link instead? Open it, or paste it under your spaces.',
+      body: 'Name it, choose **private** or **public**, and say what kind it is. Got an invite link instead? Open it, or paste it under your spaces.',
     },
     {
       id: 'space-tiles',
@@ -435,7 +436,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: space,
       target: tour('space-tiles'),
       title: 'Six things in every space',
-      body: 'Each square says what’s waiting inside. Calendar has only this group’s plans. Below are the next ones, and who did what lately.',
+      body: 'Each square says what’s waiting inside. **Calendar** has only this group’s plans. Below are the next ones, and who did what lately.',
     },
     {
       id: 'found-times',
@@ -444,7 +445,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       press: 'main form button[type="submit"]',
       target: tour('found-times'),
       title: 'Find a time',
-      body: 'Say when, how long and who, and it checks everyone’s schedule. Green works for everyone. Plan one, or let the group vote on a few.',
+      body: 'Say when, how long and who, and it checks everyone’s schedule. Green works for everyone. **Plan** one, or **let the group vote** on a few.',
     },
     {
       id: 'space-tasks',
@@ -452,7 +453,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: `${space}/tasks`,
       target: ['main [aria-label="Which tasks"]', 'main section[aria-label="Integration lab"]'],
       title: 'Tasks for the group',
-      body: 'Say what, who and by when. Split a big one into parts, and the bar shows how far along you are. The circle marks it done.',
+      body: 'Say what, who and by when. Split a big one into parts, and the bar shows how far along you are. The **circle** marks it done.',
     },
     {
       id: 'vote',
@@ -468,7 +469,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: `${space}/resources`,
       target: [tour('add-link'), `${tour('links')} > li`],
       title: 'Resources',
-      body: 'Notes, slides, shared docs. Add one here and nobody has to ask for it again. Everyone in the space can open them.',
+      body: 'Notes, slides, shared docs. **Upload a file** or **save a link**, and nobody has to ask for it again. Everyone in the space can open them.',
     },
     {
       id: 'invite-people',
@@ -476,7 +477,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: `${space}/members`,
       target: [tour('members'), tour('invite-people')],
       title: 'Who’s in it',
-      body: 'Search for someone, or share an invite link. The owner can tap a person to make them an admin, hand the space over or remove them.',
+      body: 'Search for someone, or share an **invite link**. The owner can tap a **person** to make them an admin, hand the space over or remove them.',
     },
     {
       id: 'what-they-see',
@@ -484,7 +485,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: `${space}/settings`,
       target: tour('what-they-see'),
       title: 'What they see of you',
-      body: 'Just when you’re busy, your class names too, or nothing. Each space has its own setting. Its name, who can join and leaving are here too.',
+      body: '**Free/busy only** says when you’re busy. **Full details** adds your class names. Each space has its own setting. Its name, who can join and leaving are here too.',
     },
 
     // --------------------------------------------------------- Notifications
@@ -502,7 +503,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/notifications',
       target: 'main ul',
       title: 'What happened',
-      body: 'Coloured ones are new. Tap one to go to it, or clear it with the X.',
+      body: 'Coloured ones are new. Tap one to go to it, or clear it with the **X**.',
     },
     {
       id: 'notice-settings',
@@ -526,7 +527,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/settings/notifications',
       target: 'main > header + div + div',
       title: 'Even when the app is closed',
-      body: 'Turn them on for this device here. On iPhone the app has to be on your home screen first.',
+      body: '**Turn on** notifications for this device here. On iPhone the app has to be on your home screen first.',
     },
 
     // -------------------------------------------------------------- Settings
@@ -544,7 +545,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/settings',
       target: [tour('me'), tour('settings-pages')],
       title: 'Your photo',
-      body: 'Tap the circle to add one. Your friends see it everywhere. You’ve been to Notifications, and the other two pages are next.',
+      body: 'Tap the **circle** to add one. Your friends see it everywhere. You’ve been to **Notifications**, and the other two pages are next.',
     },
     {
       id: 'term',
@@ -552,7 +553,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/schedule/availability',
       target: tour('term'),
       title: 'Your term',
-      body: 'Your college fills in the dates. Turn on the break and your classes stop counting as busy.',
+      body: 'Your college fills in the dates. Tap **I’m on break** and your classes stop counting as busy.',
     },
     {
       id: 'just-once',
@@ -560,7 +561,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/schedule/availability',
       target: tour('just-once'),
       title: 'Just this once',
-      body: 'A dentist visit or a cancelled class. Add it and only that day changes.',
+      body: 'A dentist visit or a cancelled class. **Add** it and only that day changes.',
     },
     {
       id: 'hours',
@@ -576,7 +577,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/settings/customization',
       target: ['main > header + *', 'main fieldset'],
       title: 'Your friend card',
-      body: 'This is you on your friends’ lists. Pick a banner and it changes right away.',
+      body: 'This is you on your friends’ lists. Pick a **banner** and it changes right away.',
     },
     {
       id: 'college',
@@ -592,7 +593,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/settings',
       target: [tour('theme'), tour('app-icon')],
       title: 'How it looks',
-      body: 'Dark, light, or a colour for each page. It changes as soon as you tap. Under it is the icon for your home screen.',
+      body: '**Dark**, **light**, or a **colour** for each page. It changes as soon as you tap. Under it is the icon for your home screen.',
     },
     {
       id: 'sign-out',
@@ -600,7 +601,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/settings',
       target: [tour('replay'), tour('fine-print'), tour('sign-out'), tour('delete-account')],
       title: 'This tour, and leaving',
-      body: 'Watch this again any time. Privacy and terms are under it. Sign out of this device, or delete your account for good.',
+      body: '**Show me around** starts this again. Privacy and terms are under it. **Sign out** is for this device. **Delete my account** is for good.',
     },
     {
       id: 'settings-bar',
@@ -608,7 +609,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/settings',
       target: 'nav[aria-label="Main"] ul',
       title: 'This bar changes here',
-      body: 'Home takes you back. Friends scan the square code to add you. Then our Instagram, and a way to show us your support and keep the app free for everyone.',
+      body: '**Home** takes you back. Friends scan **My code** to add you. Then our **Instagram**, and a way to show us your support and keep the app free for everyone.',
     },
   ];
   return list.filter((step): step is Step => step !== false);

@@ -18,6 +18,8 @@ import type {
 } from '@/domain/spaceMappers';
 import type { AvailabilityMemberJson, EventRow, PollResultsJson, PollRow, ResourceRow, TaskRow } from '@/domain/planMappers';
 import type { SponsorRow } from '@/domain/sponsors';
+import { monthDays, monthOf } from '@/domain/month';
+import { PICKABLE_SCHOOLS } from '@/domain/schools';
 import { termForDate } from '@/domain/terms';
 import { addDays, isoWeekday, parseDateKey, startOfWeek, todayIn, zonedToEpoch, type DateKey } from '@/domain/zonedTime';
 
@@ -157,6 +159,8 @@ export interface ExampleWeek {
   omnivox: boolean;
   /** Whether the student in the example has logged in to it. Not yet at the stops about logging in (Tour.tsx). */
   loggedIn: boolean;
+  /** Empty for a student whose college the app has no dates for: theirs will be too. */
+  collegeDates: { title: string; note: string | null; first_day: DateKey; last_day: DateKey; exams: boolean }[];
   coursework: CourseworkRow[];
   courseworkSync: { enabled: boolean; status: string; last_ok_at: string | null; hidden: string[]; schedule: null; schedule_new: boolean };
 }
@@ -165,6 +169,7 @@ export interface ExampleWeek {
 export function exampleWeek(viewer: ProfileRow, realNow: number, zone: string, omnivox = false): ExampleWeek {
   const { date, now } = exampleDay(realNow, zone);
   const me = viewer.id;
+  const monthEnd = monthDays(monthOf(date)).at(-1)!;
   const on = (days: number, minute: number) => new Date(zonedToEpoch(addDays(date, days), minute, zone)).toISOString();
   const ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
 
@@ -577,6 +582,11 @@ export function exampleWeek(viewer: ProfileRow, realNow: number, zone: string, o
       { day: addDays(monday, 7), weekday: null, reason: 'Day off' },
       ...Array.from({ length: 5 }, (_, i) => ({ day: addDays(readingWeek, i), weekday: null, reason: 'Reading week' })),
     ],
+
+    // The last day of the month is always still to come, and in the month the calendar opens on.
+    collegeDates: PICKABLE_SCHOOLS.some((s) => s.id === viewer.school)
+      ? [{ title: 'Last day to change courses', note: null, first_day: monthEnd, last_day: monthEnd, exams: false }]
+      : [],
 
     sponsors: [
       {

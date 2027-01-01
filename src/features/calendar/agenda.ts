@@ -3,8 +3,9 @@ import { CLASS_COLORS } from '@/domain/color';
 import { classOf, dueDate, isToDo, type CourseworkItem } from '@/domain/coursework';
 import { eventPath, occurrencesInRange, responseOf, type SpaceEvent } from '@/domain/events';
 import { pollIsOpen, type Poll } from '@/domain/polls';
+import type { CollegeDate } from '@/domain/schoolCalendar';
 import type { ClassMeeting } from '@/domain/types';
-import { addDays, epochToZoned, formatTimeIn, zonedToEpoch, type DateKey } from '@/domain/zonedTime';
+import { addDays, eachDateKey, epochToZoned, formatDateKey, formatTimeIn, zonedToEpoch, type DateKey } from '@/domain/zonedTime';
 import { spaceColor } from '@/features/spaces/spaceColor';
 import type { AgendaItem } from './AgendaList';
 import type { DayMark } from './MonthGrid';
@@ -67,6 +68,40 @@ export function dueItems(items: readonly CourseworkItem[], classes: readonly Cla
     .filter((i) => i.start >= from && i.start < to);
 }
 
+/** Deadlines, exams and the rest of what the college publishes. */
+export function collegeItems(dates: readonly CollegeDate[], college: string, zone: string): AgendaItem[] {
+  return dates.map((d) => ({
+    key: `college-${d.firstDay}-${d.title}`,
+    start: zonedToEpoch(d.firstDay, 0, zone),
+    end: zonedToEpoch(addDays(d.lastDay, 1), 0, zone),
+    through: d.lastDay,
+    // Two weeks of registration would paint over the month. The day it ends is the one that counts.
+    marked: d.exams ? eachDateKey(d.firstDay, d.lastDay) : [d.lastDay],
+    title: d.title,
+    when: d.firstDay === d.lastDay ? '' : `Until ${formatDateKey(d.lastDay)}`,
+    detail: d.note ?? college,
+    tone: 'event',
+    // Red for exams, which no class and no space can be.
+    color: d.exams ? 'bg-coral' : CLASS_COLORS.orange.block,
+    tour: 'college-date',
+  }));
+}
+
+/**
+ * Omnivox has the college's calendar too, in its own words. A day the app has a
+ * date of its own for is not said a second time.
+ */
+export function notSaidTwice(items: readonly CourseworkItem[], dates: readonly CollegeDate[], zone: string): CourseworkItem[] {
+  const said = new Set(dates.flatMap((d) => [d.firstDay, d.lastDay]));
+  return items.filter((i) => i.kind !== 'calendar' || !said.has(dueDate(i, zone)));
+}
+
+/** Whether something is on that day: the day it starts, or any day up to its last. */
+export function isOn(item: AgendaItem, date: DateKey, zone: string): boolean {
+  const first = epochToZoned(item.start, zone).date;
+  return first <= date && date <= (item.through ?? first);
+}
+
 /** Open scheduling polls' times, shown as proposals — never as events. */
 export function proposedItems(polls: readonly Poll[], from: number, to: number, nowMs: number): AgendaItem[] {
   return polls
@@ -95,12 +130,13 @@ export function planMarks(items: readonly AgendaItem[], timeZone: string): Map<D
   const marks = new Map<DateKey, DayMark>();
   for (const item of [...items].sort((a, b) => a.start - b.start)) {
     if (item.tone === 'cancelled') continue;
-    const date = epochToZoned(item.start, timeZone).date;
-    const mark = marks.get(date) ?? {};
-    if (item.tone === 'proposed') mark.proposed = true;
-    else mark.fill ??= item.color;
-    mark.spoken = mark.spoken ? `${mark.spoken}, ${item.title}` : item.title;
-    marks.set(date, mark);
+    for (const date of item.marked ?? [epochToZoned(item.start, timeZone).date]) {
+      const mark = marks.get(date) ?? {};
+      if (item.tone === 'proposed') mark.proposed = true;
+      else mark.fill ??= item.color;
+      mark.spoken = mark.spoken ? `${mark.spoken}, ${item.title}` : item.title;
+      marks.set(date, mark);
+    }
   }
   return marks;
 }

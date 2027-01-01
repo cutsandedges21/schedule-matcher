@@ -19,6 +19,16 @@ export interface ClassDay {
   reason: string;
 }
 
+/** A deadline, an exam period, registration: what a college publishes that does not change who has class. */
+export interface CollegeDate {
+  title: string;
+  /** One more line where the title needs it: "From a course or the college". */
+  note: string | null;
+  firstDay: DateKey;
+  lastDay: DateKey;
+  exams: boolean;
+}
+
 export interface TermSettings {
   firstDay: DateKey | null;
   lastDay: DateKey | null;

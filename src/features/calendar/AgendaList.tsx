@@ -1,6 +1,6 @@
 // src/features/calendar/AgendaList.tsx
 import { Link } from 'react-router-dom';
-import { epochToZoned, formatSpanIn } from '@/domain/zonedTime';
+import { epochToZoned, formatSpanIn, type DateKey } from '@/domain/zonedTime';
 import DateChip from '@/components/DateChip';
 import { Badge, InlineEmpty, rowClassName, type BadgeTone } from '@/components/Layout';
 import TwoLines from '@/components/TwoLines';
@@ -13,13 +13,19 @@ export interface AgendaItem {
   end: number;
   title: string;
   detail?: string | null;
-  /** Said instead of the hours, for something with no start and end: "Due 11:59 PM". */
+  /** The last day, of something that runs for more than one. */
+  through?: DateKey;
+  /** The days it colours on the month, when that is not just the day it starts. */
+  marked?: readonly DateKey[];
+  /** Said instead of the hours, for something with no start and end: "Due 11:59 PM". Empty says nothing. */
   when?: string;
   href?: string;
   tone: AgendaTone;
   /** The space's or class's colour, as a full literal background class. */
   color: string;
   badge?: { text: string; tone: BadgeTone };
+  /** What the tutorial finds the row by. */
+  tour?: string;
 }
 
 /**
@@ -60,6 +66,8 @@ export default function AgendaList({
                 <span aria-hidden className={`h-10 w-2 shrink-0 rounded-full ${cancelled ? 'bg-high' : item.color}`} />
               )}
               <TwoLines
+                // A row that opens has the rest inside. One that does not has to say it all.
+                whole={!item.href}
                 title={<span className={cancelled ? 'text-muted line-through' : ''}>{item.title}</span>}
                 detail={[item.when ?? formatSpanIn(item.start, item.end, timeZone), item.detail].filter(Boolean).join(', ')}
               />
@@ -69,7 +77,7 @@ export default function AgendaList({
             </>
           );
           return (
-            <li key={item.key}>
+            <li key={item.key} data-tour={item.tour}>
               {item.href ? (
                 <Link to={item.href} className={className}>
                   {body}

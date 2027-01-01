@@ -39,7 +39,7 @@ export const WIDE = '(min-width: 1024px)';
 
 const tour = (name: string) => `[data-tour="${name}"]`;
 
-export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox'>, wide: boolean): Step[] {
+export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 'collegeDates'>, wide: boolean): Step[] {
   const { omnivox } = week;
   const space = `/spaces/${SPACES.calc}`;
   const plan = planPath({
@@ -119,7 +119,9 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox'>, 
       path: '/calendar',
       target: tour('month'),
       title: 'Your calendar',
-      body: 'A plan has its space’s colour, and a lime day is a day off. Tap any day to see what’s on, or read the whole month as a list.',
+      body: `A plan has its space’s colour, and a lime day is a day off. ${
+        week.collegeDates.length > 0 ? 'Your college’s deadlines and exam days show up by themselves. ' : ''
+      }Tap any day, or read the list.`,
     },
     {
       id: 'tasks',

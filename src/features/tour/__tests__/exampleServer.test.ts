@@ -102,3 +102,18 @@ describe('Omnivox', () => {
     expect(await get('/coursework?select=*&order=due_at')).toEqual([]);
   });
 });
+
+describe('the college’s own dates', () => {
+  // The last one is a Tuesday that is itself the end of its month.
+  it.each(['2026-12-31', '2027-02-10', '2027-05-28', '2027-08-30'])('are still to come and in the month on screen, seen from %s', (day) => {
+    const { date, collegeDates } = exampleWeek(viewer, Date.parse(`${day}T15:00:00Z`), zone);
+    expect(collegeDates).toHaveLength(1);
+    expect(collegeDates[0].first_day >= date).toBe(true);
+    expect(collegeDates[0].first_day.slice(0, 7)).toBe(date.slice(0, 7));
+  });
+
+  it('are not promised to a student whose college has none', () => {
+    const now = Date.parse('2026-12-31T19:00:00Z');
+    for (const school of [null, 'default', 'john-abbott']) expect(exampleWeek({ ...viewer, school }, now, zone).collegeDates).toEqual([]);
+  });
+});

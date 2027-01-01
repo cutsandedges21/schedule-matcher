@@ -5,31 +5,31 @@
   animation: tour-in 220ms ease-out;
 }
 
-/* The dark is this box's own shadow, so the hole in it can have round corners. */
+/* One plain sheet, with a hole cut in it (allBut in place.ts). Cutting is cheap.
+   As the shadow of the light it was painted again every frame of a move, over
+   the whole screen, and a phone could not keep up. */
+.tour-dark {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.78);
+  will-change: transform;
+}
+
 .tour-light {
   position: fixed;
   left: 0;
   top: 0;
   pointer-events: none;
-  will-change: transform, width, height;
-  box-shadow:
-    0 0 0 2.5px rgb(255 255 255 / var(--ring, 0)),
-    0 0 0 200vmax rgb(0 0 0 / 0.78);
+  will-change: transform;
+  box-shadow: 0 0 0 2.5px #fff;
 }
 
+/* useSpotlight.ts moves it, along with the light. */
 .tour-card {
-  transform: translateY(calc(var(--lift, 0px) * -1));
-  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
 }
 .tour-card :focus-visible {
   outline-color: #000;
-}
-
-/* A wide window moves the card along with the light, a step at a time. */
-@media (min-width: 1024px) {
-  .tour-card {
-    transition: none;
-  }
 }
 
 .tour-words {
@@ -49,9 +49,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-card {
-    transition: none;
-  }
   .tour-words {
     animation-name: tour-in;
   }

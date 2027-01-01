@@ -65,7 +65,8 @@ it('loads the screens again with the example, and once more with the real thing'
   render(tree());
   press('Start');
   await screen.findByText('Tour at welcome');
-  expect(screen.getByText('App at /')).toBeTruthy();
+  // The router moves a moment after the tour is there.
+  await screen.findByText('App at /');
   expect(pretending()).not.toBeNull();
 
   press('End');
@@ -98,7 +99,7 @@ it('carries on after a reload without showing the real app first', async () => {
   auth = { ...auth, loading: false };
   rerender(tree());
   await screen.findByText('Tour at friends');
-  expect(screen.getByText('App at /friends')).toBeTruthy();
+  await screen.findByText('App at /friends');
   expect(sawExample).toEqual([true]);
   press('End');
 });

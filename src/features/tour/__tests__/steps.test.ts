@@ -20,6 +20,10 @@ describe.each([
     expect(order).toEqual(PARTS.map((p) => p.id));
   });
 
+  it('are ten at most in each part', () => {
+    for (const { id } of PARTS) expect(steps.filter((s) => s.part === id).length, id).toBeLessThanOrEqual(10);
+  });
+
   it('are short enough to read', () => {
     for (const { id, title, body } of steps) {
       expect(title.split(' ').length, id).toBeLessThanOrEqual(5);

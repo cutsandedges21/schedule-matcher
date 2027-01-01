@@ -52,6 +52,14 @@ export function lightOn(target: Box, area: { left: number; top: number; right: n
   return { x, y, w, h, r: Math.min(Math.max(14, target.r + PAD), w / 2, h / 2) };
 }
 
+/** All of the screen but the light, as a path to cut the dark along. */
+export function allBut({ x, y, w, h, r }: Box): string {
+  const c = Math.max(0, Math.min(r, w / 2, h / 2));
+  const corner = (dx: number, dy: number) => `a${c} ${c} 0 0 1 ${dx * c} ${dy * c}`;
+  const hole = `M${x + c} ${y}h${w - 2 * c}${corner(1, 1)}v${h - 2 * c}${corner(-1, 1)}h${2 * c - w}${corner(-1, -1)}v${2 * c - h}${corner(1, -1)}z`;
+  return `M0 0H9999V9999H0z${w > 0 && h > 0 ? hole : ''}`;
+}
+
 /** Beside the light if there is room, else under or over it, else over a corner of it. */
 export function placeCard(light: Box, card: Size, view: Size): { x: number; y: number } {
   const right = view.w - card.w - MARGIN;
@@ -80,11 +88,37 @@ export function scrollFor(target: Box, free: { top: number; bottom: number }): n
   return height >= room ? top - free.top : top - free.top - (room - height) / 2;
 }
 
-/** Part of the way from one box to another. */
-export function blend(from: Box, to: Box, t: number): Box {
-  const mix = (a: number, b: number) => a + (b - a) * t;
-  return { x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h), r: mix(from.r, to.r) };
+/** A number on its way somewhere, and how fast it is going, per millisecond. */
+export interface Glide {
+  at: number;
+  speed: number;
 }
 
-/** Fast off the mark, soft at the end. */
-export const ease = (t: number) => 1 - (1 - between(0, t, 1)) ** 3;
+/** Most of the way in a third of a second, and there in two thirds. */
+export const MOVE = 0.0105;
+/** For the light going out when its page goes away. */
+export const CLOSE = 0.026;
+
+/**
+ * One frame closer to the goal. It sets off gently, slows down gently and never
+ * goes past, like a spring in oil. Everything that moves at the same time uses
+ * the same pace, so the page, the light and the card stay together. And a goal
+ * that changes on the way bends the path instead of starting it over.
+ * True once it is there.
+ */
+export function glide(it: Glide, goal: number, ms: number, pace = MOVE): boolean {
+  const away = it.at - goal;
+  const push = it.speed + pace * away;
+  const left = Math.exp(-pace * ms);
+  it.at = goal + (away + push * ms) * left;
+  it.speed = (it.speed - pace * push * ms) * left;
+  if (Math.abs(it.at - goal) > 0.3 || Math.abs(it.speed) > 0.02) return false;
+  settle(it, goal);
+  return true;
+}
+
+/** There at once. */
+export function settle(it: Glide, goal: number): void {
+  it.at = goal;
+  it.speed = 0;
+}

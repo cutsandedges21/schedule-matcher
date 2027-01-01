@@ -1,6 +1,6 @@
 // src/domain/__tests__/omnivoxSchedule.test.ts
 import { describe, expect, it } from 'vitest';
-import { isNews, readFound, termName, toCheck } from '../omnivoxSchedule';
+import { isNews, readFound, termCode, termName, toCheck } from '../omnivoxSchedule';
 import type { ClassMeeting, ExtractedClass } from '../types';
 
 const lesson = (over: Partial<ExtractedClass> = {}): ExtractedClass => ({
@@ -15,6 +15,11 @@ describe('the schedule Omnivox has', () => {
     expect(read).toEqual({ term: '20271', missed: 2, classes: [lesson({ days: [1, 3] })] });
     for (const nothing of [null, undefined, {}, { term: '20271', classes: [] }, { term: 1, classes: [lesson()] }, { term: '20271', classes: [{}] }]) expect(readFound(nothing)).toBeNull();
     expect(['20271', '20272', '20263'].map(termName)).toEqual(['Winter 2027', 'Summer 2027', 'Fall 2026']);
+  });
+
+  it('has a term the calendar knows by name', () => {
+    expect(['Winter 2027', 'Summer 2027', 'Fall 2026'].map(termCode)).toEqual(['20271', '20272', '20263']);
+    for (const name of ['New', 'Winter', 'Spring 2027', 'Winter 2027 (evening)', '']) expect(termCode(name)).toBeNull();
   });
 
   it('keeps the student’s own name for a class and what they added by hand, and drops last term', () => {

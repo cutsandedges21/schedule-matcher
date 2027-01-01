@@ -1,7 +1,8 @@
 // src/features/upload/ReviewForm.tsx
+import { useState } from 'react';
 import ClassCard from './ClassCard';
 import Button from '@/components/Button';
-import { DAY_START_MINUTE } from '@/domain/constants';
+import AddClass from '@/features/courses/AddClass';
 import type { ExtractedClass } from '@/domain/types';
 
 interface Props {
@@ -17,12 +18,9 @@ interface Props {
    */
   fixedBar?: boolean;
   saveLabel?: string;
+  /** Start in the college's course list, when there is one. */
+  picking?: boolean;
 }
-
-const BLANK: ExtractedClass = {
-  name: '', instructor: null, room: null, courseCode: null, section: null,
-  days: [], startMinute: DAY_START_MINUTE, endMinute: DAY_START_MINUTE + 50,
-};
 
 /**
  * Controlled on purpose. The split-screen editor renders a live preview of the
@@ -37,7 +35,10 @@ export default function ReviewForm({
   onSave,
   fixedBar = true,
   saveLabel = 'Save schedule',
+  picking,
 }: Props) {
+  /** Which card says why it has to be typed in. */
+  const [note, setNote] = useState<{ card: number; why: string } | null>(null);
   const valid =
     value.length > 0 &&
     value.every((c) => c.name.trim() && c.days.length > 0 && c.endMinute > c.startMinute);
@@ -64,19 +65,26 @@ export default function ReviewForm({
           <ClassCard
             key={i}
             value={c}
+            note={note?.card === i ? note.why : undefined}
             onChange={(next) => onChange(value.map((old, j) => (j === i ? next : old)))}
-            onRemove={() => onChange(value.filter((_, j) => j !== i))}
+            onRemove={() => {
+              setNote(null);
+              onChange(value.filter((_, j) => j !== i));
+            }}
           />
         ))}
       </ul>
 
-      <Button
-        variant="secondary"
-        onClick={() => onChange([...value, { ...BLANK }])}
+      <AddClass
+        value={value}
+        onChange={onChange}
+        onType={(one, why) => {
+          if (why) setNote({ card: value.length, why });
+          onChange([...value, one]);
+        }}
+        picking={picking}
         className="mt-3 w-full"
-      >
-        Add a class
-      </Button>
+      />
 
       {fixedBar ? (
         <div className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-ground via-ground/90 to-transparent p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10">

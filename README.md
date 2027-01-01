@@ -96,6 +96,7 @@ phone that makes a second account unreachable.
 | `npm test` | Domain unit tests |
 | `npm run build` | Type check and production build |
 | `npm run icons` | Redraw the home-screen icons in `public/` |
+| `node scripts/course-list.mjs <college> <term> <file>` | Make a college's course list, once a semester ([how](#course-lists)) |
 | `node scripts/run-sql.mjs <ref> <file.sql>` | Run SQL via the Management API |
 | `node scripts/run-sql.mjs <ref> supabase/analytics/phase0.sql` | The Phase 0 monetization numbers |
 
@@ -255,6 +256,38 @@ The schedule shows real dates. A day off is a lime block with the reason from
 says whose schedule it follows. During a break the page shows the break instead
 of the timetable. A return date appears only once something later is in the
 calendar, so add a term's days off along with the term.
+
+## Course lists
+
+Vanier and Dawson students can pick their classes from a list of every course
+and section, and a screenshot is finished from the same list: the end of a name
+that was cut off, a teacher, a room.
+
+There is one file for each college and semester in
+`src/features/courses/lists/`. It is fetched from this site and looked through on
+the student's device, so nothing they type or pick goes anywhere before they
+save. The app offers the list of the semester under way or the next one, by the
+dates in `school_terms`. A college or semester without a file is fine: the page
+says so, and the student types the class in.
+
+**Once a semester, before registration opens:**
+
+1. Add the semester to `school_terms` ("Term dates" above).
+2. Get the new file of each college.
+3. Look up a class you know in Vanier's file. The file does not say which
+   semester it is for, and the last one looks just the same.
+4. Convert them. A term is the year, then 1 for winter, 2 for summer or 3 for
+   fall:
+
+   ```bash
+   node scripts/course-list.mjs vanier 20271 path/to/vanier.json
+   node scripts/course-list.mjs dawson 20271 path/to/dawson.json
+   ```
+
+   A file with a day or an hour it cannot read is refused whole. Compare the
+   counts it prints with last semester's.
+5. Delete the lists of the semester that is over, and run
+   `npx vitest run src/features/courses`, which checks every section.
 
 ## Push and email
 

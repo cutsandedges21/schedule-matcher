@@ -4,6 +4,7 @@ import ScheduleGrid from './ScheduleGrid';
 import ClassSheet from './ClassSheet';
 import Button from '@/components/Button';
 import { Notice } from '@/components/Layout';
+import AddClass from '@/features/courses/AddClass';
 import { extractedToPreviewMeetings, previewIndexOf } from '@/domain/mappers';
 import { NEW_CLASS_DURATION_MINUTES } from '@/domain/gridTime';
 import type { ExtractedClass } from '@/domain/types';
@@ -27,7 +28,7 @@ interface Props {
 type SheetTarget =
   | { kind: 'closed' }
   | { kind: 'existing'; index: number }
-  | { kind: 'new'; seed: ExtractedClass };
+  | { kind: 'new'; seed: ExtractedClass; note?: string | null };
 
 export default function MobileEditor({
   value, onChange, saving, error, onSave, onCancel,
@@ -48,7 +49,7 @@ export default function MobileEditor({
       // Write through on every keystroke — this is what the live preview reads.
       onChange(value.map((old, i) => (i === target.index ? next : old)));
     } else if (target.kind === 'new') {
-      setTarget({ kind: 'new', seed: next });
+      setTarget({ ...target, seed: next });
     }
   }
 
@@ -87,6 +88,15 @@ export default function MobileEditor({
         Tap a class to edit it. Press and hold an empty slot to add one.
       </p>
 
+      <div className="px-4 pt-3">
+        <AddClass
+          value={value}
+          onChange={onChange}
+          onType={(seed, note) => setTarget({ kind: 'new', seed, note })}
+          className="w-full"
+        />
+      </div>
+
       <ScheduleGrid
         classes={extractedToPreviewMeetings(value)}
         onSelectClass={(meeting) => {
@@ -112,6 +122,7 @@ export default function MobileEditor({
       {editing && (
         <ClassSheet
           value={editing}
+          note={target.kind === 'new' ? target.note : null}
           onChange={updateEditing}
           onDone={done}
           onDelete={remove}

@@ -5,6 +5,7 @@
 // itself will ask, under the same key.
 import { getMyAvailability } from '@/features/availability/api';
 import { groupKey, loadGroupSchedules } from '@/features/compare/useGroupSchedules';
+import { collegeTermsKey, keepsCourseList } from '@/features/courses/useCourseList';
 import { loadCoursework } from '@/features/coursework/api';
 import { listMyEvents, listSpaceEvents } from '@/features/events/api';
 import { friendScheduleKey, type FriendSchedule } from '@/features/friends/friendSchedule';
@@ -14,7 +15,7 @@ import { listPolls, myVotedPollIds } from '@/features/polls/api';
 import { listResources } from '@/features/resources/api';
 import { loadSchedule } from '@/features/schedule/useSchedule';
 import { schoolWeekDates } from '@/features/schedule/useSchoolWeek';
-import { listCollegeDates, listMyClassDays, loadClassCalendar } from '@/features/school/api';
+import { listCollegeDates, listMyClassDays, listSchoolTerms, loadClassCalendar } from '@/features/school/api';
 import { classCalendarDates } from '@/features/school/useClassCalendar';
 import { loadMyTerms, myTermsKey } from '@/features/school/useMyTerms';
 import { loadTerm } from '@/features/school/TermSection';
@@ -91,6 +92,7 @@ async function calendarAhead(ahead: Ahead, userId: string, school: string | null
   await ahead(`classes:${userId}`, () => loadSchedule(userId));
   await ahead('coursework:mine', loadCoursework);
   await ahead(`calendar:term:${school}:${today}`, () => loadTerm(userId, school, today));
+  if (keepsCourseList(school)) await ahead(collegeTermsKey(school), () => listSchoolTerms(school));
   await ahead('availability:mine', () => getMyAvailability(userId));
 }
 

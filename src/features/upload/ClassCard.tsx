@@ -14,9 +14,11 @@ interface Props {
    * card can be short enough to fit on screen without scrolling.
    */
   onRemove?: () => void;
+  /** Something to know before filling it in. */
+  note?: string | null;
 }
 
-export default function ClassCard({ value, onChange, onRemove }: Props) {
+export default function ClassCard({ value, onChange, onRemove, note }: Props) {
   const invalidTime = value.endMinute <= value.startMinute;
 
   function toggleDay(day: number) {
@@ -36,6 +38,7 @@ export default function ClassCard({ value, onChange, onRemove }: Props) {
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
+      {note && <p className="text-sm text-muted">{note}</p>}
       <GrowingField
         label="Class"
         value={value.name}

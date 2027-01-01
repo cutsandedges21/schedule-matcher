@@ -4,7 +4,7 @@
 // wins wherever it says more: a name they changed, a class they added by hand.
 import { meetingToExtracted } from './mappers';
 import { mergeAcrossDays } from './mergeDays';
-import { normalizeClassName } from './text';
+import { normalizeClassName, plainCode } from './text';
 import type { ClassMeeting, ExtractedClass } from './types';
 
 export interface FoundSchedule {
@@ -45,8 +45,12 @@ export function termName(term: string): string {
   return season ? `${season} ${term.slice(0, 4)}` : 'New';
 }
 
-/** "201-SN2-RE" and "201SN2RE" are one course. */
-const plainCode = (code: string | null) => (code ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** The other way round, from the name a college calendar gives a term. */
+export function termCode(name: string): string | null {
+  const [, season, year] = /^(\w+) (\d{4})$/.exec(name) ?? [];
+  const code = Object.keys(SEASONS).find((key) => SEASONS[key] === season);
+  return code ? `${year}${code}` : null;
+}
 
 function sameCourse(a: ExtractedClass, b: ExtractedClass): boolean {
   const [one, two] = [plainCode(a.courseCode), plainCode(b.courseCode)];

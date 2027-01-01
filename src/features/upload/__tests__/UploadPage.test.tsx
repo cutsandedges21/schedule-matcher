@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // src/features/upload/__tests__/UploadPage.test.tsx
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import type { CourseList } from '@/domain/courseList';
 import type { OcrResult } from '@/domain/ocrSchedule';
+import { MADE_UP } from '@/features/courses/__tests__/madeUpList';
+import type { CourseListNow } from '@/features/courses/useCourseList';
 import UploadPage from '../UploadPage';
 
 const TRIMMED = { x: 0.2, y: 0, width: 0.8, height: 1 };
@@ -15,6 +18,8 @@ const { prepareCanvas, extractScheduleByOcr, crop } = vi.hoisted(() => ({
 vi.mock('@/domain/image', () => ({ prepareCanvas }));
 vi.mock('@/domain/ocrSchedule', async () => ({ ...(await vi.importActual<object>('@/domain/mergeDays')), extractScheduleByOcr }));
 vi.mock('@/features/schedule/useSchedule', () => ({ saveSchedule: vi.fn() }));
+let list: CourseListNow;
+vi.mock('@/features/courses/useCourseList', () => ({ useCourseList: () => list }));
 vi.mock('../ImageCropper', () => ({ default: ({ onConfirm }: { onConfirm: (c: typeof crop.now) => void }) => <button onClick={() => onConfirm(crop.now)}>Read this</button> }));
 
 const nothing = (problem: OcrResult['problem']): OcrResult => ({ classes: [], warnings: [], problem });
@@ -24,8 +29,11 @@ const found: OcrResult = {
   problem: null,
 };
 
+const dawson = (load: () => Promise<CourseList>): CourseListNow => ({ courses: { college: 'Dawson', term: 'Winter 2027', load }, why: null });
+
 const fetched = vi.fn();
 beforeEach(() => {
+  list = { courses: null, why: 'There is no list, so type this one in.' };
   crop.now = { x: 0, y: 0, width: 1, height: 1 };
   prepareCanvas.mockReset().mockResolvedValue(document.createElement('canvas'));
   extractScheduleByOcr.mockReset().mockResolvedValue(found);
@@ -36,6 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function choose() {
@@ -100,5 +109,58 @@ describe('UploadPage', () => {
     await choose();
     expect((await screen.findByRole('alert')).textContent).toContain('isn’t a picture');
     expect(screen.getByText('Choose a screenshot')).toBeTruthy();
+  });
+
+  it('goes to the college’s course list when there is one, and to a form when there is not', async () => {
+    const page = () =>
+      render(
+        <MemoryRouter>
+          <UploadPage />
+        </MemoryRouter>
+      );
+    page();
+    fireEvent.click(screen.getByText('Type them in instead'));
+    expect(screen.getByText(/Type them in/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+
+    list = dawson(async () => MADE_UP);
+    page();
+    await act(async () => void fireEvent.click(screen.getByText('Pick them from Dawson’s course list')));
+    expect(screen.getByRole('dialog', { name: 'Add a class' })).toBeTruthy();
+  });
+
+  describe('with the course list', () => {
+    const cutOff: OcrResult = {
+      ...found,
+      classes: [1, 3].map((day) => ({ name: 'Marine Bio', courseCode: '101-SN1-RE', section: '1', room: null, instructor: 'Nora C', days: [day], startMinute: 480, endMinute: 570 })),
+    };
+    beforeEach(() => void extractScheduleByOcr.mockResolvedValue(cutOff));
+
+    it('finishes what was cut off in the picture, and says what the picture is missing', async () => {
+      list = dawson(async () => MADE_UP);
+      await choose();
+      expect(await screen.findAllByDisplayValue('Marine Biology')).toHaveLength(1);
+      expect(screen.getByDisplayValue('D-210')).toBeTruthy();
+      expect(screen.getByDisplayValue('Nora Castell')).toBeTruthy();
+      expect(screen.getByText(/Studio Drawing/)).toBeTruthy();
+      expect(screen.getByText(/“Marine Biology” is .*Fri 1:00 – 4:00 PM in the course list/)).toBeTruthy();
+    });
+
+    it('shows what was read when the list does not arrive', async () => {
+      list = dawson(() => Promise.reject(new Error('offline')));
+      await choose();
+      expect(await screen.findAllByDisplayValue('Marine Bio')).toHaveLength(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('does not keep anybody waiting for it', async () => {
+      list = dawson(() => new Promise(() => {}));
+      // Still moving on their own, for the waiting the test library does.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      await choose();
+      await act(() => vi.advanceTimersByTimeAsync(2500));
+      expect(screen.getAllByDisplayValue('Marine Bio')).toHaveLength(1);
+    });
   });
 });

@@ -40,7 +40,12 @@ export const WIDE = '(min-width: 1024px)';
 
 const tour = (name: string) => `[data-tour="${name}"]`;
 
-export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 'collegeDates'>, wide: boolean): Step[] {
+/** `courseList` is the college whose course list the page for adding classes offers: "Dawson". */
+export function tourSteps(
+  week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 'collegeDates'>,
+  wide: boolean,
+  courseList: string | null = null
+): Step[] {
   const { omnivox } = week;
   const space = `/spaces/${SPACES.calc}`;
   const plan = planPath({
@@ -187,7 +192,11 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/upload',
       target: ['main button.rounded-3xl', 'main button.w-full'],
       title: 'Adding your classes',
-      body: 'Screenshot your schedule in Omnivox and choose it here. It’s read right on your device and the picture stays there. You check it, done. Or **type them in instead**.',
+      body: `Screenshot your schedule in Omnivox and choose it here. It’s read right on your device and ${
+        courseList
+          ? `stays there. Or **pick them from ${courseList}’s course list** and just tap your section.`
+          : 'the picture stays there. You check it, done. Or **type them in instead**.'
+      }`,
     },
     omnivox &&
       !wide && {

@@ -5,7 +5,12 @@ import { useState } from 'react';
 import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react';
 import MobileEditor from '../MobileEditor';
 import { LONG_PRESS_MS } from '../useLongPress';
+import { MADE_UP } from '@/features/courses/__tests__/madeUpList';
+import type { CourseListNow } from '@/features/courses/useCourseList';
 import type { ExtractedClass } from '@/domain/types';
+
+let list: CourseListNow;
+vi.mock('@/features/courses/useCourseList', () => ({ useCourseList: () => list }));
 
 // See the same note in useLongPress.test.tsx — jsdom has no PointerEvent.
 if (typeof window.PointerEvent === 'undefined') {
@@ -13,7 +18,10 @@ if (typeof window.PointerEvent === 'undefined') {
   window.PointerEvent = class PointerEventStub extends MouseEvent {};
 }
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  list = { courses: null, why: 'There is no list, so type this one in.' };
+});
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -231,6 +239,36 @@ describe('MobileEditor', () => {
     fireEvent.click(screen.getByTestId('sheet-backdrop'));
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('opens an empty class from the button, and says why there is no list', () => {
+    const { onChange } = renderEditor([draft()]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a class' }));
+
+    expect(sheet().getByText('There is no list, so type this one in.')).toBeDefined();
+    expect((sheet().getByLabelText('Class') as HTMLInputElement).value).toBe('');
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+    expect(onChange.mock.calls[0][0]).toHaveLength(2);
+  });
+
+  it('puts a class from the course list straight into the schedule', async () => {
+    list = { courses: { college: 'Dawson', term: 'Winter 2027', load: async () => MADE_UP }, why: null };
+    const { onChange } = renderEditor([draft()]);
+    const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+
+    await press('Add a class');
+    fireEvent.change(screen.getByLabelText('Name or course number'), { target: { value: 'biology' } });
+    await press(/Marine Biology/);
+    await press(/Section 00001/);
+    expect(onChange.mock.calls[0][0].map((c: ExtractedClass) => c.days)).toEqual([[1], [1, 3], [5]]);
+
+    // Typed in instead: the sheet every other class has, with the name in it.
+    fireEvent.change(screen.getByLabelText('Name or course number'), { target: { value: 'Band practice' } });
+    await press('Type it in instead');
+    expect((sheet().getByLabelText('Class') as HTMLInputElement).value).toBe('Band practice');
+    expect(sheet().queryByText(/There is no list/)).toBeNull();
   });
 
   it('disables Save when every class has been deleted', () => {

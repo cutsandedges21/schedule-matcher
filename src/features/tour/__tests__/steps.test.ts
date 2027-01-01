@@ -67,3 +67,11 @@ it('speak of a college’s dates only where there are some', () => {
   expect(calendar(collegeDates)).toMatch(/deadlines and exam days/);
   expect(calendar([])).not.toMatch(/college/);
 });
+
+it('name the button for adding classes by what it says', () => {
+  const upload = (courseList: string | null) =>
+    tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox: false, collegeDates }, false, courseList).find((s) => s.id === 'upload')!.body;
+  expect(upload(null)).toContain('**type them in instead**');
+  expect(upload('Dawson')).toContain('**pick them from Dawson’s course list**');
+  expect(upload('Dawson').split(' ').length).toBeLessThanOrEqual(32);
+});

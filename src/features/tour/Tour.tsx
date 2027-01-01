@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 import type { Pretend } from '@/lib/pretend';
 import { forget } from '@/lib/remembered';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useCourseList } from '@/features/courses/useCourseList';
 import Face from '@/components/Face';
 import Icon from '@/components/Icon';
 import { exampleServer } from './exampleServer';
@@ -74,7 +75,8 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const wide = useMediaQuery(WIDE);
-  const steps = useMemo(() => tourSteps(week, wide), [week, wide]);
+  const college = useCourseList().courses?.college;
+  const steps = useMemo(() => tourSteps(week, wide, college), [week, wide, college]);
   const minutes = useMemo(() => minutesFor(steps), [steps]);
 
   const [at, setAt] = useState(startAt);

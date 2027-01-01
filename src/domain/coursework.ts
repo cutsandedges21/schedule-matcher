@@ -4,7 +4,7 @@
 // to, when it is due in words, what is ahead and what is over. Pure, like the
 // rest of domain/.
 import { colorForClass } from './color';
-import { normalizeClassName } from './text';
+import { normalizeClassName, plainCode, plainSection } from './text';
 import type { ClassMeeting } from './types';
 import { TIME_ZONE, addDays, daysBetween, epochToZoned, formatDateKey, startOfWeek, todayIn, type DateKey } from './zonedTime';
 
@@ -100,11 +100,6 @@ export function rowToCoursework(row: CourseworkRow): CourseworkItem {
     doneAt: row.done_at === null ? null : Date.parse(row.done_at),
   };
 }
-
-/** "420-SF3-RE" and "420SF3RE" are one course: Omnivox writes both. */
-const plainCode = (code: string | null) => (code ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-/** "00001" and "1" are one section. */
-const plainSection = (section: string | null) => (section ?? '').trim().toLowerCase().replace(/^0+(?=.)/, '');
 
 export interface CourseworkClass {
   name: string;

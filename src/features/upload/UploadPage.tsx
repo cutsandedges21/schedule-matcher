@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { prepareCanvas, type CropRect } from '@/domain/image';
 import { extractScheduleByOcr, mergeAcrossDays, type OcrResult } from '@/domain/ocrSchedule';
 import { ocrProgressFraction, ocrProgressLabel } from '@/domain/ocrProgress';
+import type { CourseList } from '@/domain/courseList';
+import { repairFromList } from '@/domain/repairFromList';
+import { useCourseList } from '@/features/courses/useCourseList';
 import { saveSchedule } from '@/features/schedule/useSchedule';
 import ImagePicker from './ImagePicker';
 import ImageCropper from './ImageCropper';
@@ -21,8 +24,8 @@ type Stage =
   | { name: 'cropping'; file: File }
   /** `progress` is 0–1 while the reader reports it, and null on a second try. */
   | { name: 'extracting'; progress: number | null; label: string }
-  /** `file` is the screenshot the classes came from, to compare with. */
-  | { name: 'reviewing'; file: File | null; classes: ExtractedClass[]; warnings: string[] };
+  /** `file` is the screenshot the classes came from, to compare with. `picking` starts in the course list. */
+  | { name: 'reviewing'; file: File | null; classes: ExtractedClass[]; warnings: string[]; picking?: boolean };
 
 /** What to do about a screenshot that could not be read, by what was missing from it. */
 const HELP: Record<NonNullable<OcrResult['problem']>, string> = {
@@ -32,17 +35,29 @@ const HELP: Record<NonNullable<OcrResult['problem']>, string> = {
   classes: 'The days and hours are there, but no classes could be read.',
 };
 
+/** The list is nearly always here before the picture has been read. Nobody waits longer than this for it. */
+const LIST_WAIT_MS = 2500;
+
+/** What was read, finished from the college's course list if that is here in time. */
+async function finishedFrom(list: Promise<CourseList | null> | null, read: OcrResult): Promise<OcrResult> {
+  const known = await Promise.race([list, new Promise<null>((resolve) => setTimeout(resolve, LIST_WAIT_MS, null))]);
+  if (!known) return read;
+  const { classes, warnings } = repairFromList(read.classes, known);
+  return { ...read, classes, warnings: [...read.warnings, ...warnings] };
+}
+
 const isWhole = (crop: CropRect) => crop.x === 0 && crop.y === 0 && crop.width === 1 && crop.height === 1;
 
 export default function UploadPage() {
   const navigate = useNavigate();
+  const { courses } = useCourseList();
   const [stage, setStage] = useState<Stage>({ name: 'picking' });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   function startManual() {
     setError(null);
-    setStage({ name: 'reviewing', file: null, classes: [], warnings: [] });
+    setStage({ name: 'reviewing', file: null, classes: [], warnings: [], picking: courses !== null });
   }
 
   function handlePick(file: File) {
@@ -53,11 +68,13 @@ export default function UploadPage() {
   /**
    * Everything happens on the student's own device. The screenshot is not sent
    * anywhere, and the privacy policy (4.1) says so: a reader that sends it
-   * somewhere cannot be added here without changing that first.
+   * somewhere cannot be added here without changing that first. The course list
+   * comes to the device, whole. Nothing about the picture goes the other way.
    */
   async function handleCropConfirm(file: File, crop: CropRect) {
     setError(null);
     setStage({ name: 'extracting', progress: 0.02, label: 'Getting the reader ready…' });
+    const list = courses?.load().catch(() => null) ?? null;
 
     /**
      * Tesseract counts each phase from zero, and can re-emit a phase it has
@@ -96,6 +113,7 @@ export default function UploadPage() {
         setStage({ name: 'extracting', progress: null, label: 'Looking at the whole picture…' });
         read = await extractScheduleByOcr(await prepareCanvas(file, undefined));
       }
+      read = await finishedFrom(list, read);
       if (read.problem) setError(HELP[read.problem]);
       setStage({ name: 'reviewing', file, classes: mergeAcrossDays(read.classes), warnings: read.warnings });
     } catch (caught) {
@@ -157,8 +175,12 @@ export default function UploadPage() {
             picking
               ? 'Screenshot your schedule in Omnivox. It is read right here on your device, and the picture is never sent anywhere.'
               : stage.classes.length === 0
-                ? 'Type them in. It takes about two minutes.'
-                : 'Fix anything that was misread, then save.'
+                ? courses
+                  ? `Find each one in ${courses.college}’s course list and tap your section.`
+                  : 'Type them in. It takes about two minutes.'
+                : stage.file
+                  ? 'Fix anything that was misread, then save.'
+                  : 'Look them over, then save.'
           }
         />
       </div>
@@ -172,8 +194,8 @@ export default function UploadPage() {
       {picking ? (
         <div className="mt-6 flex flex-col gap-2">
           <ImagePicker onPick={handlePick} />
-          <Button variant="ghost" onClick={startManual} className="w-full">
-            Type them in instead
+          <Button variant={courses ? 'secondary' : 'ghost'} onClick={startManual} className="w-full">
+            {courses ? `Pick them from ${courses.college}’s course list` : 'Type them in instead'}
           </Button>
         </div>
       ) : (
@@ -194,6 +216,7 @@ export default function UploadPage() {
             warnings={stage.warnings}
             saving={saving}
             onSave={handleSave}
+            picking={stage.picking}
           />
         </div>
       )}

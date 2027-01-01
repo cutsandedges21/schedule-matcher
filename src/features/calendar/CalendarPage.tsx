@@ -3,24 +3,25 @@ import { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCoursework } from '@/features/coursework/api';
 import { useSchedule } from '@/features/schedule/useSchedule';
-import { listMyClassDays } from '@/features/school/api';
+import { listCollegeDates, listMyClassDays } from '@/features/school/api';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { CLASS_COLORS } from '@/domain/color';
 import { shown } from '@/domain/coursework';
+import { schoolById } from '@/domain/schools';
 import { classItems } from '@/domain/today';
 import { addMonths, monthDays, monthLabel, monthOf } from '@/domain/month';
-import { TIME_ZONE, epochToZoned, formatDateKey, isoWeekday, todayIn, zonedToEpoch } from '@/domain/zonedTime';
+import { TIME_ZONE, formatDateKey, isoWeekday, todayIn, zonedToEpoch } from '@/domain/zonedTime';
 import { Notice, PageHeader, Section } from '@/components/Layout';
 import Spinner from '@/components/Spinner';
 import { listMyEvents } from '@/features/events/api';
 import AgendaList, { type AgendaItem } from './AgendaList';
-import { dueItems, eventItems, planMarks } from './agenda';
+import { collegeItems, dueItems, eventItems, isOn, notSaidTwice, planMarks } from './agenda';
 import MonthGrid, { MonthArrows } from './MonthGrid';
 
 /**
- * Every plan in every space the student is in and everything due from Omnivox, on their own clock, over the
- * days they have class and the days they do not. The list under the month is
+ * Every plan in every space the student is in, their college's deadlines and exams, and everything due from
+ * Omnivox, over the days they have class and the days they do not. The list under the month is
  * what is coming; tapping a day narrows it to that day, classes included.
  */
 export default function CalendarPage() {
@@ -53,9 +54,21 @@ export default function CalendarPage() {
   );
   const exceptions = new Map((classDays.data ?? []).map((d) => [d.date, d]));
 
+  const school = profile?.school ?? null;
+  const published = useAsyncData(
+    () => listCollegeDates(school, days[0], days[days.length - 1]),
+    [school, month],
+    'Could not load your college’s dates.',
+    `calendar:dates:${school}:${month}`
+  );
+  const hidden = coursework?.sync.hidden ?? [];
+  // Somebody who switched their college's calendar off in Omnivox does not want it from here either.
+  const collegeDates = hidden.includes('calendar') ? [] : (published.data ?? []);
+
   const plans = [
     ...eventItems(events.data ?? [], from, to, userId, { showSpace: true }),
-    ...dueItems(shown(coursework?.items ?? [], coursework?.sync.hidden ?? []), schedule.classes, from, to, zone),
+    ...collegeItems(collegeDates, schoolById(school).name, zone),
+    ...dueItems(notSaidTwice(shown(coursework?.items ?? [], hidden), collegeDates, zone), schedule.classes, from, to, zone),
   ];
   const marks = planMarks(plans, zone);
   for (const date of days) {
@@ -84,7 +97,7 @@ export default function CalendarPage() {
     }));
 
   const items = picked
-    ? [...plans.filter((p) => epochToZoned(p.start, zone).date === picked), ...classesOn(picked)]
+    ? [...plans.filter((p) => isOn(p, picked, zone)), ...classesOn(picked)]
     : plans.filter((p) => p.end > now);
   const off = picked ? exceptions.get(picked) : undefined;
 
@@ -108,6 +121,7 @@ export default function CalendarPage() {
 
         <div>
           {events.error && <Notice tone="warning" className="mb-3">{events.error}</Notice>}
+          {published.error && <Notice tone="warning" className="mb-3">{published.error}</Notice>}
           {events.loading && !events.data ? (
             <Spinner inline label="Loading your calendar" />
           ) : (

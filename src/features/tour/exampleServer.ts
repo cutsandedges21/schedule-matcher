@@ -73,6 +73,8 @@ function rowsFor(week: ExampleWeek, table: string, params: URLSearchParams): rea
     // Every college at once is the question "who is on a break?". Nobody is.
     case 'school_terms':
       return params.has('school') ? week.terms : [];
+    case 'school_dates':
+      return week.collegeDates;
     case 'sponsors':
       return week.sponsors;
     case 'coursework_sync':

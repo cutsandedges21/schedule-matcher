@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { PARTS, tourSteps } from '../steps';
 
+const collegeDates = [{ title: 'Last day to change courses', note: null, first_day: '2027-01-31', last_day: '2027-01-31', exams: false }];
+
 
 describe.each([
   ['a phone', false, false],
@@ -9,7 +11,7 @@ describe.each([
   ['a phone, with Omnivox', false, true],
   ['a computer, with Omnivox', true, true],
 ])('the stops on %s', (_name, wide, omnivox) => {
-  const steps = tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox }, wide);
+  const steps = tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox, collegeDates }, wide);
 
   it('have a name of their own', () => {
     expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
@@ -45,4 +47,11 @@ describe.each([
   it('never mention a time zone, or money for a coffee', () => {
     for (const { title, body } of steps) expect(`${title} ${body}`).not.toMatch(/time zone|coffee/i);
   });
+});
+
+it('show a college’s dates only where there are some', () => {
+  const stops = (dates: typeof collegeDates) =>
+    tourSteps({ date: '2027-01-05', zone: 'America/Toronto', omnivox: false, collegeDates: dates }, false).map((s) => s.id);
+  expect(stops(collegeDates)).toContain('college-dates');
+  expect(stops([])).toEqual(stops(collegeDates).filter((id) => id !== 'college-dates'));
 });

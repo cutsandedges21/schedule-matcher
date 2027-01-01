@@ -14,7 +14,7 @@ import { listPolls, myVotedPollIds } from '@/features/polls/api';
 import { listResources } from '@/features/resources/api';
 import { loadSchedule } from '@/features/schedule/useSchedule';
 import { schoolWeekDates } from '@/features/schedule/useSchoolWeek';
-import { listMyClassDays, loadClassCalendar } from '@/features/school/api';
+import { listCollegeDates, listMyClassDays, loadClassCalendar } from '@/features/school/api';
 import { classCalendarDates } from '@/features/school/useClassCalendar';
 import { loadTerm } from '@/features/school/TermSection';
 import { listActivity, listMyInvitations, listMySpaces, listPublicSpaces } from '@/features/spaces/api';
@@ -79,6 +79,7 @@ async function calendarAhead(ahead: Ahead, userId: string, school: string | null
   await ahead(`calendar:${school}:${week.from}:${week.to}`, () => listMyClassDays(week.from, week.to));
   await ahead(`calendar:everyone:${school}:${everyone.from}`, () => loadClassCalendar(school, everyone.from, everyone.to));
   await ahead(`calendar:${school}:${month}`, () => listMyClassDays(days[0], days[days.length - 1]));
+  await ahead(`calendar:dates:${school}:${month}`, () => listCollegeDates(school, days[0], days[days.length - 1]));
   await ahead(`events:mine:${month}`, () =>
     listMyEvents(
       new Date(zonedToEpoch(month, 0, zone)).toISOString(),

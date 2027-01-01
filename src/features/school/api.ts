@@ -4,7 +4,7 @@
 import { supabase } from '@/lib/supabase';
 import { throwIfError } from '@/lib/supabaseErrors';
 import { buildCalendar, type ClassCalendar } from '@/domain/classDays';
-import type { ClassDay, SchoolTerm, TermSettings } from '@/domain/schoolCalendar';
+import type { ClassDay, CollegeDate, SchoolTerm, TermSettings } from '@/domain/schoolCalendar';
 import type { DateKey } from '@/domain/zonedTime';
 
 export async function saveSchool(userId: string, school: string | null): Promise<void> {
@@ -23,6 +23,28 @@ export async function listSchoolTerms(school: string): Promise<SchoolTerm[]> {
     name: t.name,
     firstDay: t.first_day,
     lastDay: t.last_day,
+  }));
+}
+
+/** Deadlines, exams and the rest (migration 0035) that touch the dates from `from` to `to`. */
+export async function listCollegeDates(school: string | null, from: DateKey, to: DateKey): Promise<CollegeDate[]> {
+  if (school === null) return [];
+  const { data, error } = await supabase
+    .from('school_dates')
+    .select('title, note, first_day, last_day, exams')
+    .eq('school', school)
+    .lte('first_day', to)
+    .gte('last_day', from)
+    .order('first_day')
+    .order('title');
+  throwIfError(error, 'Could not load your college’s dates.');
+  type Row = { title: string; note: string | null; first_day: string; last_day: string; exams: boolean };
+  return ((data ?? []) as Row[]).map((d) => ({
+    title: d.title,
+    note: d.note,
+    firstDay: d.first_day,
+    lastDay: d.last_day,
+    exams: d.exams,
   }));
 }
 

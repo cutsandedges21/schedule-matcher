@@ -1,4 +1,7 @@
 // src/features/schedule/useSchoolWeek.ts
+import { standingOf, type Standing } from '@/domain/classTerms';
+import { BREAK_SWITCH } from '@/domain/classDays';
+import { useMyTerms } from '@/features/school/useMyTerms';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { listMyClassDays } from '@/features/school/api';
 import {
@@ -33,6 +36,8 @@ export interface MySchoolWeek {
    * off, and in the last days of a break once this week has classes in it.
    */
   onBreak: Break | null;
+  /** Whether these classes are this term's. Last term's do not show. */
+  standing: Standing;
   /** True until the calendar has answered once. */
   loading: boolean;
 }
@@ -42,9 +47,12 @@ export interface MySchoolWeek {
  * and break switch, already combined by the database. If the calendar cannot
  * be read, every day comes back as an ordinary one.
  */
-export function useSchoolWeek(classes: readonly ClassMeeting[]): MySchoolWeek {
+export function useSchoolWeek(saved: readonly ClassMeeting[]): MySchoolWeek {
   const { profile } = useAuth();
   const today = todayIn(TIME_ZONE, useNow());
+  const { terms, ownCollege, loading: termsLoading } = useMyTerms();
+  const standing = standingOf(saved, terms, today);
+  const classes = standing.kind === 'shown' ? saved : [];
   const monday = shownWeekStart(today, classes);
 
   // From the week before, so a break is still a break on its last days. Not
@@ -63,10 +71,15 @@ export function useSchoolWeek(classes: readonly ClassMeeting[]): MySchoolWeek {
   const start = today > monday ? today : monday;
   const classesLeft = classesInWeek(classes, week.filter((day) => day.date >= start)).length > 0;
 
+  const found = classesLeft ? null : breakAround(start, exceptions, { from, to });
+  // The day other colleges are back says nothing about theirs.
+  const known = ownCollege || found?.reason === BREAK_SWITCH;
+
   return {
     today,
     week,
-    onBreak: classesLeft ? null : breakAround(start, exceptions, { from, to }),
-    loading: days.loading && days.data === undefined,
+    onBreak: found && !known ? { ...found, backOn: null } : found,
+    standing,
+    loading: (days.loading && days.data === undefined) || termsLoading,
   };
 }

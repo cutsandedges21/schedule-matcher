@@ -48,6 +48,8 @@ export interface TermDates {
   firstDay: DateKey;
   lastDay: DateKey;
   breakUntil: DateKey | null;
+  /** From here the app shows this term's classes, before they start. Null: from the first day. */
+  showFrom: DateKey | null;
 }
 
 /**

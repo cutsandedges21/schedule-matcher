@@ -15,6 +15,8 @@ export interface GroupPerson {
   /** Their usual week. */
   classes: readonly ClassMeeting[];
   calendar: PersonDays;
+  /** They have classes saved, even if `classes` leaves them out between terms. */
+  hasClasses?: boolean;
 }
 
 export interface GroupWeek {
@@ -53,7 +55,7 @@ type Left = GroupPerson & {
 
 function describe(people: readonly Left[]): string | null {
   // A day off changes nothing for somebody without classes, who still counts below.
-  if (!people.some((p) => p.classes.length > 0 && p.changes.length > 0)) return null;
+  if (!people.some((p) => (p.hasClasses ?? p.classes.length > 0) && p.changes.length > 0)) return null;
   const changed = people.filter((p) => p.changes.length > 0);
 
   if (changed.every((p) => p.onBreak)) {

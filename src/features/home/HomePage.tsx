@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useFriends } from '@/features/friends/useFriends';
 import { useSchedule } from '@/features/schedule/useSchedule';
+import { shownClasses, standingOf } from '@/domain/classTerms';
+import { useMyTerms } from '@/features/school/useMyTerms';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
 import { CLASS_COLORS } from '@/domain/color';
@@ -57,6 +59,9 @@ export default function HomePage() {
   const today = epochToZoned(now, zone);
 
   const schedule = useSchedule(userId);
+  const { terms, loading: termsLoading } = useMyTerms();
+  const standing = standingOf(schedule.classes, terms, today.date);
+  const loading = schedule.loading || (termsLoading && schedule.classes.length > 0);
   const omnivox = Boolean(useCoursework().data);
   const found = useScheduleOffer(schedule.classes);
   const friends = useFriends(userId);
@@ -82,7 +87,7 @@ export default function HomePage() {
 
   const exception = classDay.data?.[0] ?? null;
   const items = [
-    ...classItems(schedule.classes, today.weekday, exception),
+    ...(loading ? [] : classItems(shownClasses(schedule.classes, terms, today.date), today.weekday, exception)),
     ...plans.filter((o) => responseOf(o.event, userId) === 'going').flatMap((o) => planItem(o, today.date, zone)),
   ].sort((a, b) => a.startMinute - b.startMinute);
 
@@ -142,7 +147,9 @@ export default function HomePage() {
   ];
 
   const openTasks = (tasks.data ?? []).filter((t) => t.status !== 'done').length;
-  const hasSchedule = schedule.classes.length > 0;
+  // Last term's classes stop counting once next term's should be in.
+  const due = standing.kind === 'old' && standing.due;
+  const hasSchedule = schedule.classes.length > 0 && !due;
   // Everyone is friends with the official (pinned) account from day one.
   const noFriends = !friends.loading && !friends.error && friends.friends.every((f) => f.pinned);
   // Somebody who could send them something. Never on day one.
@@ -155,7 +162,7 @@ export default function HomePage() {
   return (
     <main className="flex flex-col gap-6 px-4 pt-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
       <div className="flex flex-col gap-3">
-        {schedule.loading ? (
+        {loading ? (
           // As tall as the card that replaces it, so nothing below jumps.
           <div className="flex min-h-[18rem] items-center justify-center rounded-3xl bg-surface">
             <Spinner inline />
@@ -170,7 +177,7 @@ export default function HomePage() {
             hour={Math.floor(today.minute / 60)}
           />
         ) : (
-          !found && <AddScheduleCard omnivox={omnivox} />
+          !found && <AddScheduleCard omnivox={omnivox} again={due} />
         )}
         {found && !schedule.loading && !schedule.error && <ScheduleOffer found={found} hasClasses={hasSchedule} />}
 

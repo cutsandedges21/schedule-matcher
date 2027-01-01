@@ -1,6 +1,6 @@
 // src/features/schedule/useSchedule.ts
 import { supabase } from '@/lib/supabase';
-import { rowToMeeting, type ClassRow } from '@/domain/mappers';
+import { CLASS_COLUMNS, rowToMeeting, type ClassRow } from '@/domain/mappers';
 import { colorForClass } from '@/domain/color';
 import type { ClassMeeting, ExtractedClass } from '@/domain/types';
 import { useAsyncData } from '@/lib/useAsyncData';
@@ -10,7 +10,7 @@ const NO_CLASSES: ClassMeeting[] = [];
 export async function loadSchedule(userId: string): Promise<ClassMeeting[]> {
   const { data, error } = await supabase
     .from('classes')
-    .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
+    .select(CLASS_COLUMNS)
     .eq('user_id', userId)
     .order('sort_order');
   if (error) throw new Error('Could not load this schedule.');

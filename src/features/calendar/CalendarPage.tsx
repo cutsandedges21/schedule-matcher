@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCoursework } from '@/features/coursework/api';
 import { useSchedule } from '@/features/schedule/useSchedule';
+import { runOn } from '@/domain/classTerms';
+import { useMyTerms } from '@/features/school/useMyTerms';
 import { listCollegeDates, listMyClassDays } from '@/features/school/api';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { useNow } from '@/lib/useNow';
@@ -43,6 +45,7 @@ export default function CalendarPage() {
     `events:mine:${month}`
   );
   const schedule = useSchedule(userId);
+  const { terms, loading: termsLoading } = useMyTerms();
   // Absent for a student without Omnivox here, and on failure.
   const coursework = useCoursework().data;
   // Quietly absent on failure: every weekday then reads as an ordinary one.
@@ -70,6 +73,10 @@ export default function CalendarPage() {
     ...collegeItems(collegeDates, schoolById(school).name, zone),
     ...dueItems(notSaidTwice(shown(coursework?.items ?? [], hidden), collegeDates, zone), schedule.classes, from, to, zone),
   ];
+  const ran = (date: string) =>
+    !termsLoading && runOn(date, schedule.classes, terms, today)
+      ? classItems(schedule.classes, isoWeekday(date), exceptions.get(date) ?? null)
+      : [];
   const marks = planMarks(plans, zone);
   for (const date of days) {
     const mark = marks.get(date) ?? {};
@@ -78,7 +85,7 @@ export default function CalendarPage() {
     if (exception?.weekday === null && isoWeekday(date) <= 5) {
       mark.off = true;
       mark.spoken ??= exception.reason;
-    } else if (classItems(schedule.classes, isoWeekday(date), exception).length > 0) {
+    } else if (ran(date).length > 0) {
       mark.classes = true;
       mark.spoken ??= 'classes';
     }
@@ -86,7 +93,7 @@ export default function CalendarPage() {
   }
 
   const classesOn = (date: string): AgendaItem[] =>
-    classItems(schedule.classes, isoWeekday(date), exceptions.get(date) ?? null).map((c) => ({
+    ran(date).map((c) => ({
       key: c.key,
       start: zonedToEpoch(date, c.startMinute, zone),
       end: zonedToEpoch(date, c.endMinute, zone),

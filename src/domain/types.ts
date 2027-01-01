@@ -10,6 +10,8 @@ export interface ClassMeeting {
   startMinute: number;
   endMinute: number;
   color: string;
+  /** The day it was last saved, which says what term it is for. Absent in a preview. */
+  savedOn?: string;
 }
 
 /** What the Edge Function returns — no id, no colour, not yet persisted. */

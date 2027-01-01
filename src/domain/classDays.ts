@@ -8,6 +8,7 @@
 //
 // The rule of migration 0020 holds here too: never call a time free unless the
 // data says so.
+import { termsFor, type CollegeTerm } from './classTerms';
 import { schoolDayFor, type ClassDay, type TermDates } from './schoolCalendar';
 import { breakAround, buildWeek, classesInWeek, shownWeekStart, type Break, type SchoolWeek } from './schoolWeek';
 import { DEFAULT_SCHOOL_ID } from './schools';
@@ -23,6 +24,8 @@ export interface PersonDays {
   days: readonly ClassDay[];
   /** Their college's terms; empty when the app does not have them. */
   terms: readonly TermDates[];
+  /** The terms that decide whether their classes show: their college's, or what every college agrees on. */
+  showsBy: readonly TermDates[];
 }
 
 /** Everything needed to say who has classes on the dates from `from` to `to`. */
@@ -51,7 +54,7 @@ export function buildCalendar({
   /** What `my_class_days` says about the student looking. */
   mine: readonly ClassDay[];
   /** Every college's rows of `school_terms` and `school_days`. */
-  terms: readonly (TermDates & { school: string })[];
+  terms: readonly CollegeTerm[];
   listed: readonly (ClassDay & { school: string })[];
 }): ClassCalendar {
   const dates = eachDateKey(from, to);
@@ -61,10 +64,11 @@ export function buildCalendar({
     const onDate = new Map(listed.filter((d) => d.school === school).map((d) => [d.date, d]));
     colleges.set(school, {
       terms: own,
+      showsBy: own,
       days: dates.flatMap((date) => schoolDayFor(date, own, onDate.get(date) ?? null) ?? []),
     });
   }
-  return { from, to, viewerSchool, mine, colleges, shared: { terms: [], days: sharedDaysOff([...colleges.values()], dates) } };
+  return { from, to, viewerSchool, mine, colleges, shared: { terms: [], showsBy: termsFor(null, terms), days: sharedDaysOff([...colleges.values()], dates) } };
 }
 
 function sharedDaysOff(colleges: readonly PersonDays[], dates: readonly DateKey[]): ClassDay[] {
@@ -90,7 +94,8 @@ export function friendDays(calendar: ClassCalendar, school: string | null): Pers
 /** The viewer's own days. Nothing on record for them reads as it would for a friend without dates. */
 export function myDays(calendar: ClassCalendar): PersonDays {
   if (calendar.mine.length === 0) return calendar.shared;
-  return { days: calendar.mine, terms: calendar.colleges.get(calendar.viewerSchool ?? '')?.terms ?? [] };
+  const { terms, showsBy } = calendar.colleges.get(calendar.viewerSchool ?? '') ?? calendar.shared;
+  return { days: calendar.mine, terms, showsBy };
 }
 
 /**

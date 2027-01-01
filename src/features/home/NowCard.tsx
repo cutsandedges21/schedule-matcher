@@ -76,12 +76,12 @@ export default function NowCard({
 }
 
 /** What the card is before there is a schedule to read. */
-export function AddScheduleCard({ omnivox = false }: { omnivox?: boolean }) {
+export function AddScheduleCard({ omnivox = false, again = false }: { omnivox?: boolean; /** A new term, and only last term's are in. */ again?: boolean }) {
   return (
     <section className="flex flex-col gap-8 rounded-3xl bg-surface p-6">
       <Face mood="asleep" />
       <div>
-        <h1 className="text-title font-medium">Add your classes</h1>
+        <h1 className="text-title font-medium">{again ? 'Add your new classes' : 'Add your classes'}</h1>
         <p className="mt-2 text-base text-muted">
           {omnivox ? 'Log in to Omnivox and they come in by themselves.' : 'Screenshot your schedule, and your friends can see when you’re free.'}
         </p>

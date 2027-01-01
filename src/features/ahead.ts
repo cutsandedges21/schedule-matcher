@@ -16,6 +16,7 @@ import { loadSchedule } from '@/features/schedule/useSchedule';
 import { schoolWeekDates } from '@/features/schedule/useSchoolWeek';
 import { listCollegeDates, listMyClassDays, loadClassCalendar } from '@/features/school/api';
 import { classCalendarDates } from '@/features/school/useClassCalendar';
+import { loadMyTerms, myTermsKey } from '@/features/school/useMyTerms';
 import { loadTerm } from '@/features/school/TermSection';
 import { listActivity, listMyInvitations, listMySpaces, listPublicSpaces } from '@/features/spaces/api';
 import { loadSpace } from '@/features/spaces/SpaceLayout';
@@ -76,6 +77,7 @@ async function calendarAhead(ahead: Ahead, userId: string, school: string | null
   const everyone = classCalendarDates(today);
   const month = monthOf(today);
   const days = monthDays(month);
+  await ahead(myTermsKey(school, today), () => loadMyTerms(userId, school, today));
   await ahead(`calendar:${school}:${week.from}:${week.to}`, () => listMyClassDays(week.from, week.to));
   await ahead(`calendar:everyone:${school}:${everyone.from}`, () => loadClassCalendar(school, everyone.from, everyone.to));
   await ahead(`calendar:${school}:${month}`, () => listMyClassDays(days[0], days[days.length - 1]));

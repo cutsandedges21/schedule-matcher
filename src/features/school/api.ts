@@ -4,6 +4,7 @@
 import { supabase } from '@/lib/supabase';
 import { throwIfError } from '@/lib/supabaseErrors';
 import { buildCalendar, type ClassCalendar } from '@/domain/classDays';
+import type { CollegeTerm } from '@/domain/classTerms';
 import type { ClassDay, CollegeDate, SchoolTerm, TermSettings } from '@/domain/schoolCalendar';
 import type { DateKey } from '@/domain/zonedTime';
 
@@ -23,6 +24,23 @@ export async function listSchoolTerms(school: string): Promise<SchoolTerm[]> {
     name: t.name,
     firstDay: t.first_day,
     lastDay: t.last_day,
+  }));
+}
+
+/** Every college's terms, with what decides which classes show (migrations 0020 and 0036). */
+export async function listCollegeTerms(): Promise<CollegeTerm[]> {
+  const { data, error } = await supabase
+    .from('school_terms')
+    .select('school, name, first_day, last_day, break_until, show_from');
+  throwIfError(error, 'Could not load college dates.');
+  type Row = { school: string; name: string; first_day: string; last_day: string; break_until: string | null; show_from: string | null };
+  return ((data ?? []) as Row[]).map((t) => ({
+    school: t.school,
+    name: t.name,
+    firstDay: t.first_day,
+    lastDay: t.last_day,
+    breakUntil: t.break_until,
+    showFrom: t.show_from,
   }));
 }
 
@@ -83,25 +101,19 @@ export async function listMyClassDays(from: DateKey, to: DateKey): Promise<Class
  */
 export async function loadClassCalendar(viewerSchool: string | null, from: DateKey, to: DateKey): Promise<ClassCalendar> {
   const [terms, days, mine] = await Promise.all([
-    supabase.from('school_terms').select('school, first_day, last_day, break_until'),
+    listCollegeTerms(),
     supabase.from('school_days').select('school, day, follows_weekday, reason').gte('day', from).lte('day', to),
     listMyClassDays(from, to),
   ]);
-  throwIfError(terms.error ?? days.error, 'Could not load college dates.');
+  throwIfError(days.error, 'Could not load college dates.');
 
-  type TermRow = { school: string; first_day: string; last_day: string; break_until: string | null };
   type DayRow = { school: string; day: string; follows_weekday: number | null; reason: string };
   return buildCalendar({
     from,
     to,
     viewerSchool,
     mine,
-    terms: ((terms.data ?? []) as TermRow[]).map((t) => ({
-      school: t.school,
-      firstDay: t.first_day,
-      lastDay: t.last_day,
-      breakUntil: t.break_until,
-    })),
+    terms,
     listed: ((days.data ?? []) as DayRow[]).map((d) => ({
       school: d.school,
       date: d.day,

@@ -2,6 +2,7 @@
 import { supabase } from '@/lib/supabase';
 import type { RememberedKey } from '@/lib/remembered';
 import {
+  CLASS_COLUMNS,
   PROFILE_COLUMNS,
   rowToMeeting,
   rowToProfile,
@@ -43,7 +44,7 @@ export async function loadFriendSchedule(viewerId: string, username: string): Pr
 
   const { data: classRows, error: classError } = await supabase
     .from('classes')
-    .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
+    .select(CLASS_COLUMNS)
     .eq('user_id', profile.id)
     .order('sort_order');
   if (classError) throw new Error(COULD_NOT_LOAD);

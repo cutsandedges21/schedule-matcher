@@ -4,6 +4,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { buildWeek, type Break } from '@/domain/schoolWeek';
+import type { Standing } from '@/domain/classTerms';
 import type { ClassMeeting } from '@/domain/types';
 import type { Coursework } from '@/features/coursework/api';
 
@@ -24,6 +25,7 @@ let currentClasses: ClassMeeting[] = [];
 let loadError: string | null = null;
 let onBreak: Break | null = null;
 let calendarLoading = false;
+let standing: Standing = { kind: 'shown', startsOn: null };
 
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({
@@ -43,11 +45,13 @@ vi.mock('../useSchoolWeek', () => ({
     today: '2027-02-01',
     week: buildWeek('2027-02-01', []),
     onBreak,
+    standing,
     loading: calendarLoading,
   }),
 }));
 
 let omnivox: Coursework | null = null;
+vi.mock('@/features/school/useMyTerms', () => ({ useMyTerms: () => ({ terms: [], ownCollege: true, loading: false }) }));
 vi.mock('@/features/coursework/api', () => ({ useCoursework: () => ({ data: omnivox, loading: false, error: null }) }));
 
 const { default: SchedulePage } = await import('../SchedulePage');
@@ -104,6 +108,7 @@ beforeEach(() => {
   loadError = null;
   onBreak = null;
   calendarLoading = false;
+  standing = { kind: 'shown', startsOn: null };
   saveSchedule.mockReset().mockResolvedValue(undefined);
   reload.mockReset().mockResolvedValue(undefined);
 });
@@ -453,5 +458,62 @@ describe('with Omnivox', () => {
     omnivox = found({ days: [2] });
     renderPage();
     expect(screen.getByText('Omnivox has a Winter 2027 schedule for you')).toBeDefined();
+  });
+});
+
+describe('SchedulePage between two semesters', () => {
+  beforeEach(() => {
+    onBreak = WINTER;
+  });
+  const OLD: Standing = { kind: 'old', from: '2027-01-15', due: false };
+
+  it('has no way to last semester’s classes, not even after an upload', () => {
+    standing = OLD;
+    renderPage({ showClasses: true });
+    expect(breakCard()).not.toBeNull();
+    expect(desktopBlockNames()).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'See my classes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByText('Add your new schedule any time. It shows here from Fri, Jan 15.')).toBeDefined();
+  });
+
+  it('says new classes are saved and when they show, and lets them be fixed', () => {
+    standing = { kind: 'waiting', from: '2027-01-15' };
+    renderPage({ showClasses: true });
+    expect(desktopBlockNames()).toEqual([]);
+    expect(screen.getByText('Your new classes are saved. They show here from Fri, Jan 15.')).toBeDefined();
+    expect(button('Edit')).toBeDefined();
+  });
+
+  it('shows new classes a few days before they start', () => {
+    standing = { kind: 'shown', startsOn: '2027-01-19' };
+    renderPage();
+    expect(desktopBlockNames()).toEqual(['BIO 101']);
+    expect(screen.getByText('No classes until Tue, Jan 19.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Back to break' })).toBeNull();
+  });
+
+  it('asks for the new ones once they are due', () => {
+    standing = { kind: 'old', from: null, due: true };
+    onBreak = null;
+    renderPage();
+    expect(desktopBlockNames()).toEqual([]);
+    expect(screen.getByRole('heading', { name: 'Add your new classes' })).toBeDefined();
+  });
+
+  it('takes the classes away when a slow calendar says the semester is over', () => {
+    vi.useFakeTimers();
+    calendarLoading = true;
+    onBreak = null;
+    const { rerender } = renderPage();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    calendarLoading = false;
+    onBreak = WINTER;
+    standing = OLD;
+    rerender(page());
+    vi.useRealTimers();
+    expect(desktopBlockNames()).toEqual([]);
   });
 });

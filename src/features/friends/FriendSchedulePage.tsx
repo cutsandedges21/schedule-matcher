@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { friendScheduleKey, loadFriendSchedule } from './friendSchedule';
 import { removeFriend } from './useFriends';
+import { standingOf } from '@/domain/classTerms';
 import { friendDays, myDays, weekFor } from '@/domain/classDays';
 import { TIME_ZONE, todayIn } from '@/domain/zonedTime';
 import { shortName } from '@/features/compare/people';
@@ -64,9 +65,12 @@ export default function FriendSchedulePage() {
     );
   }
 
-  const { profile: who, classes } = found;
+  const { profile: who, classes: saved } = found;
   const mine = who.id === viewerId;
-  const { week, onBreak } = weekFor(classes, mine ? myDays(calendar) : friendDays(calendar, who.school), today, calendar);
+  const person = mine ? myDays(calendar) : friendDays(calendar, who.school);
+  const standing = standingOf(saved, person.showsBy, today);
+  const classes = standing.kind === 'shown' ? saved : [];
+  const { week, onBreak } = weekFor(classes, person, today, calendar);
   const usual = usualFor === who.id;
 
   async function remove() {
@@ -109,8 +113,25 @@ export default function FriendSchedulePage() {
         )}
       </header>
 
-      {classes.length === 0 ? (
-        <p className="mx-4 rounded-xl bg-surface px-5 py-4 text-base text-muted">No schedule yet.</p>
+      {saved.length === 0 || (standing.kind === 'old' && standing.due) ? (
+        <p className="mx-4 rounded-xl bg-surface px-5 py-4 text-base text-muted">
+          {saved.length === 0 ? 'No schedule yet.' : 'No new schedule yet.'}
+        </p>
+      ) : standing.kind !== 'shown' ? (
+        onBreak ? (
+          <div className="px-4">
+            <BreakCard onBreak={onBreak} name={mine ? undefined : shortName(who)} />
+          </div>
+        ) : (
+          <p className="mx-4 rounded-xl bg-surface px-5 py-4 text-base text-muted">Classes are over.</p>
+        )
+      ) : onBreak && standing.startsOn ? (
+        <div>
+          <div className="px-4">
+            <UsualWeekNote onBreak={onBreak} />
+          </div>
+          <ScheduleGrid classes={classes} showDetails showNow={false} />
+        </div>
       ) : onBreak && !usual ? (
         <div className="px-4">
           <BreakCard onBreak={onBreak} name={mine ? undefined : shortName(who)} onShowClasses={() => setUsualFor(who.id)} />

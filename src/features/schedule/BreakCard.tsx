@@ -23,7 +23,10 @@ const MOST_DAYS_DRAWN = 40;
 
 interface Props {
   onBreak: Break;
-  onShowClasses: () => void;
+  /** Left out between terms: last term's classes are gone for good. */
+  onShowClasses?: () => void;
+  /** One more line: what happens to the classes until then. */
+  note?: string;
   /** Whose break it is, on a friend's page. Left out for the student's own. */
   name?: string;
 }
@@ -32,7 +35,7 @@ interface Props {
  * What a schedule shows while there are no classes: why, the day they start
  * again, and every school day left until then.
  */
-export default function BreakCard({ onBreak, onShowClasses, name }: Props) {
+export default function BreakCard({ onBreak, onShowClasses, note, name }: Props) {
   const today = todayIn(TIME_ZONE, useNow());
   const { reason, backOn } = onBreak;
   const daysLeft = backOn ? daysBetween(today, backOn) : 0;
@@ -53,11 +56,14 @@ export default function BreakCard({ onBreak, onShowClasses, name }: Props) {
           {daysLeft > 0 && (
             <p className="text-lg text-muted">{daysLeft === 1 ? '1 day' : `${daysLeft} days`} to go.</p>
           )}
+          {note && <p className="mt-4 break-words text-base text-muted">{note}</p>}
         </div>
         {/* Under the days on a phone, beside them on a desktop. */}
-        <Button variant="secondary" className="order-last lg:order-none" onClick={onShowClasses}>
-          {name ? 'See their classes' : 'See my classes'}
-        </Button>
+        {onShowClasses && (
+          <Button variant="secondary" className="order-last lg:order-none" onClick={onShowClasses}>
+            {name ? 'See their classes' : 'See my classes'}
+          </Button>
+        )}
       </div>
       {drawDays && <DaysLeft days={days} today={today} />}
     </section>
@@ -97,19 +103,24 @@ function DaysLeft({ days, today }: { days: readonly DateKey[]; today: DateKey })
   );
 }
 
-/** Above the usual timetable during a break, so it is not taken for this week's. */
-export function UsualWeekNote({ onBreak, onBack }: { onBreak: Break; onBack: () => void }) {
+/**
+ * Above the usual timetable during a break, so it is not taken for this week's.
+ * Without `onBack` it is next term's, a few days early.
+ */
+export function UsualWeekNote({ onBreak, onBack }: { onBreak: Break; onBack?: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface py-3 pl-5 pr-3">
       <div className="min-w-0">
-        <p className="text-base font-medium">Usual week</p>
+        <p className="text-base font-medium">{onBack ? 'Usual week' : 'New classes'}</p>
         <p className="break-words text-sm text-muted">
           {onBreak.backOn ? `No classes until ${formatDateKey(onBreak.backOn)}.` : `${onBreak.reason}.`}
         </p>
       </div>
-      <Button variant="secondary" size="sm" className="shrink-0" onClick={onBack}>
-        Back to break
-      </Button>
+      {onBack && (
+        <Button variant="secondary" size="sm" className="shrink-0" onClick={onBack}>
+          Back to break
+        </Button>
+      )}
     </div>
   );
 }

@@ -13,6 +13,8 @@ const published = { ...range, viewerSchool: 'vanier', terms: TERMS, listed: LIST
 const mine = friendDays(buildCalendar({ ...published, mine: [] }), 'vanier').days;
 const calendar = buildCalendar({ ...published, mine });
 
+/** Left out, the classes count as this term's. */
+let savedOn: string | null = null;
 const person = (username: string, school: string | null) => ({ id: username, username, displayName: null, school, pinned: false });
 /** Tuesdays, 10 to 12. */
 const chem: ClassMeeting = {
@@ -30,7 +32,10 @@ vi.mock('@/features/friends/useFriends', () => ({
 vi.mock('@/features/school/useClassCalendar', () => ({ useClassCalendar: () => ({ calendar, loading: false }) }));
 vi.mock('@/features/sponsors/WhereToMeet', () => ({ default: () => null }));
 vi.mock('../useGroupSchedules', () => ({
-  useGroupSchedules: () => ({ byUser: { me: [chem], noah: [chem], jordan: [chem] }, loading: false, error: null }),
+  useGroupSchedules: () => {
+    const classes = [{ ...chem, ...(savedOn ? { savedOn } : {}) }];
+    return { byUser: { me: classes, noah: classes, jordan: classes }, loading: false, error: null };
+  },
 }));
 
 const { default: ComparePage } = await import('../ComparePage');
@@ -46,6 +51,7 @@ function open(path: string, at: string) {
 const planLinks = () => screen.getAllByRole('link', { name: /^Plan something/ }).map((a) => a.getAttribute('href'));
 
 beforeEach(() => {
+  savedOn = null;
   localStorage.clear();
   vi.useFakeTimers({ toFake: ['Date'] });
 });
@@ -124,5 +130,39 @@ describe('coming back to the group you left', () => {
     fireEvent.click(screen.getAllByRole('button', FACE)[0]);
     expect(screen.getByText(/^Tap a friend to see/)).toBeTruthy();
     expect(localStorage.getItem('sm:compare-with')).toBeNull();
+  });
+});
+
+describe('between two semesters', () => {
+  beforeEach(() => {
+    savedOn = '2026-09-01';
+  });
+
+  it('offers no usual week, and calls nobody’s schedule missing', () => {
+    open('/compare?with=noah', '2026-12-29');
+    expect(screen.getByText('Winter break for both of you.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Usual week' })).toBeNull();
+    expect(screen.queryByText('Chem')).toBeNull();
+    expect(screen.queryByText(/counts? as free/)).toBeNull();
+  });
+
+  it('still says who is on a break right now', () => {
+    open('/compare?with=', '2026-12-29');
+    expect(screen.getAllByText('Winter break')).toHaveLength(2);
+  });
+
+  it('calls last semester’s schedules missing once the new one is on', () => {
+    open('/compare?with=', '2027-02-02');
+    expect(screen.queryByText(/In class/)).toBeNull();
+    expect(screen.getAllByText('No schedule yet')).toHaveLength(3);
+    cleanup();
+    open('/compare?with=noah', '2027-02-02');
+    expect(screen.getByText(/No schedule yet for you and noah/i)).toBeTruthy();
+  });
+
+  it('is an ordinary week again with new classes', () => {
+    savedOn = '2027-01-12';
+    open('/compare?with=', '2027-02-02');
+    expect(screen.getAllByText('In class till 12:00')).toHaveLength(2);
   });
 });

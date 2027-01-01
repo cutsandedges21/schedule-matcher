@@ -1,13 +1,14 @@
-import type { ClassDay, TermDates } from '../schoolCalendar';
+import type { CollegeTerm } from '../classTerms';
+import type { ClassDay } from '../schoolCalendar';
 import { eachDateKey } from '../zonedTime';
 
-// Vanier and Dawson, 2026-27, as migration 0020 seeds them.
+// Vanier and Dawson, 2026-27, as migrations 0020 and 0036 have them.
 
-export const TERMS: (TermDates & { school: string })[] = [
-  { school: 'dawson', firstDay: '2026-08-20', lastDay: '2026-12-09', breakUntil: null },
-  { school: 'dawson', firstDay: '2027-01-20', lastDay: '2027-05-17', breakUntil: '2027-07-31' },
-  { school: 'vanier', firstDay: '2026-08-24', lastDay: '2026-12-10', breakUntil: null },
-  { school: 'vanier', firstDay: '2027-01-19', lastDay: '2027-05-14', breakUntil: '2027-07-31' },
+export const TERMS: CollegeTerm[] = [
+  { school: 'dawson', name: 'Fall 2026', firstDay: '2026-08-20', lastDay: '2026-12-09', breakUntil: null, showFrom: null },
+  { school: 'dawson', name: 'Winter 2027', firstDay: '2027-01-20', lastDay: '2027-05-17', breakUntil: '2027-07-31', showFrom: '2027-01-18' },
+  { school: 'vanier', name: 'Fall 2026', firstDay: '2026-08-24', lastDay: '2026-12-10', breakUntil: null, showFrom: null },
+  { school: 'vanier', name: 'Winter 2027', firstDay: '2027-01-19', lastDay: '2027-05-14', breakUntil: '2027-07-31', showFrom: '2027-01-15' },
 ];
 
 const off = (school: string, from: string, to: string, reason: string) =>

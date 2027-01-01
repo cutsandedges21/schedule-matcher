@@ -70,10 +70,17 @@ describe('college calendars', () => {
     expect(await weekdayOn(vanier, '2027-05-17')).toBeNull();
   });
 
-  it('changes nothing for a student with no school', async () => {
-    const user = await student(null);
-    expect(await days(user, '2026-12-01', '2027-06-30')).toEqual([]);
-    expect(await weekdayOn(user, '2027-01-04')).toBe(1);
+  it('goes by what both colleges agree on for any other student', async () => {
+    for (const school of [null, 'john-abbott']) {
+      const user = await student(school);
+      expect(await weekdayOn(user, '2026-12-10')).toBe(4); // Vanier's last day
+      expect(await weekdayOn(user, '2026-12-11')).toBeNull();
+      expect(await weekdayOn(user, '2027-01-18')).toBeNull();
+      expect(await weekdayOn(user, '2027-01-19')).toBe(2); // Vanier is back
+      expect(await weekdayOn(user, '2027-03-10')).toBe(3); // only Vanier is off
+      expect(await weekdayOn(user, '2027-03-25')).toBe(4); // each swaps differently
+      expect((await days(user, '2027-03-26', '2027-03-26'))[0].reason).toBe('Good Friday');
+    }
   });
 });
 
@@ -94,9 +101,9 @@ describe('a student’s own dates', () => {
 
   it('the break switch turns classes off until its date', async () => {
     const user = await student(null);
-    await query(db, user.id, `insert into public.class_term_settings (user_id, back_on) values ($1, '2027-01-18')`, [user.id]);
-    expect(await weekdayOn(user, '2027-01-15')).toBeNull();
-    expect(await weekdayOn(user, '2027-01-18')).toBe(1);
+    await query(db, user.id, `insert into public.class_term_settings (user_id, back_on) values ($1, '2027-02-08')`, [user.id]);
+    expect(await weekdayOn(user, '2027-02-05')).toBeNull();
+    expect(await weekdayOn(user, '2027-02-08')).toBe(1);
   });
 
   it('are private, and the college tables are read-only', async () => {

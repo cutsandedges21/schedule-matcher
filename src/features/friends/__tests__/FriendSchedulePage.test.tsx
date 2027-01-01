@@ -84,3 +84,28 @@ describe('a friend’s timetable', () => {
     expect(screen.queryByText('Winter break')).toBeNull();
   });
 });
+
+describe('a friend’s timetable between two semesters', () => {
+  const saved = (at: string) => {
+    classRows = classRows.map((row) => ({ ...row, created_at: at }));
+  };
+
+  it('keeps last semester’s classes away for good', async () => {
+    saved('2026-09-01T15:00:00Z');
+    await open('2026-12-29');
+    expect(screen.getByRole('heading', { name: 'Winter break' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'See their classes' })).toBeNull();
+    cleanup();
+    await open('2027-02-02');
+    expect(screen.getByText('No new schedule yet.')).toBeTruthy();
+  });
+
+  it('shows the new ones from the day registration ends', async () => {
+    saved('2027-01-12T15:00:00Z');
+    await open('2027-01-15'); // Dawson: January 18
+    expect(screen.getByRole('heading', { name: 'Winter break' })).toBeTruthy();
+    cleanup();
+    await open('2027-02-02');
+    expect(screen.getByText('Week of 2027-02-01')).toBeTruthy();
+  });
+});

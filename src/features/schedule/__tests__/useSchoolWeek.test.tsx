@@ -2,6 +2,8 @@
 // src/features/schedule/__tests__/useSchoolWeek.test.tsx
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TERMS } from '@/domain/__tests__/collegeDates';
+import { termsFor, type CollegeTerm } from '@/domain/classTerms';
 import type { ClassDay } from '@/domain/schoolCalendar';
 import type { ClassMeeting } from '@/domain/types';
 import { addDays, eachDateKey, type DateKey } from '@/domain/zonedTime';
@@ -18,6 +20,9 @@ const listMyClassDays = vi.fn((from: DateKey, to: DateKey) =>
 );
 
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ profile: { school: 'vanier' } }) }));
+let ownCollege = true;
+let terms: CollegeTerm[] = [];
+vi.mock('@/features/school/useMyTerms', () => ({ useMyTerms: () => ({ terms, ownCollege, loading: false }) }));
 vi.mock('@/features/school/api', () => ({
   listMyClassDays: (from: DateKey, to: DateKey) => listMyClassDays(from, to),
 }));
@@ -54,6 +59,8 @@ async function weekOn(date: DateKey, classes = EVERY_DAY) {
 beforeEach(() => {
   vi.useFakeTimers();
   calendar = VANIER;
+  ownCollege = true;
+  terms = [];
   listMyClassDays.mockClear();
 });
 afterEach(() => {
@@ -140,5 +147,22 @@ describe('the date classes are back', () => {
       ...VANIER.filter((d) => d.date > '2027-01-18'),
     ];
     expect((await weekOn('2026-12-29')).onBreak).toMatchObject({ reason: 'On break', backOn: '2027-01-19' });
+  });
+});
+
+describe('useSchoolWeek between two semesters', () => {
+  it('never brings last semester’s classes back', async () => {
+    terms = termsFor('vanier', TERMS);
+    const fall = EVERY_DAY.map((c) => ({ ...c, savedOn: '2026-09-01' }));
+    expect((await weekOn('2026-12-10', fall)).standing.kind).toBe('shown');
+    expect((await weekOn('2026-12-31', fall)).standing).toEqual({ kind: 'old', from: '2027-01-15', due: false });
+    expect((await weekOn('2027-02-02', fall)).standing).toEqual({ kind: 'old', from: null, due: true });
+  });
+
+  it('gives no return date to a student whose college has no dates here', async () => {
+    ownCollege = false;
+    expect((await weekOn('2026-12-31')).onBreak).toMatchObject({ reason: 'Winter break', backOn: null });
+    calendar = off('2026-12-01', '2027-01-11', 'On break');
+    expect((await weekOn('2026-12-31')).onBreak).toMatchObject({ backOn: '2027-01-12' });
   });
 });

@@ -236,7 +236,7 @@ export function tourSteps(week: Pick<ExampleWeek, 'date' | 'zone' | 'omnivox' | 
       path: '/schedule',
       target: 'main a[href="/upload"]',
       title: omnivox ? 'Or use a screenshot' : 'New term, new schedule',
-      body: 'A new screenshot replaces the old classes.',
+      body: 'Old classes go away when the semester ends. A new screenshot brings in the next ones.',
     },
     {
       id: 'upload',

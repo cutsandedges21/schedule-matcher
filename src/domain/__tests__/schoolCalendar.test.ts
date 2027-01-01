@@ -16,8 +16,8 @@ describe('currentOrNextTerm', () => {
 
 describe('schoolDayFor', () => {
   const terms = [
-    { firstDay: '2026-08-24', lastDay: '2026-12-10', breakUntil: null },
-    { firstDay: '2027-01-19', lastDay: '2027-05-14', breakUntil: '2027-07-31' },
+    { firstDay: '2026-08-24', lastDay: '2026-12-10', breakUntil: null, showFrom: null },
+    { firstDay: '2027-01-19', lastDay: '2027-05-14', breakUntil: '2027-07-31', showFrom: '2027-01-15' },
   ];
 
   it('is an ordinary day inside a term', () => {

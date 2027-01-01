@@ -2,7 +2,7 @@
 import { supabase } from '@/lib/supabase';
 import type { RememberedKey } from '@/lib/remembered';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { rowToMeeting, type ClassRow } from '@/domain/mappers';
+import { CLASS_COLUMNS, rowToMeeting, type ClassRow } from '@/domain/mappers';
 import type { ClassMeeting } from '@/domain/types';
 
 export type SchedulesByUser = Record<string, ClassMeeting[]>;
@@ -14,7 +14,7 @@ export async function loadGroupSchedules(ids: readonly string[]): Promise<Schedu
   if (ids.length === 0) return NOBODY;
   const { data, error } = await supabase
     .from('classes')
-    .select('id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order')
+    .select(CLASS_COLUMNS)
     .in('user_id', ids)
     .order('sort_order');
   if (error) throw new Error(COULD_NOT_LOAD);

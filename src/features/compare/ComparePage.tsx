@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useFriends } from '@/features/friends/useFriends';
 import { useClassCalendar } from '@/features/school/useClassCalendar';
 import WhereToMeet from '@/features/sponsors/WhereToMeet';
+import { shownClasses, standingOf } from '@/domain/classTerms';
 import { breakFor, friendDays, myDays, type ClassCalendar, type PersonDays } from '@/domain/classDays';
 import { computeGroupFree, findGroupSharedClasses } from '@/domain/compare';
 import {
@@ -20,8 +21,9 @@ import {
 import { groupWeek } from '@/domain/groupWeek';
 import { joinNames } from '@/domain/plan';
 import { classItems, dayStatus } from '@/domain/today';
+import { buildWeek, isDayOff } from '@/domain/schoolWeek';
 import { addDays, TIME_ZONE, epochToZoned, type ZonedParts } from '@/domain/zonedTime';
-import type { Interval, Profile } from '@/domain/types';
+import type { ClassMeeting, Interval, Profile } from '@/domain/types';
 import { buttonClassName } from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import { Notice, PageHeader, Section } from '@/components/Layout';
@@ -96,10 +98,12 @@ export default function ComparePage() {
     .map((friend) => {
       const classes = schedules.byUser[friend.id] ?? [];
       const theirs = friendDays(calendar, friend.school);
+      const standing = standingOf(classes, theirs.showsBy, now.date);
+      const unknown = classes.length === 0 || (standing.kind === 'old' && standing.due);
       const exception = theirs.days.find((d) => d.date === now.date) ?? null;
       return {
         friend,
-        status: classes.length === 0 ? null : dayStatus(classItems(classes, now.weekday, exception), now.minute),
+        status: unknown ? null : dayStatus(classItems(shownClasses(classes, theirs.showsBy, now.date), now.weekday, exception), now.minute),
         onBreak: breakFor(theirs, now.date, calendar)?.reason ?? null,
       };
     })
@@ -141,15 +145,20 @@ export default function ComparePage() {
     else setParams(next.length > 0 ? { with: next.join(',') } : {}, { replace: true });
   }
 
+  const inWeek = (person: Omit<PersonInWeek, 'saved'>): PersonInWeek => ({
+    ...person,
+    saved: person.classes,
+    classes: shownClasses(person.classes, person.calendar.showsBy, now.date),
+  });
   const people: PersonInWeek[] = [
-    {
+    inWeek({
       id: viewerId ?? 'me',
       name: 'You',
       username: profile?.username ?? 'you',
       classes: schedules.byUser[viewerId ?? ''] ?? [],
       calendar: myDays(calendar),
-    },
-    ...selected.map((f) => ({
+    }),
+    ...selected.map((f) => inWeek({
       id: f.id,
       name: shortName(f),
       username: f.username,
@@ -211,7 +220,11 @@ export default function ComparePage() {
 
 const rank = ({ status }: FriendNow) => (status === null ? 2 : status.kind === 'free' ? 0 : 1);
 
-type PersonInWeek = ComparePerson & { calendar: PersonDays };
+type PersonInWeek = ComparePerson & {
+  calendar: PersonDays;
+  /** Everything they have saved. `classes` is empty while that is another term's. */
+  saved: ClassMeeting[];
+};
 
 function Results({
   people,
@@ -261,12 +274,14 @@ function Results({
   // The week as it really runs. The usual one is a tap away, but only when the
   // calendar makes them different.
   const { monday, running, note } = groupWeek(
-    people.map((p) => ({ ...p, name: p.id === viewerId ? 'you' : p.name })),
+    people.map((p) => ({ ...p, hasClasses: p.saved.length > 0, name: p.id === viewerId ? 'you' : p.name })),
     now.date,
     range
   );
   const [view, setView] = useState<'real' | 'usual'>('real');
-  const dated = note !== null && view === 'real';
+  // Somebody between two terms has no usual week to show.
+  const hidden = people.some((p) => p.classes.length < p.saved.length);
+  const dated = note !== null && (hidden || view === 'real');
   const shownPeople: ComparePerson[] = dated ? people.map((p, i) => ({ ...p, classes: running[i] })) : people;
 
   const everyClass = [...people, ...shownPeople].flatMap((p) => p.classes);
@@ -283,7 +298,14 @@ function Results({
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? '';
   // Somebody with no saved schedule reads as free all week. Say so instead of
   // letting the lime lie by omission.
-  const missing = people.filter((p) => p.classes.length === 0);
+  // Between terms their days are known to be off, so nothing is missing.
+  const from = monday > now.date ? monday : now.date;
+  const missing = people.filter(
+    (p) =>
+      p.classes.length === 0 &&
+      (p.saved.length === 0 ||
+        buildWeek(monday, p.calendar.days).some((d) => d.weekday <= WEEKDAYS.length && d.date >= from && !isDayOff(d)))
+  );
 
   return (
     <div className="flex flex-col gap-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
@@ -292,7 +314,7 @@ function Results({
           <Notice tone="warning">
             {missing.length === 1 && missing[0].id === viewerId ? (
               <>
-                You haven&rsquo;t added your classes, so you count as free all week.{' '}
+                You haven&rsquo;t added your {missing[0].saved.length > 0 && 'new '}classes, so you count as free all week.{' '}
                 <Link to="/upload" className="font-semibold underline underline-offset-4">
                   Add them
                 </Link>
@@ -306,15 +328,17 @@ function Results({
         {note && (
           <div className="flex flex-col gap-3">
             <p className="text-base text-muted">{note}</p>
-            <SegmentedControl
-              label="Which week"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'real', label: monday > now.date ? 'Next week' : 'This week' },
-                { value: 'usual', label: 'Usual week' },
-              ]}
-            />
+            {!hidden && (
+              <SegmentedControl
+                label="Which week"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'real', label: monday > now.date ? 'Next week' : 'This week' },
+                  { value: 'usual', label: 'Usual week' },
+                ]}
+              />
+            )}
           </div>
         )}
 

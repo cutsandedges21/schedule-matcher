@@ -10,6 +10,8 @@ let db: TestDb;
 
 beforeAll(async () => {
   db = await createTestDb();
+  // These plan around today, whenever that is, so no semester may be over then.
+  await db.admin(`delete from public.school_terms`);
 }, 120_000);
 
 afterAll(async () => {

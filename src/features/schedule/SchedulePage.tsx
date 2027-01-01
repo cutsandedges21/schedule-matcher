@@ -18,7 +18,9 @@ import Spinner from '@/components/Spinner';
 import Button, { buttonClassName } from '@/components/Button';
 import { meetingToExtracted, extractedToPreviewMeetings } from '@/domain/mappers';
 import { hasUnsavedChanges } from '@/domain/scheduleEdit';
+import type { Standing } from '@/domain/classTerms';
 import type { ExtractedClass } from '@/domain/types';
+import { formatDateKey } from '@/domain/zonedTime';
 
 /** How long the calendar may hold up the timetable. */
 const CALENDAR_WAIT_MS = 2000;
@@ -26,7 +28,7 @@ const CALENDAR_WAIT_MS = 2000;
 export default function SchedulePage() {
   const { session } = useAuth();
   const { classes, loading, error, reload } = useSchedule(session?.user.id);
-  const { today, week, onBreak, loading: calendarLoading } = useSchoolWeek(classes);
+  const { today, week, onBreak, standing, loading: calendarLoading } = useSchoolWeek(classes);
   const { state } = useLocation();
   const coursework = useCoursework();
   const found = useScheduleOffer(classes);
@@ -178,6 +180,8 @@ export default function SchedulePage() {
     );
   }
 
+  /** Next term's should be in by now, and these are last term's. */
+  const due = standing.kind === 'old' && standing.due;
   /** They have Omnivox here, so a screenshot is the backup. */
   const omnivox = Boolean(coursework.data);
 
@@ -185,7 +189,7 @@ export default function SchedulePage() {
     <main>
       <header className="flex items-center justify-between gap-3 px-4 pt-2">
         <h1 className="text-title font-medium">My schedule</h1>
-        {classes.length > 0 && (
+        {classes.length > 0 && standing.kind !== 'old' && (
           <Button variant="secondary" size="sm" onClick={startEditing}>
             Edit
           </Button>
@@ -195,17 +199,17 @@ export default function SchedulePage() {
       {error && <Notice tone="error" className="mx-4 mt-3">{error}</Notice>}
       {found && !error && (
         <div className="mx-4 mt-3">
-          <ScheduleOffer found={found} hasClasses={classes.length > 0} />
+          <ScheduleOffer found={found} hasClasses={classes.length > 0 && standing.kind !== 'old'} />
         </div>
       )}
 
-      {classes.length === 0 ? (
+      {classes.length === 0 || due ? (
         // Classes that failed to load are not missing, so no invite to add them.
         !error && !found && (omnivox ? (
           <EmptyState
             level={2}
             className="mt-4"
-            title="Add your classes"
+            title={due ? 'Add your new classes' : 'Add your classes'}
             body="Log in to Omnivox and they come in by themselves."
             action={
               <div className="flex flex-col gap-2">
@@ -218,11 +222,26 @@ export default function SchedulePage() {
           <EmptyState
             level={2}
             className="mt-4"
-            title="Add your classes"
-            body="A screenshot of your schedule is enough. It takes a minute."
+            title={due ? 'Add your new classes' : 'Add your classes'}
+            body={due ? 'Last semester is over. A screenshot of your new schedule is enough.' : 'A screenshot of your schedule is enough. It takes a minute.'}
             action={<Link to="/upload" className={buttonClassName('primary')}>Upload a screenshot</Link>}
           />
         ))
+      ) : standing.kind !== 'shown' ? (
+        onBreak ? (
+          <div className="mx-4 mt-3">
+            <BreakCard onBreak={onBreak} note={betweenTerms(standing)} />
+          </div>
+        ) : (
+          <EmptyState level={2} className="mt-4" title="Classes are over" body={betweenTerms(standing)} />
+        )
+      ) : onBreak && standing.startsOn ? (
+        <>
+          <div className="mx-4 mt-3">
+            <UsualWeekNote onBreak={onBreak} />
+          </div>
+          <ScheduleGrid classes={classes} showDetails showNow={false} />
+        </>
       ) : onBreak && !showClasses ? (
         <div className="mx-4 mt-3">
           <BreakCard onBreak={onBreak} onShowClasses={() => setShowClasses(true)} />
@@ -241,9 +260,15 @@ export default function SchedulePage() {
 
       <div className="mx-4 mt-2 divide-y divide-line overflow-hidden rounded-2xl bg-surface">
         {classes.length > 0 && omnivox && <NavRow to="/coursework/connect" label="Update from Omnivox" description="Log in to see if your classes changed" />}
-        {classes.length > 0 && <NavRow to="/upload" label={omnivox ? 'Use a screenshot instead' : 'New schedule'} description="Upload another screenshot" />}
+        {classes.length > 0 && !due && <NavRow to="/upload" label={omnivox ? 'Use a screenshot instead' : 'New schedule'} description="Upload another screenshot" />}
         <NavRow to="/schedule/availability" label="Breaks and hours" description="Days off, busy times, hours you like" />
       </div>
     </main>
   );
+}
+
+/** What happens to the classes between two terms. */
+function betweenTerms({ kind, from }: Exclude<Standing, { kind: 'shown' }>): string {
+  const when = from ? `from ${formatDateKey(from)}` : 'when the semester starts';
+  return kind === 'waiting' ? `Your new classes are saved. They show here ${when}.` : `Add your new schedule any time. It shows here ${when}.`;
 }

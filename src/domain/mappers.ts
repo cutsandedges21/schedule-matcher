@@ -1,5 +1,6 @@
 import { colorForClass } from './color';
 import type { ClassMeeting, ExtractedClass, Profile } from './types';
+import { TIME_ZONE, todayIn } from './zonedTime';
 
 export interface ClassRow {
   id: string;
@@ -14,7 +15,12 @@ export interface ClassRow {
   end_minute: number;
   color: string;
   sort_order: number;
+  created_at?: string;
 }
+
+/** The column list for every `classes` select. Keep it next to ClassRow. */
+export const CLASS_COLUMNS =
+  'id, user_id, name, instructor, room, course_code, section, days, start_minute, end_minute, color, sort_order, created_at';
 
 export interface ProfileRow {
   id: string;
@@ -56,6 +62,7 @@ export function rowToMeeting(row: ClassRow): ClassMeeting {
     startMinute: row.start_minute,
     endMinute: row.end_minute,
     color: row.color,
+    ...(row.created_at ? { savedOn: todayIn(TIME_ZONE, Date.parse(row.created_at)) } : {}),
   };
 }
 

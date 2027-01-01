@@ -240,7 +240,7 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
                   {step.title}
                 </h2>
                 <p id="tour-body" className="pt-1 leading-snug">
-                  {step.body}
+                  {withBold(step.body)}
                 </p>
               </div>
             </div>
@@ -288,6 +288,11 @@ export default function Tour({ week, startAt, fresh, returnTo, onAt, onReset, on
     </div>,
     document.body
   );
+}
+
+/** The names of things to tap stand out. */
+function withBold(body: string): ReactNode[] {
+  return body.split('**').map((part, i) => (i % 2 ? <strong key={i} className="font-[700]">{part}</strong> : part));
 }
 
 /** "3 of 12", counted inside its own part. */

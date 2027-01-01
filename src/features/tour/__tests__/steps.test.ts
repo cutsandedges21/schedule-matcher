@@ -48,6 +48,14 @@ describe.each([
     if (omnivox) for (const page of ['/coursework', '/coursework/connect']) expect(steps.map((s) => s.path), page).toContain(page);
   });
 
+  it('close every bold name they open', () => {
+    for (const { id, title, body } of steps) {
+      expect(title, id).not.toContain('**');
+      expect(body.split('**').length % 2, id).toBe(1);
+      for (const [i, part] of body.split('**').entries()) if (i % 2) expect(part, id).toMatch(/^\S(.*\S)?$/);
+    }
+  });
+
   it('never mention a time zone, or money for a coffee', () => {
     for (const { title, body } of steps) expect(`${title} ${body}`).not.toMatch(/time zone|coffee/i);
   });

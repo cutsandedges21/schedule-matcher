@@ -1,5 +1,6 @@
 // src/lib/lazyPage.tsx
 import { lazy, useState, type ComponentType } from 'react';
+import { orNewVersion } from './newVersion';
 
 type Load = () => Promise<{ default: ComponentType }>;
 
@@ -18,7 +19,7 @@ export function lazyPage(load: Load): ComponentType {
     return page;
   };
   pages.push(fetchPage);
-  const Later = lazy(fetchPage);
+  const Later = lazy(orNewVersion(fetchPage));
 
   return function Page() {
     // Settled once per visit: swapping one for the other would start the page over.

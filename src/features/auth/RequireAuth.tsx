@@ -8,11 +8,12 @@ import Spinner from '@/components/Spinner';
 import ErrorPage from '@/components/ErrorPage';
 import { buttonClassName } from '@/components/Button';
 import { hasAccepted } from '@/features/legal/acceptance';
+import { orNewVersion } from '@/lib/newVersion';
 import CollegePage from '@/features/school/CollegePage';
 import { needsCollege } from '@/features/school/collegeAsk';
 
 /** Two long documents, which nearly nobody needs when they open the app. */
-const AcceptDocuments = lazy(() => import('@/features/legal/AcceptDocuments'));
+const AcceptDocuments = lazy(orNewVersion(() => import('@/features/legal/AcceptDocuments')));
 
 /**
  * `guests`: the page also opens signed out, and draws its own way in. An invite

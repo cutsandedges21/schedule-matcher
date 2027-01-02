@@ -21,8 +21,9 @@ export default function FetchAhead() {
     const timer = setTimeout(async () => {
       await fetchPages();
       if (left) return;
-      const { fetchScreens } = await import('@/features/ahead');
-      if (!left) await fetchScreens(userId, school, () => left);
+      // Gone after an update of the site, or no connection: then nothing is ready early.
+      const ahead = await import('@/features/ahead').catch(() => null);
+      if (ahead && !left) await ahead.fetchScreens(userId, school, () => left);
     }, AFTER_MS);
     return () => {
       left = true;

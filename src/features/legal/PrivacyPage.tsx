@@ -208,8 +208,9 @@ export function PrivacyEn() {
           <strong>Profile pictures.</strong> You may choose to add a profile picture. It is cropped
           and converted on your device, which removes the location and other data recorded by the
           camera, and only the resulting picture is transmitted and stored with Supabase. It is
-          displayed to every authenticated user of the Service, and may be opened by any person
-          holding its web address, which cannot be guessed. You may replace or remove it at any time
+          displayed to every authenticated user of the Service and, as clause 7.3 describes, to any
+          person who opens your invite link. It may also be opened by any person holding its web
+          address, which cannot be guessed. You may replace or remove it at any time
           in the settings. The stored file is then deleted, and temporary copies held by browsers
           and delivery networks expire, ordinarily within one hour. The image associated with your
           Google account is not displayed.
@@ -304,7 +305,8 @@ export function PrivacyEn() {
         </Clause>
         <Clause n="7.3">
           <strong>Invite links.</strong> Your personal invite link and its QR code contain your
-          username, which any person who opens them may see without signing in. A user who opens
+          username. Any person who opens them may see, without signing in, that username and the
+          profile photo you added to the Service, if any. A user who opens
           your link while signed in and confirms is connected to you without further approval on
           your part, and clause 7.1 then applies. You may remove that connection at any time. An
           invite link to a group shows any person who opens it, without signing in, the name and
@@ -784,8 +786,9 @@ export function PrivacyFr() {
           profil. Elle est recadrée et convertie sur votre appareil, ce qui en retire la
           localisation et les autres données inscrites par l&rsquo;appareil photo, et seule
           l&rsquo;image qui en résulte est transmise et conservée auprès de Supabase. Elle est
-          affichée à tout utilisateur authentifié du Service et peut être ouverte par toute personne
-          détenant son adresse Web, laquelle ne peut être devinée. Vous pouvez la remplacer ou la
+          affichée à tout utilisateur authentifié du Service et, comme le décrit la clause 7.3, à
+          toute personne qui ouvre votre lien d&rsquo;invitation. Elle peut aussi être ouverte par
+          toute personne détenant son adresse Web, laquelle ne peut être devinée. Vous pouvez la remplacer ou la
           retirer en tout temps dans les paramètres. Le fichier conservé est alors supprimé, et les
           copies temporaires détenues par les navigateurs et les réseaux de diffusion expirent,
           normalement dans un délai d&rsquo;une heure. L&rsquo;image associée à votre compte Google
@@ -892,8 +895,9 @@ export function PrivacyFr() {
         </Clause>
         <Clause n="7.3">
           <strong>Liens d&rsquo;invitation.</strong> Votre lien d&rsquo;invitation personnel et son
-          code QR contiennent votre nom d&rsquo;utilisateur, que toute personne qui les ouvre peut
-          voir sans se connecter. L&rsquo;utilisateur connecté qui ouvre votre lien et confirme est
+          code QR contiennent votre nom d&rsquo;utilisateur. Toute personne qui les ouvre peut voir,
+          sans se connecter, ce nom d&rsquo;utilisateur et la photo de profil que vous avez ajoutée
+          au Service, le cas échéant. L&rsquo;utilisateur connecté qui ouvre votre lien et confirme est
           mis en relation avec vous sans autre approbation de votre part, et la clause 7.1
           s&rsquo;applique alors. Vous pouvez supprimer ce contact en tout temps. Un lien
           d&rsquo;invitation à un groupe montre à toute personne qui l&rsquo;ouvre, sans

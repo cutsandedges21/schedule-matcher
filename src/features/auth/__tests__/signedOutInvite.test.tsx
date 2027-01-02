@@ -2,13 +2,14 @@
 // src/features/auth/__tests__/signedOutInvite.test.tsx
 //
 // What someone without an account sees when they open a link they were sent.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { InvitePreview } from '@/features/spaces/api';
 
 const signIn = vi.fn();
 const findProfile = vi.fn();
+const invitePhoto = vi.fn();
 let answer: () => Promise<InvitePreview>;
 
 vi.mock('../AuthProvider', () => ({ useAuth: () => ({ session: null, profile: null, profileError: false, loading: false }) }));
@@ -18,6 +19,7 @@ vi.mock('../signIn', async () => {
 });
 vi.mock('@/features/notifications/NotificationsProvider', () => ({ useNotifications: () => ({ refresh: () => {} }) }));
 vi.mock('@/features/friends/useFriends', () => ({ findProfileByUsername: findProfile, acceptInvite: vi.fn() }));
+vi.mock('@/features/profile/photos', () => ({ invitePhoto, usePhoto: () => null, photoFailed: () => {} }));
 vi.mock('@/features/spaces/api', () => ({ previewInvite: () => answer(), joinWithCode: vi.fn() }));
 vi.mock('@/components/Toast', () => ({ useToast: () => () => {} }));
 
@@ -44,6 +46,7 @@ beforeEach(() => {
   sessionStorage.clear();
   signIn.mockReset();
   findProfile.mockReset();
+  invitePhoto.mockReset().mockResolvedValue(null);
   answer = async () => ({ status: 'valid', spaceId: 's1', name: 'Calc 2 crew', kind: 'class', description: null, memberCount: 6, visibility: 'private' });
 });
 afterEach(cleanup);
@@ -80,6 +83,19 @@ it('shows who a friend link is from, and looks nobody up', async () => {
   fireEvent.click(await google());
   expect(signIn).toHaveBeenCalledWith('/invite/riley');
   expect(findProfile).not.toHaveBeenCalled();
+});
+
+it('shows their photo, and initials when there is none or it cannot be asked for', async () => {
+  invitePhoto.mockResolvedValue('https://files/riley.jpg');
+  open('/invite/riley');
+  await waitFor(() => expect(document.querySelector('img')?.getAttribute('src')).toBe('https://files/riley.jpg'));
+  expect(invitePhoto).toHaveBeenCalledWith('riley');
+  cleanup();
+  invitePhoto.mockRejectedValue(new Error('offline'));
+  open('/invite/riley');
+  expect(await screen.findByText('RI')).toBeTruthy();
+  expect(document.querySelector('img')).toBeNull();
+  expect(await google()).toBeTruthy();
 });
 
 it('does not repeat words that are no username', async () => {

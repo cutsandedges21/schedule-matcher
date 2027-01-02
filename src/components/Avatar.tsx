@@ -8,6 +8,8 @@ const SIZES = {
   md: 'h-10 w-10 text-sm',
   lg: 'h-14 w-14 text-lg',
   xl: 'h-[4.5rem] w-[4.5rem] text-2xl',
+  /** The whole point of the page. Smaller on a short screen, so the button under it stays in sight. */
+  hero: 'h-[clamp(5rem,17dvh,11rem)] w-[clamp(5rem,17dvh,11rem)] text-[clamp(1.75rem,6dvh,4rem)]',
 } as const;
 
 /**
@@ -27,11 +29,14 @@ export default function Avatar({
   username,
   size = 'md',
   preview,
+  onCard = false,
 }: {
   username: string;
   size?: keyof typeof SIZES;
   /** Shown instead of the stored photo, while a new one is on its way up. */
   preview?: string | null;
+  /** On a card in this student's own colour, where initials in that colour would not show. */
+  onCard?: boolean;
 }) {
   const stored = usePhoto(username);
   const src = preview ?? stored;
@@ -48,7 +53,7 @@ export default function Avatar({
     <span
       aria-hidden
       // No colour behind a photo: it would show as a thin rim at the edge.
-      className={`inline-grid shrink-0 grid-cols-1 grid-rows-1 place-items-center rounded-full font-semibold leading-none ${SIZES[size]} ${showing ? '' : `${palette.block} ${palette.text}`}`}
+      className={`inline-grid shrink-0 grid-cols-1 grid-rows-1 place-items-center rounded-full font-semibold leading-none ${SIZES[size]} ${showing ? '' : onCard ? 'bg-night text-ink' : `${palette.block} ${palette.text}`}`}
     >
       {!showing && <span className="[grid-area:1/1]">{initials}</span>}
       {src && (

@@ -8,6 +8,8 @@ import { findProfileByUsername, acceptInvite } from './useFriends';
 import Spinner from '@/components/Spinner';
 import { CLASS_COLORS, colorForClass } from '@/domain/color';
 import { usernameSchema } from '@/domain/schema';
+import Avatar from '@/components/Avatar';
+import { invitePhoto } from '@/features/profile/photos';
 import Button, { buttonClassName } from '@/components/Button';
 import Face from '@/components/Face';
 import { PageHeader } from '@/components/Layout';
@@ -17,14 +19,16 @@ import type { Profile } from '@/domain/types';
  * Where a student's own link and code land. Signed out it says who it is from,
  * with the way in under it, and RequireAuth brings them back here afterwards.
  *
- * Signed out the name is the one in the address and nobody is looked up: the
- * privacy policy (7.2, 7.3) shows profiles to signed-in students only.
+ * Signed out the name is the one in the address, and all that is asked for is
+ * the photo they added. The privacy policy (7.2, 7.3) keeps the rest of a
+ * profile for signed-in students.
  */
 export default function InvitePage() {
   const { username } = useParams<{ username: string }>();
   const { session, profile } = useAuth();
   const { refresh: refreshBadge } = useNotifications();
   const [target, setTarget] = useState<Pick<Profile, 'username'> | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'accepted' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
 
@@ -32,8 +36,11 @@ export default function InvitePage() {
     async function run() {
       if (!session) {
         const named = usernameSchema.safeParse(username);
-        if (named.success) setTarget({ username: named.data });
-        else setMessage('No student with that username.');
+        if (named.success) {
+          setTarget({ username: named.data });
+          // Not waited for: initials are there first, and stay if this fails.
+          invitePhoto(named.data).then(setPhoto, () => {});
+        } else setMessage('No student with that username.');
         setStatus(named.success ? 'ready' : 'error');
         return;
       }
@@ -81,8 +88,9 @@ export default function InvitePage() {
           <PageHeader title="That didn’t work" subtitle={message} />
         </div>
       ) : (
-        <section className={`flex flex-1 flex-col justify-between gap-10 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
+        <section className={`flex flex-1 flex-col justify-between gap-6 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
           <Face mood="awake" />
+          <Avatar username={target.username} preview={photo} size="hero" onCard />
           <div>
             <p className="text-lg">{status === 'accepted' ? 'You’re now friends with' : 'Be friends with'}</p>
             <h1 className="mt-1 break-words text-[3.25rem] font-medium leading-[0.98] tracking-[-0.03em]">@{target.username}</h1>

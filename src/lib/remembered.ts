@@ -82,6 +82,7 @@ const CHANGES: Record<string, readonly Topic[]> = {
   public_spaces: NOTHING,
   my_space_invitations: NOTHING,
   preview_space_invite: NOTHING,
+  friend_invite_photo: NOTHING,
   my_class_days: NOTHING,
   my_space_files: NOTHING,
   space_availability: NOTHING,

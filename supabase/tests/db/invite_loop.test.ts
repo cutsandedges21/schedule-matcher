@@ -91,3 +91,23 @@ describe('a link for every member', () => {
     expect(await db.admin(`select 1 from public.space_activity where space_id = $1 and verb = 'space.updated'`, [untouched])).toHaveLength(1);
   });
 });
+
+describe('a friend link, signed out', () => {
+  const photoOf = async (username: string) =>
+    (await query<{ url: string | null }>(db, null, `select public.friend_invite_photo($1) as url`, [username]))[0].url;
+
+  it('gives the photo they added, and never the Google one or a borrowed one', async () => {
+    const user = await db.createUser('pic');
+    const other = await db.createUser('pic_o');
+    const set = (url: string | null) => db.admin(`update public.profiles set avatar_url = $2 where id = $1`, [user.id, url]);
+    const file = (id: string) => `https://x.supabase.co/storage/v1/object/public/avatars/${id}/11111111-1111-1111-1111-111111111111.jpg`;
+
+    await set(file(user.id));
+    expect(await photoOf(user.username)).toBe(file(user.id));
+    for (const url of ['https://lh3.googleusercontent.com/a/abc', file(other.id), null]) {
+      await set(url);
+      expect(await photoOf(user.username)).toBeNull();
+    }
+    expect(await photoOf('nobody_here')).toBeNull();
+  });
+});

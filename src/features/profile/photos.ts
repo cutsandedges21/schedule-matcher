@@ -60,6 +60,13 @@ export function ownPhotoUrl(userId: string, avatarUrl: string | null): string | 
   return data.publicUrl === avatarUrl ? avatarUrl : null;
 }
 
+/** For someone who was sent this student's link and has not signed in, so cannot look anybody up. */
+export async function invitePhoto(username: string): Promise<string | null> {
+  const { data } = await supabase.rpc('friend_invite_photo', { p_username: username });
+  const owner = typeof data === 'string' ? /\/([0-9a-f-]{36})\/[^/]+$/.exec(data)?.[1] : undefined;
+  return owner ? ownPhotoUrl(owner, data as string) : null;
+}
+
 async function lookUp(names: string[]) {
   const started = Date.now();
   const found = new Map<string, string | null>();

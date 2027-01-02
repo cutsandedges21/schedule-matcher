@@ -51,7 +51,7 @@ export type Lang = 'en' | 'fr';
 // The first two are from January 1. The rest came the day before, and most students have not seen them yet.
 export const WHAT_CHANGED: Record<Lang, readonly string[]> = {
   en: [
-    'Invite links open before signing in. A space’s link shows its name, type and number of members. Your own link shows your username.',
+    'Invite links open before signing in. A space’s link shows its name, type and number of members. Your own link shows your username and the photo you added, if any.',
     'If you add the app to your home screen during sign-up, it remembers the invite you came from.',
     'Spaces can hold files now. Everyone in the space can open them, so upload only what you may share.',
     'Supabase stores the data, in the United States, and is responsible for the security of its servers. As far as the law allows, Schedule Matcher is not liable for a breach there.',
@@ -59,7 +59,7 @@ export const WHAT_CHANGED: Record<Lang, readonly string[]> = {
     'A screenshot of your schedule is read on your own device now. It is no longer sent to Google.',
   ],
   fr: [
-    'Les liens d’invitation s’ouvrent avant la connexion. Celui d’un groupe montre son nom, son type et son nombre de membres. Le vôtre montre votre nom d’utilisateur.',
+    'Les liens d’invitation s’ouvrent avant la connexion. Celui d’un groupe montre son nom, son type et son nombre de membres. Le vôtre montre votre nom d’utilisateur et la photo que vous avez ajoutée, s’il y en a une.',
     'Si vous ajoutez l’application à l’écran d’accueil pendant l’inscription, elle se souvient de l’invitation qui vous a amené.',
     'Les groupes peuvent maintenant contenir des fichiers. Tous les membres du groupe peuvent les ouvrir : téléversez seulement ce que vous avez le droit de partager.',
     'Supabase conserve les données, aux États-Unis, et est responsable de la sécurité de ses serveurs. Dans la mesure permise par la loi, Schedule Matcher n’est pas responsable d’une atteinte à la sécurité qui y survient.',

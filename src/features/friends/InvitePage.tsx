@@ -2,25 +2,41 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import GoogleSignIn from '@/features/auth/GoogleSignIn';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { findProfileByUsername, acceptInvite } from './useFriends';
 import Spinner from '@/components/Spinner';
 import { CLASS_COLORS, colorForClass } from '@/domain/color';
+import { usernameSchema } from '@/domain/schema';
 import Button, { buttonClassName } from '@/components/Button';
 import Face from '@/components/Face';
 import { PageHeader } from '@/components/Layout';
 import type { Profile } from '@/domain/types';
 
+/**
+ * Where a student's own link and code land. Signed out it says who it is from,
+ * with the way in under it, and RequireAuth brings them back here afterwards.
+ *
+ * Signed out the name is the one in the address and nobody is looked up: the
+ * privacy policy (7.2, 7.3) shows profiles to signed-in students only.
+ */
 export default function InvitePage() {
   const { username } = useParams<{ username: string }>();
   const { session, profile } = useAuth();
   const { refresh: refreshBadge } = useNotifications();
-  const [target, setTarget] = useState<Profile | null>(null);
+  const [target, setTarget] = useState<Pick<Profile, 'username'> | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'accepted' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     async function run() {
+      if (!session) {
+        const named = usernameSchema.safeParse(username);
+        if (named.success) setTarget({ username: named.data });
+        else setMessage('No student with that username.');
+        setStatus(named.success ? 'ready' : 'error');
+        return;
+      }
       try {
         const found = await findProfileByUsername(username!);
         if (!found) {
@@ -77,7 +93,8 @@ export default function InvitePage() {
         </section>
       )}
 
-      {status === 'ready' && (
+      {status === 'ready' && !session && <GoogleSignIn />}
+      {status === 'ready' && session && (
         <Button onClick={() => void handleAccept()} className="w-full">
           Add friend
         </Button>
@@ -87,9 +104,11 @@ export default function InvitePage() {
           Who&rsquo;s free?
         </Link>
       )}
-      <Link to="/friends" className={buttonClassName('ghost')}>
-        {profile ? 'Your friends' : 'Continue'}
-      </Link>
+      {(session || status === 'error') && (
+        <Link to="/friends" className={buttonClassName('ghost')}>
+          {profile ? 'Your friends' : 'Continue'}
+        </Link>
+      )}
     </main>
   );
 }

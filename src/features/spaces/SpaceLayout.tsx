@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { spaceKindLabel } from '@/domain/spaces';
+import { canInSpace, spaceKindLabel } from '@/domain/spaces';
 import type { Space, SpaceMember } from '@/domain/spaceMappers';
 import BackButton from '@/components/BackButton';
 import { buttonClassName } from '@/components/Button';
@@ -12,9 +12,10 @@ import AvatarStack from '@/components/AvatarStack';
 import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
 import { Notice } from '@/components/Layout';
-import { getSpace, listSpaceMembers } from './api';
+import { getSpace, inviteUrl, listSpaceMembers } from './api';
 import { SPACE_SECTIONS, spacePlace } from './sections';
 import { spaceColor } from './spaceColor';
+import { useShareSpace, useSpaceLinks } from './useShareSpace';
 
 export interface SpaceContextValue {
   space: Space;
@@ -33,6 +34,25 @@ export function useSpace(): SpaceContextValue {
 export async function loadSpace(spaceId: string): Promise<{ space: Space | null; members: SpaceMember[] }> {
   const [space, members] = await Promise.all([getSpace(spaceId), listSpaceMembers(spaceId)]);
   return { space, members };
+}
+
+/** In the header of the space's front page, where every member sees it. */
+function ShareButton({ space, viewerId }: { space: Space; viewerId: string }) {
+  const { share, busy, uncopied } = useShareSpace(space, viewerId, useSpaceLinks(space.id));
+  return (
+    <>
+      <button
+        type="button"
+        onClick={share}
+        disabled={busy}
+        className="flex h-11 items-center gap-2 rounded-full bg-night pl-3.5 pr-4 text-base font-medium text-ink active:opacity-85 disabled:opacity-60"
+      >
+        <Icon name="share" className="h-5 w-5" />
+        Share
+      </button>
+      {uncopied && <p className="order-last w-full select-all break-all text-sm">{inviteUrl(uncopied.code)}</p>}
+    </>
+  );
 }
 
 export default function SpaceLayout() {
@@ -92,11 +112,11 @@ export default function SpaceLayout() {
     <main className="flex flex-col gap-5 px-4 pt-2">
       {place === null ? (
         <header className={`flex flex-col gap-8 rounded-3xl p-5 ${palette.block} ${palette.text}`}>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/spaces"
               aria-label="All spaces"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-night text-ink"
+              className="mr-auto flex h-11 w-11 items-center justify-center rounded-full bg-night text-ink"
             >
               <Icon name="arrow-left" className="h-5 w-5" />
             </Link>
@@ -108,6 +128,9 @@ export default function SpaceLayout() {
                 <span className="sr-only">Private</span>
                 <Icon name="lock" className="h-5 w-5" />
               </span>
+            )}
+            {canInSpace({ role: me.role, membersCanInvite: data.space.membersCanInvite }, 'invite') && (
+              <ShareButton space={data.space} viewerId={me.userId} />
             )}
           </div>
           <div>

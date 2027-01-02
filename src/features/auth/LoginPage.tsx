@@ -1,8 +1,7 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { consumeRedirect } from './redirect';
-import { signInWithGoogle } from './signIn';
-import Button from '@/components/Button';
+import GoogleSignIn from './GoogleSignIn';
 import Mark from '@/components/Mark';
 import OverlapArt from './OverlapArt';
 
@@ -28,19 +27,7 @@ export default function LoginPage() {
         <p className="mt-3 text-lg text-muted">Upload your schedule once. Stop texting screenshots.</p>
       </div>
 
-      <div>
-        <Button onClick={() => void signInWithGoogle()} className="w-full">
-          Continue with Google
-        </Button>
-        <p className="mt-2 flex justify-center gap-2 text-sm text-muted">
-          <Link to="/privacy" className="flex min-h-touch items-center px-2">
-            Privacy
-          </Link>
-          <Link to="/terms" className="flex min-h-touch items-center px-2">
-            Terms
-          </Link>
-        </p>
-      </div>
+      <GoogleSignIn />
     </main>
   );
 }

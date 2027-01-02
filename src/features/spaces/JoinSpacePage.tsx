@@ -5,6 +5,8 @@ import { useAsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
 import { inviteStatusMessage, spaceKindLabel } from '@/domain/spaces';
+import { useAuth } from '@/features/auth/AuthProvider';
+import GoogleSignIn from '@/features/auth/GoogleSignIn';
 import Button, { buttonClassName } from '@/components/Button';
 import Spinner from '@/components/Spinner';
 import Face from '@/components/Face';
@@ -14,15 +16,16 @@ import { joinWithCode, previewInvite } from './api';
 import { spaceColor } from './spaceColor';
 
 /**
- * Where an invite link lands. Signed-out students arrive here after sign-in
- * and onboarding — RequireAuth remembers the path across the OAuth round trip,
- * the same way it does for /invite/:username.
+ * Where an invite link lands. Signed out it shows the space first, with the way
+ * in under it. RequireAuth remembers the path, so they are back here after
+ * Google and onboarding, and join with one tap.
  */
 export default function JoinSpacePage() {
   const { code = '' } = useParams<{ code: string }>();
+  const { session } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
-  const preview = useAsyncData(() => previewInvite(code), [code], 'Could not check that invite link.');
+  const preview = useAsyncData(() => previewInvite(code), [code, session?.user.id], 'Could not check that invite link.');
   const [error, setError] = useState<string | null>(null);
   const { busy, run } = useBusyAction();
 
@@ -44,12 +47,26 @@ export default function JoinSpacePage() {
   const data = preview.data;
   const works = data && (data.status === 'valid' || data.status === 'member') ? data : null;
   const palette = spaceColor(works?.spaceId ?? code);
+  // No answer is not a bad link, and signing in is how they get to try again.
+  const unknown = !session && !data;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
-      {preview.error && <Notice tone="error">{preview.error}</Notice>}
+      {preview.error && !unknown && <Notice tone="error">{preview.error}</Notice>}
 
-      {works ? (
+      {unknown ? (
+        <>
+          <section className={`flex flex-1 flex-col justify-between gap-10 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
+            <Face mood="awake" />
+            <div>
+              <p className="text-lg">You&rsquo;re invited to</p>
+              <h1 className="mt-1 text-[3.25rem] font-medium leading-[0.98] tracking-[-0.03em]">A space</h1>
+              <p className="mt-3 text-lg leading-snug">Sign in to see which one.</p>
+            </div>
+          </section>
+          <GoogleSignIn />
+        </>
+      ) : works ? (
         <>
           <section className={`flex flex-1 flex-col justify-between gap-10 rounded-3xl p-6 ${palette.block} ${palette.text}`}>
             <Face mood="awake" />
@@ -79,12 +96,18 @@ export default function JoinSpacePage() {
                 )}
               </p>
               {error && <Notice tone="error">{error}</Notice>}
-              <Button onClick={join} disabled={busy} className="w-full">
-                {busy ? 'Joining…' : 'Join'}
-              </Button>
-              <Link to="/spaces" className={buttonClassName('ghost')}>
-                Not now
-              </Link>
+              {session ? (
+                <>
+                  <Button onClick={join} disabled={busy} className="w-full">
+                    {busy ? 'Joining…' : 'Join'}
+                  </Button>
+                  <Link to="/spaces" className={buttonClassName('ghost')}>
+                    Not now
+                  </Link>
+                </>
+              ) : (
+                <GoogleSignIn />
+              )}
             </>
           ) : (
             <Link to={`/spaces/${works.spaceId}`} className={buttonClassName('primary', 'w-full')}>
@@ -96,7 +119,7 @@ export default function JoinSpacePage() {
         <div className="flex flex-1 flex-col justify-center gap-6">
           {data && <PageHeader title="This link doesn’t work" subtitle={inviteStatusMessage(data.status)} />}
           <Link to="/spaces" className={buttonClassName('primary')}>
-            Your spaces
+            {session ? 'Your spaces' : 'Open Schedule Matcher'}
           </Link>
         </div>
       )}

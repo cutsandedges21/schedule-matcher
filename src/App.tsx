@@ -79,8 +79,8 @@ function AppRoutes() {
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
-                  <Route path="/invite/:username" element={<RequireAuth><InvitePage /></RequireAuth>} />
-                  <Route path="/join/:code" element={<RequireAuth><JoinSpacePage /></RequireAuth>} />
+                  <Route path="/invite/:username" element={<RequireAuth guests><InvitePage /></RequireAuth>} />
+                  <Route path="/join/:code" element={<RequireAuth guests><JoinSpacePage /></RequireAuth>} />
                   <Route path="/" element={shell(<HomePage />)} />
                   <Route path="/schedule" element={shell(<SchedulePage />)} />
                   <Route path="/schedule/availability" element={shell(<AvailabilitySettingsPage />)} />

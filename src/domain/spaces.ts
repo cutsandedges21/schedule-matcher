@@ -231,3 +231,26 @@ export function inviteLinkState(
   if (invite.maxUses !== null && invite.useCount >= invite.maxUses) return 'used_up';
   return 'active';
 }
+
+/** What the Share button makes, and the least a link must have left to be sent again. */
+export const SHARE_LINK_HOURS = 30 * 24;
+const SHARE_AGAIN_MS = 7 * 86_400_000;
+
+/**
+ * The link the Share button sends: the student's own, for anyone, and good for
+ * another week at least. One made for five people, or for a day, was made for
+ * something else. Undefined means it is time for a new one.
+ */
+export function linkToShare<T extends InviteLinkState & { createdBy: string | null }>(
+  invites: readonly T[],
+  viewerId: string,
+  nowMs: number
+): T | undefined {
+  return invites.find(
+    (invite) =>
+      invite.createdBy === viewerId &&
+      invite.maxUses === null &&
+      inviteLinkState(invite, nowMs) === 'active' &&
+      (invite.expiresAt === null || Date.parse(invite.expiresAt) - nowMs >= SHARE_AGAIN_MS)
+  );
+}

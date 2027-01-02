@@ -34,6 +34,14 @@ describe('shareInvite', () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
+  it('copies the link when the browser refuses the share sheet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    browser({ share: vi.fn().mockRejectedValue(new DOMException('no tap', 'NotAllowedError')), writeText });
+
+    expect(await shareInvite('riley')).toBe('copied');
+    expect(writeText).toHaveBeenCalledWith(LINK);
+  });
+
   it('copies the link where there is no share sheet', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     browser({ writeText });

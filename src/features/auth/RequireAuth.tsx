@@ -14,7 +14,11 @@ import { needsCollege } from '@/features/school/collegeAsk';
 /** Two long documents, which nearly nobody needs when they open the app. */
 const AcceptDocuments = lazy(() => import('@/features/legal/AcceptDocuments'));
 
-export default function RequireAuth({ children }: { children: ReactNode }) {
+/**
+ * `guests`: the page also opens signed out, and draws its own way in. An invite
+ * says who or what it is for before it asks anyone to sign in.
+ */
+export default function RequireAuth({ guests = false, children }: { guests?: boolean; children: ReactNode }) {
   const { session, profile, profileError, loading, refreshProfile } = useAuth();
   const location = useLocation();
   const here = location.pathname + location.search;
@@ -32,7 +36,7 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
 
   if (!session) {
     rememberRedirect(here);
-    return <Navigate to="/login" replace />;
+    return guests ? <>{children}</> : <Navigate to="/login" replace />;
   }
 
   if (profileError) {

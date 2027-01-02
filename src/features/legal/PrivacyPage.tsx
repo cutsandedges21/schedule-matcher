@@ -303,9 +303,15 @@ export function PrivacyEn() {
           persons unknown to you.
         </Clause>
         <Clause n="7.3">
-          <strong>Invite codes.</strong> Your invite code is accessible to any person to whom you
-          transmit your invite link. A person holding that code may send you a connection request,
-          which you remain free to decline.
+          <strong>Invite links.</strong> Your personal invite link and its QR code contain your
+          username, which any person who opens them may see without signing in. A user who opens
+          your link while signed in and confirms is connected to you without further approval on
+          your part, and clause 7.1 then applies. You may remove that connection at any time. An
+          invite link to a group shows any person who opens it, without signing in, the name and
+          type of the group, whether it is public or private, and its number of members. The
+          description of the group appears only once that person has signed in, and its members are
+          identified only once that person has joined. Any member may create and transmit such a
+          link, unless the owner or an administrator of the group has turned this off.
         </Clause>
         <Clause n="7.4">
           <strong>Withdrawal of access.</strong> Removing a connection terminates that user&rsquo;s
@@ -506,7 +512,9 @@ export function PrivacyEn() {
         <Clause n="12.2">
           While you add the Service to the home screen of a device, the Service may place one cookie
           containing a single-use code that lets the added application open already signed in to your
-          account. The code expires after 30 minutes, is removed when used, and serves no other purpose.
+          account and, where you came from an invite link, the address of that invitation, so that the
+          added application can open it. The cookie expires after 30 minutes, is removed when used, and
+          serves no other purpose.
         </Clause>
         <Clause n="12.3">
           The Service does not employ cookies or equivalent technologies for targeted advertising,
@@ -883,10 +891,17 @@ export function PrivacyFr() {
           vous sont inconnues.
         </Clause>
         <Clause n="7.3">
-          <strong>Codes d&rsquo;invitation.</strong> Votre code d&rsquo;invitation est accessible à
-          toute personne à qui vous transmettez votre lien d&rsquo;invitation. Une personne détenant
-          ce code peut vous envoyer une demande de mise en relation, que vous demeurez libre de
-          refuser.
+          <strong>Liens d&rsquo;invitation.</strong> Votre lien d&rsquo;invitation personnel et son
+          code QR contiennent votre nom d&rsquo;utilisateur, que toute personne qui les ouvre peut
+          voir sans se connecter. L&rsquo;utilisateur connecté qui ouvre votre lien et confirme est
+          mis en relation avec vous sans autre approbation de votre part, et la clause 7.1
+          s&rsquo;applique alors. Vous pouvez supprimer ce contact en tout temps. Un lien
+          d&rsquo;invitation à un groupe montre à toute personne qui l&rsquo;ouvre, sans
+          qu&rsquo;elle se connecte, le nom et le type du groupe, son caractère public ou privé et
+          le nombre de ses membres. La description du groupe n&rsquo;est affichée qu&rsquo;une fois
+          cette personne connectée, et l&rsquo;identité de ses membres, qu&rsquo;une fois
+          qu&rsquo;elle s&rsquo;y est jointe. Tout membre peut créer et transmettre un tel lien, sauf
+          si le propriétaire ou un administrateur du groupe a désactivé cette possibilité.
         </Clause>
         <Clause n="7.4">
           <strong>Retrait de l&rsquo;accès.</strong> La suppression d&rsquo;un contact met fin
@@ -1113,9 +1128,10 @@ export function PrivacyFr() {
         <Clause n="12.2">
           Lorsque vous ajoutez le Service à l&rsquo;écran d&rsquo;accueil d&rsquo;un appareil, le
           Service peut y placer un témoin contenant un code à usage unique qui permet à
-          l&rsquo;application ajoutée de s&rsquo;ouvrir en étant déjà connectée à votre compte. Le
-          code expire après 30 minutes, est retiré dès qu&rsquo;il est utilisé et ne sert à aucune
-          autre fin.
+          l&rsquo;application ajoutée de s&rsquo;ouvrir en étant déjà connectée à votre compte et, si
+          vous êtes arrivé par un lien d&rsquo;invitation, l&rsquo;adresse de cette invitation, afin
+          que l&rsquo;application ajoutée puisse l&rsquo;ouvrir. Le témoin expire après 30 minutes, est
+          retiré dès qu&rsquo;il est utilisé et ne sert à aucune autre fin.
         </Clause>
         <Clause n="12.3">
           Le Service n&rsquo;utilise aucun témoin ni technologie équivalente à des fins de publicité

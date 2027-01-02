@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { messageOf } from '@/lib/supabaseErrors';
 import { useBusyAction } from '@/lib/useBusyAction';
-import { shareOrCopy } from '@/lib/clipboard';
 import { nowMs } from '@/lib/pretend';
 import { inviteLinkState } from '@/domain/spaces';
 import { TIME_ZONE, epochToZoned, formatDateKey } from '@/domain/zonedTime';
@@ -24,9 +23,9 @@ import {
   inviteByUsername,
   inviteUrl,
   listPendingInvitees,
-  listSpaceInvites,
   revokeSpaceInvite,
 } from './api';
+import { useShareSpace, useSpaceLinks } from './useShareSpace';
 
 const EXPIRY_OPTIONS = [
   { value: '24', label: '1 day' },
@@ -62,7 +61,8 @@ export default function InvitePanel({
 }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const links = useAsyncData(() => listSpaceInvites(space.id), [space.id], 'Could not load invite links.', `spaces:links:${space.id}`);
+  const links = useSpaceLinks(space.id);
+  const sharing = useShareSpace(space, viewerId, links);
   const pending = useAsyncData(() => listPendingInvitees(space.id), [space.id], 'Could not load invitations.', `spaces:invited:${space.id}`);
 
   const [query, setQuery] = useState('');
@@ -71,8 +71,6 @@ export default function InvitePanel({
   const [expiry, setExpiry] = useState<string>('168');
   const [uses, setUses] = useState<string>('unlimited');
   const [linkError, setLinkError] = useState<string | null>(null);
-  /** The link to spell out, once the browser has refused to copy it. */
-  const [uncopied, setUncopied] = useState<string | null>(null);
   const action = useBusyAction();
 
   function sendInvite(person: Profile) {
@@ -107,20 +105,6 @@ export default function InvitePanel({
         setLinkError(messageOf(caught, 'Could not create an invite link.'));
       }
     });
-  }
-
-  async function share(invite: SpaceInvite) {
-    try {
-      const result = await shareOrCopy({
-        title: space.name,
-        text: `Join "${space.name}" on Schedule Matcher.`,
-        url: inviteUrl(invite.code),
-      });
-      if (result === 'copied') toast('Link copied.');
-    } catch {
-      setUncopied(invite.id);
-      toast('Could not copy it. Press and hold the link instead.', 'error');
-    }
   }
 
   async function turnOff(invite: SpaceInvite) {
@@ -164,6 +148,10 @@ export default function InvitePanel({
   return (
     <div data-tour="invite-people" className="flex flex-col gap-3 rounded-2xl bg-surface p-5">
       <h2 className="text-heading font-medium">Invite people</h2>
+
+      <Button onClick={sharing.share} disabled={sharing.busy} className="w-full">
+        {sharing.busy ? 'One sec…' : 'Share invite link'}
+      </Button>
 
       <div className="flex flex-col gap-2">
         <TextField
@@ -231,10 +219,10 @@ export default function InvitePanel({
                   <Icon name="x" className="h-5 w-5" />
                 </button>
               )}
-              <Button size="sm" onClick={() => void share(invite)}>
+              <Button size="sm" variant="secondary" className="bg-high" onClick={() => void sharing.send(invite)}>
                 {shareWord}
               </Button>
-              {uncopied === invite.id && (
+              {sharing.uncopied?.id === invite.id && (
                 <p className="w-full select-all break-all pb-2 pr-2 text-sm text-muted">{inviteUrl(invite.code)}</p>
               )}
             </li>
@@ -242,11 +230,6 @@ export default function InvitePanel({
         </ul>
       )}
 
-      {activeLinks.length === 0 ? (
-        <Button variant="secondary" onClick={makeLink} disabled={action.busy}>
-          Make an invite link
-        </Button>
-      ) : null}
       {linkError && <Notice tone="error">{linkError}</Notice>}
 
       <details className="group">

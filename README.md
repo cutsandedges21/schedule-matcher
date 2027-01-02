@@ -175,7 +175,10 @@ time, a calendar, tasks, polls, links, files and notifications. Design:
   and RPCs as a signed-in student. Change a policy, run the suite.
 - **Availability privacy** is per space: hidden, free/busy only (default), or
   full details. Other spaces only ever see you as busy.
-- **Members can invite by default** in spaces created after migration 0020.
+- **Every member can share a space**, with a link of their own, unless an admin
+  turned that off (migrations 0020 and 0037). `/join/:code` and
+  `/invite/:username` open signed out (`RequireAuth guests`). What they show
+  there is in privacy clause 7.3: change the two together.
 - **There is one clock**, Montreal's (`TIME_ZONE` in `src/domain/zonedTime.ts`).
   No screen shows or asks for a time zone. The database still has the columns;
   migration 0034 set them all to it.

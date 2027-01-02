@@ -486,7 +486,7 @@ export function tourSteps(
       path: `${space}/members`,
       target: [tour('members'), tour('invite-people')],
       title: 'Who’s in it',
-      body: 'Search for someone, or share an **invite link**. The owner can tap a **person** to make them an admin, hand the space over or remove them.',
+      body: 'Search for someone, or **share** a link that shows the space before they sign in. The owner can tap a **person** to make them an admin or remove them.',
     },
     {
       id: 'what-they-see',

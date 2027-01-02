@@ -8,10 +8,12 @@ let session: object | null;
 let installed: boolean;
 const invoke = vi.fn();
 const verifyOtp = vi.fn();
+const rpc = vi.fn();
 
 vi.mock('../supabase', () => ({
   supabase: {
     auth: { getSession: async () => ({ data: { session } }), verifyOtp: (arg: object) => verifyOtp(arg) },
+    rpc: (name: string) => rpc(name),
     functions: { invoke: (name: string, options: object) => invoke(name, options) },
   },
 }));
@@ -59,6 +61,35 @@ it('signs a new copy in, once', async () => {
   expect(verifyOtp.mock.calls).toEqual([[{ token_hash: 'hash', type: 'email' }]]);
   expect(document.cookie).toBe('');
   expect(app.asksWho()).toBe(false);
+});
+
+it('opens the invite they came from in the new copy, also when the code is refused', async () => {
+  for (const refused of [false, true]) {
+    sessionStorage.clear();
+    if (refused) invoke.mockResolvedValue({ data: null, error: new FunctionsHttpError(new Response('{}', { status: 400 })) });
+    await (await openApp(`here.${CODE}/join/aB3_dE5-fG7hJ9kL1mN2pQ`)).arriveSignedIn();
+    expect(invoke).toHaveBeenLastCalledWith('continue-sign-in', { body: { code: CODE } });
+    expect(sessionStorage.getItem('schedule-matcher:pending-redirect')).toBe('/join/aB3_dE5-fG7hJ9kL1mN2pQ');
+    expect(document.cookie).toBe('');
+  }
+});
+
+it('takes no other page from the cookie', async () => {
+  sessionStorage.clear();
+  await (await openApp(`here.${CODE}/settings`)).arriveSignedIn();
+  expect(sessionStorage.getItem('schedule-matcher:pending-redirect')).toBeNull();
+  expect(verifyOtp).toHaveBeenCalled();
+});
+
+it('puts the invite in the cookie while the app is being added', async () => {
+  session = { user: {} };
+  rpc.mockResolvedValue({ data: CODE, error: null });
+  sessionStorage.setItem('schedule-matcher:pending-redirect', '/invite/riley');
+  const app = await openApp();
+  const { renderHook, waitFor } = await import('@testing-library/react');
+  renderHook(() => app.useSignInCode(true, true));
+  await waitFor(() => expect(document.cookie).toBe(`sm_in=here.${CODE}/invite/riley`));
+  sessionStorage.clear();
 });
 
 it('asks who it is when the code came in an address', async () => {

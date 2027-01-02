@@ -33,7 +33,8 @@ export function copyToClipboard(text: string): Promise<void> {
 /**
  * The native share sheet on a phone (texting a link beats copying it and
  * switching apps), the clipboard everywhere else. Resolves to what happened
- * so the caller can say "Link copied" only when it was.
+ * so the caller can say "Link copied" only when it was. Throws when neither
+ * works: Safari wants a fresh tap for both.
  */
 export async function shareOrCopy(payload: {
   title: string;
@@ -44,9 +45,11 @@ export async function shareOrCopy(payload: {
     try {
       await navigator.share(payload);
       return 'shared';
-    } catch {
-      // Closing the share sheet rejects too; that is not a failure.
-      return 'cancelled';
+    } catch (error) {
+      // Closing the share sheet rejects too, and so does a second tap while it
+      // is open. Neither is a failure. Anything else is, so copy it instead.
+      const name = (error as { name?: string } | null)?.name;
+      if (name === 'AbortError' || name === 'InvalidStateError') return 'cancelled';
     }
   }
   await copyToClipboard(payload.url);

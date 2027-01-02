@@ -8,6 +8,10 @@
 // a cookie, and the new copy swaps it for a session of its own the first time
 // it opens. If any of it fails, the student signs in with Google as before.
 //
+// The invite that brought them goes along in the same cookie, or the new copy
+// would open on Home. The privacy policy (12.2) says what is in it, so nothing
+// else may be added without changing that first.
+//
 // The code is as good as being signed in. It goes to Safari after the # of an
 // address, which no server is sent, and never into the link people can copy.
 
@@ -17,6 +21,7 @@ import { appIconInPath } from '@/domain/appIcons';
 import { safariVersion } from '@/domain/platform';
 import { isStandalone } from './installPrompt';
 import { supabase } from './supabase';
+import { peekRedirect, rememberRedirect } from '@/features/auth/redirect';
 
 const COOKIE = 'sm_in';
 const ASK_KEY = 'sm:still-in';
@@ -28,14 +33,19 @@ const GIVE_UP_MS = 10_000;
 /** Made by this browser's own student, or brought here by an address. */
 type From = 'here' | 'link';
 
+/** Only these two pages are worth carrying, and only these characters may go in a cookie. */
+const INVITE = /^\/(?:invite|join)\/[A-Za-z0-9_-]{1,64}$/;
+
 function hold(code: string, from: From) {
+  const invite = from === 'here' ? (INVITE.exec(peekRedirect())?.[0] ?? '') : '';
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${COOKIE}=${from}.${code}; Max-Age=${LASTS_S}; Path=/; SameSite=Strict${secure}`;
+  document.cookie = `${COOKIE}=${from}.${code}${invite}; Max-Age=${LASTS_S}; Path=/; SameSite=Strict${secure}`;
 }
 
-function held(): { code: string; from: From } | null {
-  const match = /(?:^|; )sm_in=(here|link)\.([0-9a-f]{64})(?:;|$)/.exec(document.cookie);
-  return match && { from: match[1] as From, code: match[2] };
+function held(): { code: string; from: From; invite: string } | null {
+  const match = /(?:^|; )sm_in=(here|link)\.([0-9a-f]{64})(\/[^;]*)?(?:;|$)/.exec(document.cookie);
+  if (!match) return null;
+  return { from: match[1] as From, code: match[2], invite: INVITE.exec(match[3] ?? '')?.[0] ?? '' };
 }
 
 function letGo() {
@@ -104,6 +114,8 @@ async function swapCode() {
   if (!mine || !isStandalone()) return;
   const { data: now } = await supabase.auth.getSession();
   if (now.session) return letGo();
+  // First, so that it also survives a code that no longer works and a sign-in with Google.
+  rememberRedirect(mine.invite);
 
   const { data, error } = await supabase.functions.invoke('continue-sign-in', { body: { code: mine.code } });
   // No connection leaves the code for the next time the app opens. An answer uses it up.

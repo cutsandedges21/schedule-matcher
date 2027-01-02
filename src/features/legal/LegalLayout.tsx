@@ -42,13 +42,13 @@ export const CONTACT_EMAIL = 'schedulematcher.info@gmail.com';
 export const JURISDICTION = 'the Province of Quebec and the federal laws of Canada applicable therein';
 export const JURISDICTION_FR = "la province de Québec et les lois fédérales du Canada qui s'y appliquent";
 
-export const LEGAL_VERSION = '2027-01-01';
-export const LAST_UPDATED_EN = 'January 1, 2027';
-export const LAST_UPDATED_FR = '1 janvier 2027';
+export const LEGAL_VERSION = '2027-01-02';
+export const LAST_UPDATED_EN = 'January 2, 2027';
+export const LAST_UPDATED_FR = '2 janvier 2027';
 
 export type Lang = 'en' | 'fr';
 
-// The first two are from January 1. The rest came the day before, and most students have not seen them yet.
+// The first two are from January 1 and 2. The rest came on December 31, and most students have not seen them yet.
 export const WHAT_CHANGED: Record<Lang, readonly string[]> = {
   en: [
     'Invite links open before signing in. A space’s link shows its name, type and number of members. Your own link shows your username and the photo you added, if any.',

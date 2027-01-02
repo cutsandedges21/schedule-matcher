@@ -217,21 +217,19 @@ describe('friends', () => {
   });
 });
 
-// Supabase's vault, pg_cron and pg_net are not in PGlite, so these stand in.
+// Supabase's vault and pg_net are not in PGlite, so these stand in. The harness
+// stands in for pg_cron.
 describe('setup/notifications_cron.sql', () => {
   const setup = (secret: string) =>
     runFile(sqlFile('setup/notifications_cron.sql').replace(/create extension[^;]+;/g, '').replace('YOUR-CRON-SECRET', secret));
 
   it('can be run again with a new secret', async () => {
     for (const statement of [
-      `create schema vault`, `create schema cron`, `create schema net`,
+      `create schema vault`, `create schema net`,
       `create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text)`,
       `create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets`,
       `create function vault.create_secret(s text, n text) returns uuid language sql as $$ insert into vault.secrets (secret, name) values (s, n) returning id $$`,
       `create function vault.update_secret(i uuid, s text) returns void language sql as $$ update vault.secrets set secret = s where id = i $$`,
-      `create table cron.job (jobname text primary key, schedule text, command text)`,
-      `create function cron.schedule(n text, s text, c text) returns void language sql as $$
-         insert into cron.job values (n, s, c) on conflict (jobname) do update set schedule = s, command = c $$`,
       `create table net.calls (url text, headers jsonb)`,
       `create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns void language sql as $$
          insert into net.calls values (url, headers) $$`,
@@ -240,12 +238,13 @@ describe('setup/notifications_cron.sql', () => {
     await setup('first');
     await setup('second');
     const jobs = await db.admin<{ jobname: string; command: string }>(`select jobname, command from cron.job order by jobname`);
-    expect(jobs.map((job) => job.jobname)).toEqual(['deliver-notifications', 'sync-all-reminders']);
+    // The first two are 0039's and 0040's, and are left alone.
+    expect(jobs.map((job) => job.jobname)).toEqual(['delete-old-error-reports', 'delete-old-job-runs', 'deliver-notifications', 'sync-all-reminders']);
 
-    await db.admin(jobs[0].command);
+    await db.admin(jobs[2].command);
     expect(await db.admin(`select * from net.calls`)).toEqual([]);
     await invited('cr');
-    await db.admin(jobs[0].command);
+    await db.admin(jobs[2].command);
     expect(await db.admin(`select headers ->> 'x-cron-secret' as secret from net.calls`)).toEqual([{ secret: 'second' }]);
   });
 });

@@ -104,7 +104,27 @@ const SUPABASE_SHIM = `
   as $$
     select (string_to_array(name, '/'))[array_length(string_to_array(name, '/'), 1)]
   $$;
+
+  -- pg_cron. PGlite has no clock to run jobs by, so they are only kept here,
+  -- and a test runs one by hand as the admin, who is the job's owner. As on
+  -- Supabase, nobody else is let into the schema.
+  create schema cron;
+
+  create table cron.job (jobname text primary key, schedule text, command text);
+
+  create table cron.job_run_details (runid bigint generated always as identity, start_time timestamptz);
+
+  create function cron.schedule(n text, s text, c text) returns void
+  language sql
+  as $$
+    insert into cron.job values (n, s, c)
+    on conflict (jobname) do update set schedule = s, command = c
+  $$;
 `;
+
+/** PGlite cannot install pg_cron. The shim above stands in for it. */
+export const readMigration = (file: string) =>
+  readFileSync(join(MIGRATIONS_DIR, file), 'utf8').replace(/^ *create extension[^;]+;/gm, '');
 
 export type Row = Record<string, unknown>;
 export type Sql = <T extends Row = Row>(text: string, params?: unknown[]) => Promise<T[]>;
@@ -139,7 +159,7 @@ export async function createTestDb(): Promise<TestDb> {
 
   for (const file of files) {
     try {
-      await pg.exec(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'));
+      await pg.exec(readMigration(file));
     } catch (error) {
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
